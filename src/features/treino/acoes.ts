@@ -50,12 +50,12 @@ export function corrigirHalterMaisPesado(e: Estado, s: Pick<Sessao, 'localId'> |
  * Como ler o histórico de carga num treino (progressao.troca-equivalente): nas máquinas, só o do local de hoje (as
  * sessões antigas, sem local, são do 1º local); e, na semana 1 da volta de uma pausa, a calibração só desce.
  */
-export function opcoesDaCarga(e: Estado, s: Pick<Sessao, 'id' | 'inicio' | 'localId' | 'semanaLeve'>, fusoMin = 0): OpcoesSugestao {
+export function opcoesDaCarga(e: Estado, s: Pick<Sessao, 'id' | 'inicio' | 'localId' | 'semanaLeve'> & { diaId?: string }, fusoMin = 0): OpcoesSugestao {
   const localId = s.localId ?? localDoPrograma(e)?.id;
   const hoje = hojeDoTreino(e, s, fusoMin);
   return {
     ...(localId ? { local: { localId, ...(e.locais?.[0] ? { localPadrao: e.locais[0].id } : {}) } } : {}),
-    ...(hoje ? opcoesDeHoje(hoje) : {}),
+    ...(hoje ? opcoesDeHoje(hoje, s.diaId) : {}),
   };
 }
 

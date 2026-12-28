@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { marcasDaSemana, noticiaDoTreino } from '../../src/domain/acompanhamento/evolucao';
+import { marcasDaSemana } from '../../src/domain/acompanhamento/evolucao';
+import { noticiaDoTreino } from '../../src/domain/acompanhamento/noticia';
 import type { Carga, SerieRegistrada } from '../../src/domain/progressao';
 import { calibracaoNaSessao, sugestaoDoExercicio, type ExercicioFeito, type Sessao } from '../../src/domain/sessao';
 import { ficaNaTroca, interromperExercicio, terminarSessao, trocarExercicio, voltarDoAlerta } from '../../src/features/treino/acoes';

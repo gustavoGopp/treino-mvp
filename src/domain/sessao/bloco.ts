@@ -156,6 +156,8 @@ export type Hoje = {
   dias: DiaPrograma[];
   /** Quantas semanas do começo do bloco pedem mais reserva (aprendizado, volta de pausa). */
   semanasDeReserva?: number;
+  /** Quem disse no cadastro que vinha de 2 semanas paradas: o número de dias do programa (readaptacao.gatilho). */
+  voltaDoCadastro?: number;
   /** O nível do programa (progressao.estagnacao: a janela do aviso de "sem melhora"); ausente no programa antigo. */
   nivel?: Nivel;
 };
@@ -193,6 +195,7 @@ export function hojeNoPrograma(
     rirMais1,
     dias,
     ...(semanasDeReserva ? { semanasDeReserva } : {}),
+    ...(bloco.pausaDias === undefined && programa.fases.some((f) => f.regraId === 'readaptacao.gatilho') ? { voltaDoCadastro: programa.dias.length } : {}),
     ...(programa.nivel ? { nivel: programa.nivel } : {}),
   };
 }

@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { POR_ID } from '../../domain/biblioteca';
-import { noticiaDoTreino } from '../../domain/acompanhamento/evolucao';
+import { noticiaDoTreino } from '../../domain/acompanhamento/noticia';
 import { compromissoDoTreino, proximaDataSugerida } from '../../domain/acompanhamento/agenda';
 import { cartaoDaSemana, semanasSeguidas, treinoNaSemanaEmPalavras } from '../../domain/acompanhamento/semana';
-import { proximoDia, resumoSessao, metaDoExercicio, sugestaoDoExercicio, textoCarga } from '../../domain/sessao';
+import { proximoDia, resumoSessao, sugestaoDoExercicio, textoCarga } from '../../domain/sessao';
+import { aCarga, metaDoExercicio, paraCarga } from '../../domain/sessao/meta';
 import { localDaSessao } from '../../storage/esquema';
 import { AvisoSalvar } from '../app/avisos';
 import { agoraIso, fusoDoAparelho, useApp } from '../app/estado';
@@ -40,10 +41,13 @@ const HOJE_FOI = [
 /** A próxima vez de um exercício, em palavras. A dor, a parada e o acerto do peso seguem com o texto de sempre. */
 function proximaEmPalavras(sug: Sugestao, meta: Meta | undefined, exId: string): string {
   const c = sug.proxima && textoCarga(sug.proxima, exId);
-  const para = sug.proxima?.tipo === 'placa' ? `a ${c}` : sug.proxima?.tipo === 'contrapeso' ? `o ${c}` : c;
-  if (c && sug.acao === 'subir') return sug.proxima!.tipo === 'degrau' ? `sobe a dificuldade: ${c}` : sug.proxima!.tipo === 'contrapeso' ? `menos ajuda: ${c}` : `sobe para ${para}`;
-  if (c && sug.acao === 'reduzir') return `desce para ${para}`;
-  if (c && sug.acao === 'voltar') return `volta ${sug.proxima!.tipo === 'placa' ? `à ${c}` : sug.proxima!.tipo === 'contrapeso' ? `ao ${c}` : `a ${c}`}`;
+  const p = sug.proxima;
+  if (sug.acao === 'subir' && !p) return 'passe para a versão livre, sem ajuda';
+  if (p?.tipo === 'degrau' && ['subir', 'reduzir', 'voltar'].includes(sug.acao)) return `${sug.acao === 'subir' ? 'sobe' : 'desce'} a dificuldade: ${c}`;
+  if (p?.tipo === 'contrapeso' && (sug.acao === 'subir' || sug.acao === 'reduzir')) return `${sug.acao === 'subir' ? 'menos' : 'mais'} ajuda: ${c}`;
+  if (p && sug.acao === 'subir') return `sobe ${paraCarga(p, exId)}`;
+  if (p && sug.acao === 'reduzir') return `desce ${paraCarga(p, exId)}`;
+  if (p && sug.acao === 'voltar') return `volta ${aCarga(p, exId)}`;
   if (sug.acao === 'manter')
     return meta?.reps && (meta.modo === 'mais' || meta.modo === 'repetir') ? `${textoCarga(meta.carga, exId)}, ${meta.modo === 'mais' ? 'buscando' : 'repetindo'} ${meta.reps.join(', ')}` : 'mesma carga';
   return `${ACAO[sug.acao]}${c ? ` · próxima: ${c}` : ''}`;
@@ -90,11 +94,15 @@ export function Resumo() {
       const alvo = { exId: e.exId, reps: (e.noLugarDe ? POR_ID[e.exId]?.faixaReps : orig?.reps) ?? [8, 12], rir: orig?.rir ?? [1, 2] };
       const x = { ...(alvo as { exId: string; reps: [number, number]; rir: [number, number] }), ...(orig ? { series: orig.series } : {}) };
       const onde = [inventarioDoTreino(estado, s), opcoesDaCarga(estado, s, fuso)] as const;
-      return { e, sug: sugestaoDoExercicio(estado.historico, x, ...onde), meta: metaDoExercicio(estado.historico, x, ...onde) };
+      const sug = sugestaoDoExercicio(estado.historico, x, ...onde);
+      // na última semana que pede mais reserva, a carga nova só é promessa se valer também na semana seguinte
+      const depois = programa.dias.find((d) => d.id === s.diaId)?.exercicios.find((y) => y.exId === (e.noLugarDe ?? e.exId))?.rir;
+      const quebra = sug.acao === 'subir' && onde[1].semPromessa && depois && sugestaoDoExercicio(estado.historico, { ...x, rir: depois }, ...onde).acao !== 'subir';
+      return { e, minimo: x.reps[0], sug: quebra ? { acao: 'manter' as const, motivo: sug.motivo, regraId: sug.regraId } : sug, meta: quebra ? undefined : metaDoExercicio(estado.historico, x, ...onde) };
     });
   // "O que mudou hoje" (lote 4; agente 1, 4.1): a semana já com o treino de hoje e a melhor notícia do dia.
   const semana = semanaDoEstado(estado, agoraIso(), fuso);
-  const noticia = noticiaDoTreino(estado.historico, s.id, (x) => localDaSessao(estado, x));
+  const noticia = noticiaDoTreino(estado.historico, s.id, (x) => localDaSessao(estado, x), (exId) => itens.find((x) => x.e.exId === exId)?.minimo);
   // Só o que muda (e o exercício da notícia); os que ficam com a mesma carga viram uma linha, se forem mais de 2.
   const iguais = itens.filter((i) => i.sug.acao === 'manter' && i.e.exId !== noticia?.exId);
   const juntos = iguais.length > 2 ? iguais.length : 0;
@@ -194,26 +202,29 @@ export function Resumo() {
             ))}
           </div>
         </fieldset>
-        <section aria-labelledby="proxima" className="pilha">
-          <h2 id="proxima" className="rotulo">
-            Próxima vez
-          </h2>
-          <ul className="lista-proxima">
-            {/* a chave leva a posição: o mesmo exercício pode aparecer duas vezes no treino (feito e, depois, como alternativa de outra vaga) */}
-            {aVista.map(({ e, sug, meta }, i) => (
-              <li key={`${e.exId}-${i}`} className="resumo-ex">
-                <b>{POR_ID[e.exId]?.nome}</b>
-                <span>{proximaEmPalavras(sug, meta, e.exId)}</span>
-              </li>
-            ))}
-            {juntos > 0 && (
-              <li className="resumo-ex">
-                <b>{aVista.length ? `Os outros ${juntos}` : `Os ${juntos} exercícios`}</b>
-                <span>mesma carga</span>
-              </li>
-            )}
-          </ul>
-        </section>
+        {/* encerrado por um sinal de alerta: a tela não fala em carga para a próxima vez */}
+        {!s.encerradaPorAlerta && (
+          <section aria-labelledby="proxima" className="pilha">
+            <h2 id="proxima" className="rotulo">
+              Próxima vez
+            </h2>
+            <ul className="lista-proxima">
+              {/* a chave leva a posição: o mesmo exercício pode aparecer duas vezes no treino (feito e, depois, como alternativa de outra vaga) */}
+              {aVista.map(({ e, sug, meta }, i) => (
+                <li key={`${e.exId}-${i}`} className="resumo-ex">
+                  <b>{POR_ID[e.exId]?.nome}</b>
+                  <span>{proximaEmPalavras(sug, meta, e.exId)}</span>
+                </li>
+              ))}
+              {juntos > 0 && (
+                <li className="resumo-ex">
+                  <b>{aVista.length ? `Os outros ${juntos}` : `Os ${juntos} exercícios`}</b>
+                  <span>mesma carga</span>
+                </li>
+              )}
+            </ul>
+          </section>
+        )}
         {cartao && (
           <button
             type="button"

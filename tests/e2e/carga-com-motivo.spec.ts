@@ -77,7 +77,7 @@ test('a carga sobe: a nova já vem escolhida, com o mínimo da faixa e o motivo 
 });
 
 test('o peso seguinte está longe: a tela diz quantas repetições faltam', async ({ page }) => {
-  await comHistorico(page, feitos([[5, 12, 3], [5, 10, 3]]));
+  await comHistorico(page, [{ dia: 0, quando: '2026-11-03T13:00:00.000Z', series: { 'supino-reto': [[5, 12, 3], [5, 10, 3]] } }]);
   await page.getByRole('tab', { name: 'Corpo todo A', exact: true }).click();
   await noSupino(page);
   await expect(page.getByText('Hoje: 5 kg. Busque 13, 10.')).toBeVisible();
@@ -98,4 +98,19 @@ test('sem reserva, a tela pede para repetir com ela; e o fim do treino junta o q
   await page.getByRole('tab', { name: 'Corpo todo A', exact: true }).click();
   await noSupino(page);
   await expect(page.getByText('Hoje: 10 kg. Repita 9, 8, com 3 ou 4 sobrando.')).toBeVisible();
+});
+
+test('com dor de 3 a 5 anotada, a tela para de pedir as repetições de antes', async ({ page }) => {
+  await comHistorico(page, feitos([[8, 10, 3], [8, 8, 3]]));
+  await page.goto('/programa');
+  await page.getByRole('tab', { name: 'Corpo todo A', exact: true }).click();
+  await noSupino(page);
+  await expect(page.getByText(/^Hoje: 8 kg\. Busque/)).toBeVisible();
+  await page.getByRole('radio', { name: '3', exact: true }).check();
+  await page.getByRole('button', { name: /^Série feita/ }).click();
+  await page.getByRole('button', { name: 'Senti algo' }).click();
+  await page.getByRole('region', { name: 'Senti algo' }).getByRole('button', { name: '4', exact: true }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('list', { name: 'Séries feitas' })).toContainText('dor 4');
+  await expect(page.getByText(/nesta série\.$/)).toHaveCount(0);
 });

@@ -529,7 +529,7 @@
   },
   {
     "id": "progressao.subir",
-    "regra": "Dupla progressão: quando subir a carga. **Desde 28/12/2026 (entrega \"carga com motivo\", aprovada pelo Gustavo; `docs/revisoes/carga-com-motivo`):** sobrar mais do que a meta não impede de subir: a reserva a mais vale como a maior reserva pedida. Não contam os treinos das semanas que pedem mais reserva (aprendizado, volta de pausa), o 1º depois de 14 dias parado nem o seguinte ao de uma dor de 3 ou mais. Antes, quem parava sempre com 3 ou mais sobrando nunca subia",
+    "regra": "Dupla progressão: quando subir a carga. **Desde 28/12/2026 (entrega \"carga com motivo\", aprovada pelo Gustavo; `docs/revisoes/carga-com-motivo`):** sobrar mais do que a meta não impede de subir: a reserva a mais vale como a maior reserva pedida. Não contam os treinos que pedem mais reserva (aprendizado, volta de pausa, semana leve, a 1ª vez de cada dia depois de 14 dias parado), os encerrados por um sinal de alerta, os de dor de 3 ou mais nem o seguinte a estes. Antes, quem parava sempre com 3 ou mais sobrando nunca subia",
     "valores": {
       "iniciante": "todas as séries no topo da faixa com o RIR alvo ou mais reserva e com a carga da 1ª série ou mais (série mais leve não conta; decisão de 12/11/2026) em 2 sessões seguidas → menor incremento disponível e volta ao fundo da faixa",
       "intermediario": "todas as séries no topo da faixa com o RIR alvo ou mais reserva e com a carga da 1ª série ou mais (série mais leve não conta; decisão de 12/11/2026) em 2 sessões seguidas → menor incremento disponível e volta ao fundo da faixa",

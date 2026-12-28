@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { noticiaDoTreino } from '../../src/domain/acompanhamento/evolucao';
+import { noticiaDoTreino } from '../../src/domain/acompanhamento/noticia';
 import { sugerirProgressao, type Alvo, type Carga, type OpcoesCarga, type SessaoExercicio } from '../../src/domain/progressao';
-import { metaDoExercicio, metaEmPalavras, repsIniciais, sugestaoDoExercicio, type ExercicioFeito, type OpcoesSugestao, type Sessao } from '../../src/domain/sessao';
+import { metaDoExercicio, metaEmPalavras, repsIniciais } from '../../src/domain/sessao/meta';
+import { hojeNoPrograma, opcoesDeHoje, sugestaoDoExercicio, treinosDeVolta, type ExercicioFeito, type OpcoesSugestao, type Sessao } from '../../src/domain/sessao';
 import type { Inventario } from '../../src/domain/taxonomia/equipamentos';
-import { dia } from './apoio-treino';
+import type { Programa } from '../../src/domain/gerador';
+import { metaDoDia } from '../../src/domain/progressao/meta';
+import { bruno } from '../personas';
+import { dia, estadoDe } from './apoio-treino';
 
 // A entrega "carga com motivo" (docs/revisoes/carga-com-motivo/README.md; aprovada pelo Gustavo em 28/12/2026). Cada caso
 // sai de uma linha das tabelas de exemplos. Pessoas e números fictícios.
@@ -113,7 +117,7 @@ describe('a meta do dia em números (progressao.manter)', () => {
     expect(diz(h, inv, {}, { ...supino, series: 2 })).toEqual({ hoje: 'Hoje: 10 kg. Busque 10, 10.', apoio: 'Última vez: 10, 9.' });
     expect(diz(h, inv, {}, { ...supino, series: 4 })?.hoje).toBe('Hoje: 10 kg. Busque 10, 10, 8.');
     // a série que falta para o topo não será feita hoje: nada a mais para pedir
-    expect(diz([treino(0, feito(kg(10), [10, 10, 8]))], inv, {}, { ...supino, series: 2 })?.hoje).toBe('Hoje: 10 kg. Repita 10, 10.');
+    expect(diz([treino(0, feito(kg(10), [10, 10, 8]))], inv, {}, { ...supino, series: 2 })?.hoje).toMatch(/^Hoje: 10 kg\. Repita 10, 10/);
   });
   it('peso do corpo segue a regra própria: 1ª no topo e as outras até 2 abaixo (progressao.criterio-degrau)', () => {
     const flexao = { exId: 'flexao', reps: [8, 15] as [number, number], rir: [1, 2] as [number, number], series: 3 };
@@ -212,5 +216,131 @@ describe('o fim do treino com uma notícia', () => {
   });
   it('compara só as séries que os dois treinos têm: fazer uma série a mais não vira repetição a mais', () => {
     expect(nota([treino(0, feito(kg(10), [10, 9])), treino(3, feito(kg(10), [10, 9, 8]))])).toBeUndefined();
+  });
+});
+
+describe('achados da revisão independente (28/12/2026)', () => {
+  const comDor = (e: ExercicioFeito, dor: number): ExercicioFeito => ({ ...e, series: e.series.map((x) => ({ ...x, dor })) });
+  const programa = estadoDe(bruno).programa!.programa;
+  const semMeta = (prog: Programa, h: Sessao[], hoje: string, diaId?: string) => !!opcoesDeHoje(hojeNoPrograma(prog, h, hoje), diaId).semMeta;
+  const doDia = (n: number, diaId: string) => treino(n, feito(kg(10), [10, 9, 8]), { diaId });
+
+  it('G1: a meta volta na semana 3 de uma volta de pausa; antes, sumia para sempre', () => {
+    const h = [doDia(0, 'x'), doDia(28, 'x'), doDia(35, 'x')];
+    expect(semMeta(programa, h.slice(0, 2), dia(29))).toBe(true);
+    expect(semMeta(programa, h, dia(36))).toBe(true);
+    expect(semMeta(programa, h, dia(42))).toBe(false);
+    expect(semMeta(programa, [...h, doDia(42, 'x'), doDia(49, 'x')], dia(56))).toBe(false);
+  });
+  it('G1: depois de 14 a 20 dias, só o dia ainda não refeito fica sem meta', () => {
+    const [a, b] = programa.dias.map((d) => d.id);
+    const h = [doDia(0, a!), doDia(16, a!)];
+    expect(semMeta(programa, h, dia(18), a)).toBe(false);
+    expect(semMeta(programa, h, dia(18), b)).toBe(true);
+  });
+
+  const sobrou = (n: number, extra: Partial<Sessao> = {}, rir = 4) => treino(n, feito(kg(10), [10, 10, 10], rir), extra);
+  const acao = (h: Sessao[], o: OpcoesSugestao = {}) => sugestaoDoExercicio(h, supino, inv, o).acao;
+  it('G3: a sobra do próprio treino da dor não conta', () => {
+    expect(acao([treino(0, comDor(feito(kg(10), [10, 10, 10], 4), 4)), sobrou(3, {}, 1)])).toBe('manter');
+    expect(acao([sobrou(0), sobrou(3, {}, 1)])).toBe('subir');
+  });
+  it('G3: nem a da semana leve, mesmo quando só há semana leve no histórico', () => {
+    expect(acao([sobrou(0, { semanaLeve: true }), sobrou(3, { semanaLeve: true })])).toBe('manter');
+  });
+  it('G3: nem a do treino encerrado por um sinal de alerta, nem a do seguinte', () => {
+    expect(acao([sobrou(0), sobrou(3, { encerradaPorAlerta: true })])).toBe('manter');
+    expect(acao([sobrou(0, { encerradaPorAlerta: true }), sobrou(3)])).toBe('manter');
+  });
+  it('G3: na volta de 14 dias ou mais, não conta a 1ª vez de cada dia do programa', () => {
+    const h = [sobrou(0, { diaId: 'a' }), sobrou(16, { diaId: 'a' }), sobrou(18, { diaId: 'b' }), sobrou(20, { diaId: 'a' })];
+    expect([...treinosDeVolta(h)].map((x) => x.id)).toEqual(['s16', 's18']);
+    expect(acao(h.slice(0, 3))).not.toBe('subir');
+  });
+  it('G3: nem nos primeiros treinos de quem disse no cadastro que vinha de 2 semanas parado', () => {
+    const h = [sobrou(0, { diaId: 'a' }), sobrou(2, { diaId: 'b' }), sobrou(7, { diaId: 'a' })];
+    expect([...treinosDeVolta(h, 2)].map((x) => x.id)).toEqual(['s0', 's2']);
+    expect(acao(h.slice(0, 2), { voltaDoCadastro: 2 })).toBe('manter');
+    expect(acao([...h, sobrou(9, { diaId: 'b' })], { voltaDoCadastro: 2 })).toBe('subir');
+    const gatilho = { ...programa, fases: [{ semanas: '1ª sessão', fatorSeries: 1, rir: null, texto: '', regraId: 'readaptacao.gatilho' }] } as Programa;
+    expect(opcoesDeHoje(hojeNoPrograma(gatilho, [], dia(0))).voltaDoCadastro).toBe(programa.dias.length);
+  });
+
+  it('M1: quem faz o que a tela pede, com a menor reserva pedida, sobe mesmo (8 → 9 kg)', () => {
+    expect(diz([treino(0, feito(kg(8), [10, 10, 10], 2))])).toEqual({ hoje: 'Hoje: 8 kg. Busque 11, 10, 10.', apoio: 'Para ir a 9 kg: 11 na 1ª série.' });
+    expect(diz([treino(0, feito(kg(8), [11, 11, 11]))])?.hoje).toBe('Hoje: 8 kg. Repita 11, 11, 11 para ir a 9 kg.');
+  });
+  it('M1 e M3: toda promessa da tela é cumprida, em 6.000 históricos sorteados', () => {
+    let z = 12345;
+    const ate = (n: number) => (z = (z * 48271) % 2147483647) % n;
+    const ops: [Carga, OpcoesCarga][] = [
+      [kg(10), halter(8, 10, 12, 14)], [kg(8), halter(7, 8, 9, 10)], [kg(32), halter(28, 32, 36)], [kg(12), { tipo: 'kettlebell', lista: [8, 12, 16] }],
+      [placa(4), { tipo: 'polia' }], [{ tipo: 'degrau', degrau: 0 }, { tipo: 'peso-corpo' }],
+    ];
+    let sobe = 0;
+    let falta = 0;
+    for (let i = 0; i < 6000; i++) {
+      const [c, op] = ops[ate(ops.length)]!;
+      const min = [6, 8, 12][ate(3)]!;
+      const a: Alvo = { reps: [min, min + 4 + ate(4)], rir: ate(2) ? [1, 2] : [3, 4] };
+      const h = Array.from({ length: 1 + ate(3) }, () => s(c, Array.from({ length: 3 }, () => a.reps[1] - 2 + ate(8)), ate(5)));
+      const m = metaDoDia(h, a, op, sugerirProgressao(h, a, op));
+      const faz = (r: number[]) => sugerirProgressao([...h, s(c, r, a.rir[0])], a, op);
+      if (m?.nota?.tipo === 'sobe') {
+        sobe++;
+        expect(faz(m.reps!), JSON.stringify({ h, a, m })).toMatchObject({ acao: 'subir', proxima: m.nota.para });
+      }
+      if (m?.nota?.tipo === 'falta') {
+        falta++;
+        expect(faz([m.nota.reps, ...h.at(-1)!.series.slice(1).map((x) => x.reps)]), JSON.stringify({ h, a, m })).toMatchObject({ acao: 'subir', proxima: m.nota.para });
+      }
+    }
+    expect(sobe).toBeGreaterThan(200);
+    expect(falta).toBeGreaterThan(200);
+  });
+  it('M2: na última semana que pede mais reserva, a tela não promete a carga nova', () => {
+    const h = [treino(0, feito(kg(10), [10, 10, 10], 3))];
+    const x = { ...supino, rir: [3, 4] as [number, number] };
+    expect(diz(h, inv, { semanasDeReserva: 2 }, x)?.hoje).toBe('Hoje: 10 kg. Repita 10, 10, 10 para ir a 11 kg.');
+    expect(diz(h, inv, { semanasDeReserva: 2, semPromessa: true }, x)).toEqual({ hoje: 'Hoje: 10 kg. Repita 10, 10, 10.', apoio: 'Última vez: 10, 10, 10.' });
+  });
+
+  const nota = (h: Sessao[], minimo?: number) => noticiaDoTreino(h, h.at(-1)!.id, () => undefined, minimo ? () => minimo : undefined)?.texto;
+  it('M4: nenhuma notícia logo depois de dor, de parada ou de 15 dias parado, nem com o exercício parado no mesmo treino', () => {
+    const mais = feito(kg(10), [10, 10, 10]);
+    expect(nota([treino(0, comDor(feito(kg(10), [10, 9, 8]), 4)), treino(3, mais)])).toBeUndefined();
+    expect(nota([treino(0, feito(kg(10), [3], 1, { interrompido: true })), treino(3, mais)])).toBeUndefined();
+    expect(nota([treino(0, feito(kg(10), [10, 9, 8])), treino(15, mais)])).toBeUndefined();
+    const duas = treino(3, mais);
+    duas.exercicios.push(comDor(feito(kg(10), [5]), 7));
+    expect(nota([treino(0, feito(kg(10), [10, 9, 8])), duas])).toBeUndefined();
+  });
+  it('P6 e P7: vale o mínimo da faixa prescrita, e voltar a um peso que já saía não é novidade', () => {
+    expect(nota([treino(0, feito(kg(10), [8, 8, 8])), treino(3, feito(kg(11), [5, 5, 5]))], 5)).toMatch(/subiu para 11 kg/);
+    expect(nota([treino(0, feito(kg(10), [10, 9, 8])), treino(3, feito(kg(9), [10, 10, 10])), treino(6, feito(kg(10), [9, 9, 8]))])).toBeUndefined();
+  });
+
+  it('M6: depois da semana leve, a série abre com o último treino normal, o mesmo da meta', () => {
+    const h = [treino(0, feito(kg(10), [10, 9, 8])), treino(7, feito(kg(10), [7, 7], 4), { semanaLeve: true })];
+    expect(diz(h)?.apoio).toBe('Última vez: 10, 9, 8.');
+    expect([0, 1, 2].map((i) => repsIniciais(h, supino, inv, {}, kg(10), h[0]!.exercicios[0]!.series.slice(0, i)))).toEqual([10, 9, 8]);
+    expect(repsIniciais(h, supino, inv, { semanaLeve: true }, kg(10), [])).toBe(7);
+  });
+  it('P1 e P2: sem outra carga para onde ir, a tela não pede mais repetições', () => {
+    const cp: OpcoesCarga = { tipo: 'assistida', placasMax: 10 };
+    const a = [s({ tipo: 'contrapeso', placa: 1 }, [10, 10, 10]), s({ tipo: 'contrapeso', placa: 1 }, [10, 10, 10])];
+    expect(metaDoDia(a, alvo, cp, sugerirProgressao(a, alvo, cp))).toBeUndefined();
+    const b = [s(kg(1), [5, 4, 4]), s(kg(1), [5, 4, 4])];
+    expect(metaDoDia(b, alvo, halter(1, 2), sugerirProgressao(b, alvo, halter(1, 2)))).toBeUndefined();
+  });
+  it('P3: "à placa", "ao contrapeso" e "a 11 kg"', () => {
+    const m = (para: Carga) => metaEmPalavras({ carga: para, modo: 'repetir', reps: [10], nota: { tipo: 'sobe', para, reps: [10] } }, 'puxada').hoje;
+    expect(m(placa(6))).toMatch(/para ir à placa 6\.$/);
+    expect(m({ tipo: 'contrapeso', placa: 2 })).toMatch(/para ir ao contrapeso 2\.$/);
+    expect(m(kg(11))).toMatch(/para ir a 11 kg\.$/);
+  });
+  it('P5: com cargas misturadas, a série abre com o número feito com a carga da 1ª', () => {
+    const h = [treino(0, feito([kg(10), kg(8), kg(8)], [8, 15, 14]))];
+    expect(repsIniciais(h, supino, inv, {}, kg(10), feito(kg(10), [8]).series)).toBe(8);
   });
 });

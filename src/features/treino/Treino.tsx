@@ -5,7 +5,7 @@ import { ALTERNATIVAS_A_MOSTRA, type ExercicioPrescrito } from '../../domain/ger
 import { linkDoGuia } from '../guia/link';
 import { ESCADA_PESO_CORPO, haCargaMenor, igual, kgNoPasso, type Carga, type SerieRegistrada } from '../../domain/progressao';
 import { faixaPorExtenso, metaPorExtenso, numeroBr, seriesPorExtenso, tempoNoRelogio as tempo, textoDoRir } from '../../domain/numero';
-import { RIR } from '../../domain/regras';
+import { DOR, RIR } from '../../domain/regras';
 import { degrauInicial } from '../../domain/progressao/escadas';
 import { cargasHalter, comHalterMaisPesado, MENOR_ANILHA_PADRAO_KG } from '../../domain/taxonomia/equipamentos';
 import { Numero, numeroOu } from '../app/ui';
@@ -18,14 +18,13 @@ import {
   precisaAquecer,
   prescricaoDaVaga,
   paradaAnterior,
-  metaDoExercicio,
-  metaEmPalavras,
-  repsIniciais,
+  dorDoExercicio,
   sugestaoDoExercicio,
   textoCarga,
   ultimaSerie,
   type OpcoesSugestao,
 } from '../../domain/sessao';
+import { metaDoExercicio, metaEmPalavras, repsIniciais } from '../../domain/sessao/meta';
 import type { Inventario } from '../../domain/taxonomia/equipamentos';
 import { avaliarDor, avaliarSinal, type Sinal } from '../../domain/triagem';
 import type { Estado } from '../../storage/esquema';
@@ -146,6 +145,8 @@ export function Treino() {
   const i = Math.min(indice, itens.length - 1);
   const { x, feito } = itens[i]!;
   const completo = feito.series.length >= x.series || !!feito.interrompido;
+  // com dor de 3 ou mais anotada hoje, o aviso manda reduzir: a tela não pede a carga nem as repetições de antes (seguranca.dor.escala)
+  const doeuHoje = dorDoExercicio(feito) >= DOR.ajustarDe;
   // Na última vez, este exercício parou por dor acima de 5 ou por um sinal de alerta (seguranca.dor.escala): antes do
   // registro, a tela oferece a alternativa; quem diz que está sem sintoma volta mais leve, e a calibração só desce.
   const parouAntes = !!paradaAnterior(estado.historico, x.exId);
@@ -427,7 +428,7 @@ export function Treino() {
             <>
               {feito.series.length === 0 && (
                 <div className="dicas-serie">
-                  <Sugestao x={x} estado={estado} inventario={inventario} opcoes={opcoesCargaHoje} naTela={rascunho?.carga} />
+                  {!doeuHoje && <Sugestao x={x} estado={estado} inventario={inventario} opcoes={opcoesCargaHoje} naTela={rascunho?.carga} />}
                   {/* régua cara-humana, cortes aprovados pelo Gustavo em 22/11/2026: o lembrete do aquecimento aparece uma vez, no 1º exercício do treino, e
                       não em cada exercício que abre um grupo (tempo.aquecimento; a regra inteira está em "Entenda o treino") */}
                   {i === 0 && precisaAquecer(dia, dia.exercicios.findIndex((y) => y === vaga)) && (
@@ -437,7 +438,7 @@ export function Treino() {
                   )}
                 </div>
               )}
-              {feito.series.length > 0 && <MetaDaSerie x={x} feitas={feito.series} estado={estado} inventario={inventario} opcoes={opcoesCargaHoje} naTela={rascunho?.carga} />}
+              {feito.series.length > 0 && !doeuHoje && <MetaDaSerie x={x} feitas={feito.series} estado={estado} inventario={inventario} opcoes={opcoesCargaHoje} naTela={rascunho?.carga} />}
               {(calNaSessao.calibrando || calNaSessao.fim) && calNaSessao.ultima && (
                 <p className="dica calibracao" role="status">
                   {calNaSessao.ultima.motivo}
