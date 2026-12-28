@@ -114,3 +114,18 @@ test('com dor de 3 a 5 anotada, a tela para de pedir as repetições de antes', 
   await expect(page.getByRole('list', { name: 'Séries feitas' })).toContainText('dor 4');
   await expect(page.getByText(/nesta série\.$/)).toHaveCount(0);
 });
+
+test('na volta de 16 dias parado, o fim do treino não promete uma carga que não vem', async ({ page }) => {
+  const topo = (rir: number): [number, number, number][] => [[10, 10, rir], [10, 10, rir]];
+  await comHistorico(page, [
+    // 4 semanas de treino (a fase de aprendizado já passou), 16 dias parado e a volta, com 3 ou 4 sobrando, como pedido (o normal dela é 2 ou 3)
+    { dia: 1, quando: '2026-09-28T13:00:00.000Z', semana: 1 },
+    { dia: 1, quando: '2026-10-05T13:00:00.000Z', semana: 2 },
+    { dia: 1, quando: '2026-10-12T13:00:00.000Z', semana: 3 },
+    { dia: 0, quando: '2026-10-19T13:00:00.000Z', semana: 4, series: { 'supino-reto': topo(1) } },
+    { dia: 0, quando: '2026-11-04T13:00:00.000Z', semana: 5, series: { 'supino-reto': topo(4) } },
+  ]);
+  await page.goto('/treino/fim');
+  await expect(page.getByRole('heading', { name: 'Treino concluído' })).toBeVisible();
+  await expect(page.getByRole('main')).not.toContainText('sobe para');
+});

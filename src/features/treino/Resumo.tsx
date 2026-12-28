@@ -43,6 +43,7 @@ function proximaEmPalavras(sug: Sugestao, meta: Meta | undefined, exId: string):
   const c = sug.proxima && textoCarga(sug.proxima, exId);
   const p = sug.proxima;
   if (sug.acao === 'subir' && !p) return 'passe para a versão livre, sem ajuda';
+  if (sug.acao === 'reduzir' && !p) return 'mesma carga: não há menor aqui';
   if (p?.tipo === 'degrau' && ['subir', 'reduzir', 'voltar'].includes(sug.acao)) return `${sug.acao === 'subir' ? 'sobe' : 'desce'} a dificuldade: ${c}`;
   if (p?.tipo === 'contrapeso' && (sug.acao === 'subir' || sug.acao === 'reduzir')) return `${sug.acao === 'subir' ? 'menos' : 'mais'} ajuda: ${c}`;
   if (p && sug.acao === 'subir') return `sobe ${paraCarga(p, exId)}`;
@@ -95,14 +96,17 @@ export function Resumo() {
       const x = { ...(alvo as { exId: string; reps: [number, number]; rir: [number, number] }), ...(orig ? { series: orig.series } : {}) };
       const onde = [inventarioDoTreino(estado, s), opcoesDaCarga(estado, s, fuso)] as const;
       const sug = sugestaoDoExercicio(estado.historico, x, ...onde);
-      // na última semana que pede mais reserva, a carga nova só é promessa se valer também na semana seguinte
+      // na volta de uma pausa e na última semana que pede mais reserva, a carga nova só é promessa se valer com a reserva normal
       const depois = programa.dias.find((d) => d.id === s.diaId)?.exercicios.find((y) => y.exId === (e.noLugarDe ?? e.exId))?.rir;
-      const quebra = sug.acao === 'subir' && onde[1].semPromessa && depois && sugestaoDoExercicio(estado.historico, { ...x, rir: depois }, ...onde).acao !== 'subir';
+      const quebra = sug.acao === 'subir' && (onde[1].semPromessa || onde[1].semMeta) && depois && sugestaoDoExercicio(estado.historico, { ...x, rir: depois }, ...onde).acao !== 'subir';
       return { e, minimo: x.reps[0], sug: quebra ? { acao: 'manter' as const, motivo: sug.motivo, regraId: sug.regraId } : sug, meta: quebra ? undefined : metaDoExercicio(estado.historico, x, ...onde) };
     });
   // "O que mudou hoje" (lote 4; agente 1, 4.1): a semana já com o treino de hoje e a melhor notícia do dia.
   const semana = semanaDoEstado(estado, agoraIso(), fuso);
-  const noticia = noticiaDoTreino(estado.historico, s.id, (x) => localDaSessao(estado, x), (exId) => itens.find((x) => x.e.exId === exId)?.minimo);
+  const noticia = noticiaDoTreino(estado.historico, s.id, (x) => localDaSessao(estado, x), {
+    minimoDe: (exId) => itens.find((x) => x.e.exId === exId)?.minimo,
+    ...(hoje.voltaDoCadastro ? { voltaDoCadastro: hoje.voltaDoCadastro } : {}),
+  });
   // Só o que muda (e o exercício da notícia); os que ficam com a mesma carga viram uma linha, se forem mais de 2.
   const iguais = itens.filter((i) => i.sug.acao === 'manter' && i.e.exId !== noticia?.exId);
   const juntos = iguais.length > 2 ? iguais.length : 0;

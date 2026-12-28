@@ -65,8 +65,8 @@ export function metaDoDia(feito: SessaoExercicio[], alvo: Alvo, o: OpcoesCarga, 
     const naPrimeira = (ate: number) => (comFolga(primeira) && primeira.reps < ate ? 0 : -1);
     if (!prox) return mais(naPrimeira(PROGRESSAO.tetoReps), antes);
     if (falhouHaPouco(feito, prox, alvo)) return mais(naPrimeira(PROGRESSAO.tetoReps), { tipo: 'pesou', para: prox });
-    // repetir o topo ou, se não basta, o que já foi feito
-    const repete = tudoNoTopo ? [reps.map((n) => Math.min(n, topo)), reps].find(sobeCom) : undefined;
+    // repetir o topo ou, se não basta, o que já foi feito; com mais séries hoje do que da última vez, sem promessa
+    const repete = tudoNoTopo && (series === Infinity || series <= reps.length) ? [reps.map((n) => Math.min(n, topo)), reps].find(sobeCom) : undefined;
     if (repete) return { carga, modo: 'repetir', reps: repete.slice(0, series), nota: { tipo: 'sobe', para: prox, reps: antes.reps } };
     if (grande) {
       let n = repsParaOPesoNovo(carga, prox, alvo);

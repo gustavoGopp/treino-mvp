@@ -266,16 +266,35 @@ export const cargaDaMaquina = (exId: string) => {
  */
 export function historicoDoExercicio(historico: Sessao[], exId: string, local?: LocalDaCarga, filtro: FiltroHistorico = {}): SessaoExercicio[] {
   const noLocal = (s: Sessao) => !local || !cargaDaMaquina(exId) || (s.localId ?? local.localPadrao) === local.localId;
-  const noFiltro = (s: Sessao) => (!filtro.desde || Date.parse(s.inicio) >= Date.parse(filtro.desde)) && (!filtro.semLeve || !s.semanaLeve);
+  const comDor = filtro.semLeve ? leveDepoisDeDor(historico, exId) : undefined;
+  const noFiltro = (s: Sessao) => (!filtro.desde || Date.parse(s.inicio) >= Date.parse(filtro.desde)) && (!filtro.semLeve || !s.semanaLeve || comDor!.has(s));
   const reservaMaior = filtro.semanasDeReserva === undefined ? undefined : treinosDeReservaMaior(historico, exId, filtro.semanasDeReserva, filtro.voltaDoCadastro);
   return historico
     .filter((s) => noLocal(s) && noFiltro(s))
     .flatMap((s) => s.exercicios.filter((e) => e.exId === exId && e.series.length > 0).map((e) => ({ series: e.series, ...(reservaMaior?.has(s) ? { reservaMaior: true as const } : {}) })));
 }
 
+/** Neste treino, o exercício doeu 3 ou mais ou parou por segurança (seguranca.dor.escala). */
+export const doeuNoTreino = (s: Sessao, exId: string): boolean => s.exercicios.some((e) => e.exId === exId && (parouPorSeguranca(e) || dorDoExercicio(e) >= DOR.ajustarDe));
+
+/**
+ * Os treinos da semana leve que contam mesmo assim: aquele em que o exercício doeu e os seguintes, até o próximo treino
+ * normal. Sem eles, a dor era esquecida no fim da semana leve, e a carga subia a partir da que doeu (revisão, 28/12/2026).
+ */
+function leveDepoisDeDor(historico: Sessao[], exId: string): Set<Sessao> {
+  const contam = new Set<Sessao>();
+  let doeu = false;
+  for (const s of historico) {
+    if (!s.exercicios.some((e) => e.exId === exId && (e.series.length > 0 || e.dorSemSerie !== undefined || e.interrompido))) continue;
+    doeu = !!s.semanaLeve && (doeu || doeuNoTreino(s, exId));
+    if (doeu) contam.add(s);
+  }
+  return contam;
+}
+
 /**
  * Os treinos da volta de 14 dias ou mais parado: a 1ª vez de cada dia do programa desde então (readaptacao.durante-uso:
- * RIR +1). `doCadastro`: quem disse no cadastro que vinha de 2 semanas paradas volta assim nos primeiros treinos
+ * RIR +1). Com 21 dias ou mais, só o 1º: o bloco novo tem as semanas de volta. `doCadastro`: quem disse no cadastro que vinha de 2 semanas paradas volta assim nos primeiros treinos
  * (readaptacao.gatilho), e este é o número de dias do programa.
  */
 export function treinosDeVolta(historico: Sessao[], doCadastro = 0): Set<Sessao> {
@@ -284,8 +303,10 @@ export function treinosDeVolta(historico: Sessao[], doCadastro = 0): Set<Sessao>
   let limite = doCadastro || Infinity;
   let fim: string | undefined;
   for (const s of historico) {
-    if (fim && (Date.parse(s.inicio) - Date.parse(fim)) / 86_400_000 > READAPTACAO.duranteUso.normalAte) {
-      refeitos = new Set();
+    const parado = fim ? (Date.parse(s.inicio) - Date.parse(fim)) / 86_400_000 : 0;
+    if (parado > READAPTACAO.duranteUso.normalAte) {
+      volta.add(s);
+      refeitos = parado > READAPTACAO.duranteUso.rirMais1Ate ? undefined : new Set();
       limite = Infinity;
     }
     if (refeitos && limite > 0 && !refeitos.has(s.diaId)) volta.add(s);
@@ -309,7 +330,7 @@ function treinosDeReservaMaior(historico: Sessao[], exId: string, semanas: numbe
     if (s.semana <= semanas || s.semanaLeve || doeu) fora.add(s);
     const vezes = s.exercicios.filter((e) => e.exId === exId && (e.series.length > 0 || e.dorSemSerie !== undefined || e.interrompido));
     if (!vezes.length) continue;
-    doeu = !!s.encerradaPorAlerta || vezes.some((e) => e.interrompido || dorDoExercicio(e) >= DOR.ajustarDe);
+    doeu = !!s.encerradaPorAlerta || doeuNoTreino(s, exId);
     if (doeu) fora.add(s);
   }
   return fora;

@@ -685,6 +685,7 @@ function Sugestao({ x, estado, inventario, opcoes, naTela }: PropsDaMeta) {
   const carga = s.proxima ?? s.maisLeve ?? (opcoes.semMeta && s.acao === 'manter' ? ultimaSerie(estado.historico, x.exId, opcoes.local)?.carga : undefined);
   // depois de uma parada por segurança, sem carga menor aqui, a tela não diz "mesma carga" (seguranca.dor.escala)
   if (s.acao === 'interromper' && !carga) return <p className="dica">Não há carga menor aqui: encurte a amplitude ou desacelere.</p>;
+  if (s.acao === 'subir' && !carga) return <p className="dica">Passe para a versão livre, sem ajuda.</p>;
   return (
     <p className="dica">
       <b>{carga ? `Hoje: ${textoCarga(carga, x.exId)}` : 'Hoje: mesma carga'}</b>

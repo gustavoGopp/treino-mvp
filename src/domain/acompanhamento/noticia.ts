@@ -1,7 +1,6 @@
 import { POR_ID } from '../biblioteca';
 import { igual, valorDaCarga, type SerieRegistrada } from '../progressao';
-import { DOR } from '../regras';
-import { cargaDaMaquina, dorDoExercicio, parouPorSeguranca, textoCarga, treinoFeito, treinosDeVolta, type Sessao } from '../sessao';
+import { cargaDaMaquina, doeuNoTreino, textoCarga, treinoFeito, treinosDeVolta, type Sessao } from '../sessao';
 import { blocoAtual } from '../sessao/bloco';
 import { paraCarga } from '../sessao/meta';
 import { valida } from './evolucao';
@@ -17,21 +16,21 @@ export type Noticia = { exId: string; texto: string };
  * e que coube na faixa ou, sem nenhuma, o exercício com mais repetições a mais que na última vez, com a mesma carga.
  * Compara só as séries que os dois treinos têm. Sem notícia, nenhuma frase de consolo. Fora: exercício com dor de 3 ou mais
  * ou parado por segurança, hoje ou na última vez; treino encerrado por um sinal de alerta; semana leve; e a volta de uma
- * pausa. `minimoDe`: o mínimo da faixa prescrita.
+ * pausa. `minimoDe`: o mínimo da faixa prescrita; `voltaDoCadastro`: ver treinosDeVolta.
  */
-export function noticiaDoTreino(historico: Sessao[], sessaoId: string, localDe: (s: Sessao) => string | undefined, minimoDe?: (exId: string) => number | undefined): Noticia | undefined {
+export function noticiaDoTreino(historico: Sessao[], sessaoId: string, localDe: (s: Sessao) => string | undefined, opcoes: { minimoDe?: (exId: string) => number | undefined; voltaDoCadastro?: number } = {}): Noticia | undefined {
   const i = historico.findIndex((s) => s.id === sessaoId);
   const sessao = historico[i];
   if (!sessao || sessao.semanaLeve || sessao.encerradaPorAlerta) return undefined;
   const ate = historico.slice(0, i + 1);
   const bloco = blocoAtual(ate, sessao.inicio);
-  if ((bloco.pausaDias !== undefined && sessao.semana <= SEMANAS_DE_VOLTA) || treinosDeVolta(ate).has(sessao)) return undefined;
-  const doeu = (s: Sessao, exId: string) => s.exercicios.some((e) => e.exId === exId && (parouPorSeguranca(e) || dorDoExercicio(e) >= DOR.ajustarDe));
+  if ((bloco.pausaDias !== undefined && sessao.semana <= SEMANAS_DE_VOLTA) || treinosDeVolta(ate, opcoes.voltaDoCadastro).has(sessao)) return undefined;
+  const doeu = (s: Sessao, exId: string) => !!s.encerradaPorAlerta || doeuNoTreino(s, exId);
   const melhores = sessao.exercicios.flatMap((e) => {
     const agora = e.series.filter(valida);
     if (!agora.length || doeu(sessao, e.exId)) return [];
     const noLocal = (s: Sessao) => !cargaDaMaquina(e.exId) || localDe(s) === localDe(sessao);
-    const antesDeHoje = historico.slice(0, i).filter((s) => noLocal(s) && s.exercicios.some((x) => x.exId === e.exId));
+    const antesDeHoje = historico.slice(0, i).filter((s) => noLocal(s) && s.exercicios.some((x) => x.exId === e.exId && (x.series.length > 0 || x.dorSemSerie !== undefined || x.interrompido)));
     if (antesDeHoje.length && doeu(antesDeHoje.at(-1)!, e.exId)) return [];
     const feitos = antesDeHoje
       .filter((s) => treinoFeito(s) && !s.semanaLeve)
@@ -42,7 +41,7 @@ export function noticiaDoTreino(historico: Sessao[], sessaoId: string, localDe: 
     if (!anterior) return [];
     const nome = POR_ID[e.exId]?.nome ?? e.exId;
     const carga = agora[0]!.carga;
-    const minimo = minimoDe?.(e.exId) ?? POR_ID[e.exId]?.faixaReps[0] ?? 1;
+    const minimo = opcoes.minimoDe?.(e.exId) ?? POR_ID[e.exId]?.faixaReps[0] ?? 1;
     if (carga.tipo !== anterior[0]!.carga.tipo) return [];
     if (valorDaCarga(carga) > valorDaCarga(anterior[0]!.carga) + 1e-9) {
       // voltar a um peso que já saía antes (de uma pausa, de uma redução) não é novidade

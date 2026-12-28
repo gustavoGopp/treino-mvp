@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-export type SessaoFeita = { dia: number; quando: string; hojeFoi?: 'leve' | 'normal' | 'pesado'; /** kg, repetições e, se não for 2, quantas sobraram */ series?: Record<string, [number, number, number?][]> };
+export type SessaoFeita = { dia: number; quando: string; semana?: number; hojeFoi?: 'leve' | 'normal' | 'pesado'; /** kg, repetições e, se não for 2, quantas sobraram */ series?: Record<string, [number, number, number?][]> };
 
 /**
  * Grava um histórico no aparelho: cada sessão faz o dia `dia` do programa salvo, com as séries prescritas de cada
@@ -29,7 +29,7 @@ export async function comHistorico(page: Page, sessoes: SessaoFeita[]) {
       return {
         id: s.quando,
         diaId: d.id,
-        semana: 1,
+        semana: s.semana ?? 1,
         inicio: s.quando,
         fim,
         localId: 'local-1',

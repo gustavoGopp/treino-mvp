@@ -305,7 +305,7 @@ describe('achados da revisão independente (28/12/2026)', () => {
     expect(diz(h, inv, { semanasDeReserva: 2, semPromessa: true }, x)).toEqual({ hoje: 'Hoje: 10 kg. Repita 10, 10, 10.', apoio: 'Última vez: 10, 10, 10.' });
   });
 
-  const nota = (h: Sessao[], minimo?: number) => noticiaDoTreino(h, h.at(-1)!.id, () => undefined, minimo ? () => minimo : undefined)?.texto;
+  const nota = (h: Sessao[], minimo?: number) => noticiaDoTreino(h, h.at(-1)!.id, () => undefined, minimo ? { minimoDe: () => minimo } : {})?.texto;
   it('M4: nenhuma notícia logo depois de dor, de parada ou de 15 dias parado, nem com o exercício parado no mesmo treino', () => {
     const mais = feito(kg(10), [10, 10, 10]);
     expect(nota([treino(0, comDor(feito(kg(10), [10, 9, 8]), 4)), treino(3, mais)])).toBeUndefined();
@@ -342,5 +342,32 @@ describe('achados da revisão independente (28/12/2026)', () => {
   it('P5: com cargas misturadas, a série abre com o número feito com a carga da 1ª', () => {
     const h = [treino(0, feito([kg(10), kg(8), kg(8)], [8, 15, 14]))];
     expect(repsIniciais(h, supino, inv, {}, kg(10), feito(kg(10), [8]).series)).toBe(8);
+  });
+
+  // segunda rodada
+  const leve = { semanaLeve: true };
+  it('N1: a dor anotada na semana leve não é esquecida depois dela: parte da carga reduzida', () => {
+    const topo = (n: number) => treino(n, feito(kg(10), [10, 10, 10]));
+    const h = [topo(0), topo(3), treino(7, comDor(feito(kg(10), [8, 8], 3), 4), leve), treino(10, feito(kg(8), [8, 8], 3), leve)];
+    expect(sugestaoDoExercicio(h, supino, inv).acao).toBe('manter');
+    expect(diz(h)?.hoje).toMatch(/^Hoje: 8 kg\. /);
+    expect(repsIniciais(h, supino, inv, {}, kg(8), [])).toBe(8);
+    // sem dor, a semana leve segue fora da conta
+    expect(sugestaoDoExercicio([topo(0), topo(3), treino(7, feito(kg(10), [8, 8], 3), leve)], supino, inv)).toMatchObject({ acao: 'subir', proxima: kg(11) });
+  });
+  it('N3: a notícia se cala depois de dor com um treino pulado, depois de um alerta e na volta dita no cadastro', () => {
+    const mais = feito(kg(10), [10, 10, 10]);
+    expect(nota([treino(0, comDor(feito(kg(10), [10, 9, 8]), 4)), treino(3, { exId: supino.exId, series: [] }), treino(6, mais)])).toBeUndefined();
+    expect(nota([treino(0, feito(kg(10), [10, 9, 8]), { encerradaPorAlerta: true }), treino(3, mais)])).toBeUndefined();
+    const h = [treino(0, feito(kg(10), [10, 9, 8]), { diaId: 'a' }), treino(2, mais, { diaId: 'b' })];
+    expect(nota(h)).toBeDefined();
+    expect(noticiaDoTreino(h, 's2', () => undefined, { voltaDoCadastro: 2 })).toBeUndefined();
+  });
+  it('N3: depois de 21 dias ou mais, um dia novo do programa, meses mais tarde, não é volta', () => {
+    const h = [sobrou(0, { diaId: 'a' }), sobrou(25, { diaId: 'a' }), ...[28, 35, 42, 49, 56, 63, 70, 77].map((n) => sobrou(n, { diaId: 'a' })), sobrou(83, { diaId: 'novo' })];
+    expect([...treinosDeVolta(h)].map((x) => x.id)).toEqual(['s25']);
+  });
+  it('com mais séries hoje do que da última vez, repete sem prometer a carga nova', () => {
+    expect(diz([treino(0, feito(kg(10), [10, 10, 10]))], inv, {}, { ...supino, series: 4 })?.hoje).toBe('Hoje: 10 kg. Repita 10, 10, 10.');
   });
 });
