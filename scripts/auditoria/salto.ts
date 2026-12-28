@@ -1,11 +1,11 @@
-// O próximo peso cabe na faixa? (28/12/2026, entrega "carga com motivo"). Uso: npx vite-node scripts/auditoria/salto.ts
-// Compara a regra de hoje com a proposta para saltos de carga acima de ~10% e mede a meta por série. Treina 32 sessões
+// O próximo peso cabe na faixa? (28/12/2026, entrega "carga com motivo"). Uso: npm run auditoria:salto
+// Compara a regra do app com a de antes para saltos de carga acima de ~10% e mede a meta por série. Treina 32 sessões
 // (16 semanas) por caso, com 8 forças de partida, 6 sorteios e 4 modelos de corpo. O corpo é um MODELO, sem pretensão de
 // evidência: quantas repetições saem com cada peso segue Epley, Brzycki, Mayhew ou a média de Epley e Mayhew; a força
-// sobe 0,5% por sessão; cada dia e cada série variam 1 repetição para mais ou para menos. A proposta usa Epley: por isso os outros três
+// sobe 0,5% por sessão; cada dia e cada série variam 1 repetição para mais ou para menos. A regra usa Epley: por isso os outros três
 // modelos existem, para ela não ser testada só contra si mesma.
 import { POR_ID } from '../../src/domain/biblioteca';
-import { proximaCarga, sugerirProgressao, type Alvo, type OpcoesCarga, type SessaoExercicio, type Sugestao } from '../../src/domain/progressao';
+import { falhouHaPouco, igual, proximaCarga, saltoGrande, sugerirProgressao, type Alvo, type OpcoesCarga, type SessaoExercicio, type Sugestao } from '../../src/domain/progressao';
 import { noInventario, opcoesCarga } from '../../src/domain/sessao';
 import type { Inventario } from '../../src/domain/taxonomia/equipamentos';
 
@@ -27,26 +27,24 @@ const CASOS: Caso[] = [
 const RIR: [number, number] = [1, 2];
 const kgDe = (s?: SessaoExercicio) => (s?.series[0]?.carga.tipo === 'kg' ? s.series[0].carga.kg : NaN);
 
-const TETO = 30; // acima disso, a conta não vale e a série rende menos (equipamento.escada-carga-leve)
-/** Regra A: quantas repetições (mais a reserva) a 1ª série precisa ter para o peso novo caber no mínimo da faixa (Epley). */
-const pede = (de: number, para: number, alvo: Alvo) => (para / de) * (30 + alvo.reps[0] + alvo.rir[0]) - 30;
-
-type Regra = 'hoje' | 'proposta';
+const TETO = 30;
+type Regra = 'antes' | 'app';
+/** A regra do app ou a de antes de 28/12/2026, refeita aqui só para comparar. */
 function sugestao(regra: Regra, h: SessaoExercicio[], alvo: Alvo, op: OpcoesCarga): Sugestao {
-  if (regra === 'hoje') return sugerirProgressao(h, alvo, op);
-  // Regra B: a reserva acima da meta não impede de subir (vale como a maior reserva pedida).
-  const semSobra = h.map((s) => ({ series: s.series.map((x) => ({ ...x, rir: Math.min(x.rir, alvo.rir[1]) })) }));
-  const s = sugerirProgressao(semSobra, alvo, op);
-  const primeira = h.at(-1)!.series[0]!;
-  const um = proximaCarga(primeira.carga, 1, op);
-  if (primeira.carga.tipo !== 'kg' || um?.tipo !== 'kg' || um.kg / primeira.carga.kg <= 1.1 + 1e-9) return s;
-  const de = primeira.carga.kg;
-  // Saída no teto: com 30 repetições, tenta o peso seguinte se o salto for de até metade ou de até 2 kg.
-  const noTeto = primeira.reps >= TETO && (um.kg / de <= 1.5 + 1e-9 || um.kg - de <= 2 + 1e-9);
-  const cabe = noTeto || primeira.reps + primeira.rir >= pede(de, um.kg, alvo) - 1e-9;
-  if (s.acao === 'subir' && !cabe) return { acao: 'manter', motivo: '', regraId: s.regraId };
-  if (s.regraId === 'progressao.salto-grande' && s.acao === 'manter' && cabe) return { acao: 'subir', proxima: um, motivo: '', regraId: s.regraId };
-  return s;
+  if (regra === 'app') return sugerirProgressao(h, alvo, op);
+  // Antes, sobrar além da meta impedia de subir em qualquer treino…
+  const s = sugerirProgressao(h.map((x) => ({ ...x, reservaMaior: true as const })), alvo, op);
+  if (s.acao !== 'subir' && s.acao !== 'manter' && s.acao !== 'estagnado') return s;
+  const [anterior, ultima] = [h.at(-2), h.at(-1)!];
+  const carga = ultima.series[0]!.carga;
+  const um = proximaCarga(carga, 1, op);
+  if (!um || !saltoGrande(carga, um)) return s;
+  // …e, nos saltos acima de ~10%, bastavam 2 repetições acima do topo na 1ª série, ou 1 acima em todas por 2 treinos.
+  const noTopo = (x: SessaoExercicio, mais: number) => x.series.every((y) => y.reps >= alvo.reps[1] + mais && y.rir <= alvo.rir[1]);
+  const leve = ultima.series[0]!.reps >= alvo.reps[1] + 2 && ultima.series[0]!.rir <= alvo.rir[1];
+  const topo = noTopo(ultima, 1) && !!anterior && noTopo(anterior, 0) && igual(anterior.series[0]!.carga, carga);
+  const sobe = (leve || topo) && !falhouHaPouco(h, um, alvo);
+  return { acao: sobe ? 'subir' : 'manter', ...(sobe ? { proxima: um } : {}), motivo: '', regraId: s.regraId };
 }
 
 const zero = () => ({ pessoas: 0, presas: 0, presasPodendo: 0, subiu: 0, falhou: 0, segurou: 0, sessoes: 0, comMeta: 0, meta: 0, toquesHoje: 0, toquesNovo: 0, series: 0 });
@@ -114,7 +112,7 @@ function treinar(regra: Regra, c: Caso, forca: number, corpo: (r: number) => num
 }
 const pc = (a: number, b: number) => `${Math.round((100 * a) / (b || 1))}%`;
 const medir = (casos: Caso[], corpos: string[], sobra: number) =>
-  (['hoje', 'proposta'] as const).map((regra) => {
+  (['antes', 'app'] as const).map((regra) => {
     const t = zero();
     for (const c of casos) for (const m of corpos) for (const f of c.forcas) for (let k = 0; k < 6; k++) treinar(regra, c, f, CORPOS[m]!, k * 7919 + 1, sobra, t);
     return t;
@@ -125,13 +123,13 @@ const linha = (nome: string, [a, b]: ReturnType<typeof zero>[]) =>
     `| ${nome} | ${a!.subiu} → ${b!.subiu} | ${a!.falhou} (${pc(a!.falhou, a!.subiu)}) → ${b!.falhou} (${pc(b!.falhou, b!.subiu)}) | ${pc(a!.segurou, a!.sessoes)} → ${pc(b!.segurou, b!.sessoes)} | ${a!.presas} → ${b!.presas} (podiam: ${a!.presasPodendo} → ${b!.presasPodendo}) de ${a!.pessoas} |`,
   );
 for (const [titulo, sobra] of [['Quem para com 1 sobrando', 1], ['Quem para no topo da faixa, com 4 ou mais sobrando', 4]] as const) {
-  console.log(`\n${titulo}\n\n| caso | subidas, hoje → proposta | pesadas demais | treinos segurando à toa | sem nenhuma subida |\n| --- | --- | --- | --- | --- |`);
+  console.log(`\n${titulo}\n\n| caso | subidas, antes → app | pesadas demais | treinos segurando à toa | sem nenhuma subida |\n| --- | --- | --- | --- | --- |`);
   for (const c of CASOS) linha(c.nome, medir([c], TODOS, sobra));
   for (const m of TODOS) linha(`corpo: ${m}`, medir(CASOS, [m], sobra));
   const [a, b] = medir(CASOS, TODOS, sobra);
   linha('**tudo**', [a!, b!]);
   if (sobra === 1) {
     console.log(`\nMeta de +1 repetição cumprida em ${pc(b!.meta, b!.comMeta)} dos ${b!.comMeta} treinos com meta.`);
-    console.log(`Toques para acertar as repetições, por série: ${(a!.toquesHoje / a!.series).toFixed(2)} hoje; ${(b!.toquesNovo / b!.series).toFixed(2)} na proposta.`);
+    console.log(`Toques para acertar as repetições, por série: ${(a!.toquesHoje / a!.series).toFixed(2)} antes; ${(b!.toquesNovo / b!.series).toFixed(2)} no app.`);
   }
 }
