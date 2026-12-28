@@ -89,7 +89,9 @@ test('sessão completa: registra as séries, descansa e recebe a sugestão para 
   // Lote M5 (22/11/2026): em palavras; antes, "A sua semana · 1 de 3".
   await expect(page.getByRole('region', { name: 'O que mudou hoje' }).getByRole('link', { name: '1º treino da semana. Faltam 2.' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Próxima vez' })).toBeVisible();
-  await expect(page.locator('.resumo-ex').first()).toContainText('Manter');
+  // carga com motivo (28/12/2026): a carga e o que buscar. Antes, só "Manter"
+  await expect(page.locator('.resumo-ex').first()).toContainText(/6 kg, (buscando|repetindo) \d+/);
+  await expect(page.getByRole('main')).not.toContainText('Manter');
   // sessão de textos (16/11/2026): o motivo da sugestão, com o selo, saiu do fim do treino e está em "Entenda o treino"
   await expect(page.locator('.resumo-ex').first().getByRole('button', { name: 'por quê?' })).toHaveCount(0);
   const motivo = await porQueDaSugestao(page, 'Agachamento goblet com calcanhar elevado');
