@@ -93,7 +93,7 @@ export function calibrar(s: Pick<SerieRegistrada, 'carga' | 'reps' | 'rir'>, alv
 
 /** Séries de trabalho (fora as de acerto da calibração): só elas entram na dupla progressão. */
 export const semCalibracao = (h: SessaoExercicio[]): SessaoExercicio[] =>
-  h.map((s) => ({ series: s.series.filter((x) => !x.calibracao) })).filter((s) => s.series.length > 0);
+  h.map((s) => ({ ...s, series: s.series.filter((x) => !x.calibracao) })).filter((s) => s.series.length > 0);
 
 /** O exercício ainda está em calibração: nenhuma série de trabalho registrada (nesta chave de local). */
 export const emCalibracao = (h: SessaoExercicio[]) => semCalibracao(h).length === 0;

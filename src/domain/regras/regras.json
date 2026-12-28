@@ -529,11 +529,11 @@
   },
   {
     "id": "progressao.subir",
-    "regra": "Dupla progressão: quando subir a carga",
+    "regra": "Dupla progressão: quando subir a carga. **Desde 28/12/2026 (entrega \"carga com motivo\", aprovada pelo Gustavo; `docs/revisoes/carga-com-motivo`):** sobrar mais do que a meta não impede de subir: a reserva a mais vale como a maior reserva pedida. Não contam os treinos que pedem mais reserva (aprendizado, volta de pausa, semana leve, a 1ª vez de cada dia depois de 14 dias parado), os encerrados por um sinal de alerta, os de dor de 3 ou mais nem o seguinte a estes. Antes, quem parava sempre com 3 ou mais sobrando nunca subia",
     "valores": {
-      "iniciante": "todas as séries no topo da faixa com o RIR alvo e com a carga da 1ª série ou mais (série mais leve não conta; decisão de 12/11/2026) em 2 sessões seguidas → menor incremento disponível e volta ao fundo da faixa",
-      "intermediario": "todas as séries no topo da faixa com o RIR alvo e com a carga da 1ª série ou mais (série mais leve não conta; decisão de 12/11/2026) em 2 sessões seguidas → menor incremento disponível e volta ao fundo da faixa",
-      "avancado": "todas as séries no topo da faixa com o RIR alvo e com a carga da 1ª série ou mais (série mais leve não conta; decisão de 12/11/2026) em 2 sessões seguidas → menor incremento disponível e volta ao fundo da faixa"
+      "iniciante": "todas as séries no topo da faixa com o RIR alvo ou mais reserva e com a carga da 1ª série ou mais (série mais leve não conta; decisão de 12/11/2026) em 2 sessões seguidas → menor incremento disponível e volta ao fundo da faixa",
+      "intermediario": "todas as séries no topo da faixa com o RIR alvo ou mais reserva e com a carga da 1ª série ou mais (série mais leve não conta; decisão de 12/11/2026) em 2 sessões seguidas → menor incremento disponível e volta ao fundo da faixa",
+      "avancado": "todas as séries no topo da faixa com o RIR alvo ou mais reserva e com a carga da 1ª série ou mais (série mais leve não conta; decisão de 12/11/2026) em 2 sessões seguidas → menor incremento disponível e volta ao fundo da faixa"
     },
     "selo": "consenso",
     "fontes": [
@@ -543,7 +543,7 @@
   },
   {
     "id": "progressao.manter",
-    "regra": "Dupla progressão: quando manter",
+    "regra": "Dupla progressão: quando manter. **Desde 28/12/2026 (entrega \"carga com motivo\", aprovada pelo Gustavo; `docs/revisoes/carga-com-motivo`):** a tela mostra a meta em números: +1 repetição na primeira série abaixo do topo em que sobrou a reserva pedida; no topo, repetir para subir; cada série abre com o que foi feito nela na última vez",
     "valores": {
       "iniciante": "repetições dentro da faixa → manter a carga e buscar +1 repetição",
       "intermediario": "repetições dentro da faixa → manter a carga e buscar +1 repetição",
@@ -730,11 +730,11 @@
   },
   {
     "id": "progressao.salto-grande",
-    "regra": "Salto relativo de carga acima de ~10% (revista na auditoria do treino, 02/11/2026: sem vaivém entre subir e voltar)",
+    "regra": "Salto relativo de carga acima de ~10% (revista na auditoria do treino, 02/11/2026: sem vaivém entre subir e voltar). **Desde 28/12/2026 (entrega \"carga com motivo\", aprovada pelo Gustavo; `docs/revisoes/carga-com-motivo`):** o peso seguinte precisa caber: a conta de Epley (carga × (1 + repetições ÷ 30)) estima se sai o mínimo da faixa. Vale para os dois caminhos de subir, só em kg. A conta e os limites são escolhas do projeto, testadas em simulação (`scripts/auditoria/salto.ts`), e não resultado de estudo",
     "valores": {
-      "iniciante": "exigir 1–2 repetições acima do topo antes de subir; se depois de subir a 1ª série ficar abaixo do mínimo, voltar à carga anterior; essa carga não é sugerida de novo nas 6 sessões seguintes (antes, a escada `equipamento.escada-carga-leve`)",
-      "intermediario": "exigir 1–2 repetições acima do topo antes de subir; se depois de subir a 1ª série ficar abaixo do mínimo, voltar à carga anterior; essa carga não é sugerida de novo nas 6 sessões seguintes (antes, a escada `equipamento.escada-carga-leve`)",
-      "avancado": "exigir 1–2 repetições acima do topo antes de subir; se depois de subir a 1ª série ficar abaixo do mínimo, voltar à carga anterior; essa carga não é sugerida de novo nas 6 sessões seguintes (antes, a escada `equipamento.escada-carga-leve`)"
+      "iniciante": "só subir quando repetições + reserva da 1ª série ≥ (peso novo ÷ atual) × (30 + mínimo da faixa + menor reserva) − 30; com 30 repetições, tenta se o salto for de até 50% ou 2 kg; se depois de subir a 1ª série ficar abaixo do mínimo, voltar à carga anterior; essa carga não é sugerida de novo nas 6 sessões seguintes (antes, a escada `equipamento.escada-carga-leve`)",
+      "intermediario": "só subir quando repetições + reserva da 1ª série ≥ (peso novo ÷ atual) × (30 + mínimo da faixa + menor reserva) − 30; com 30 repetições, tenta se o salto for de até 50% ou 2 kg; se depois de subir a 1ª série ficar abaixo do mínimo, voltar à carga anterior; essa carga não é sugerida de novo nas 6 sessões seguintes (antes, a escada `equipamento.escada-carga-leve`)",
+      "avancado": "só subir quando repetições + reserva da 1ª série ≥ (peso novo ÷ atual) × (30 + mínimo da faixa + menor reserva) − 30; com 30 repetições, tenta se o salto for de até 50% ou 2 kg; se depois de subir a 1ª série ficar abaixo do mínimo, voltar à carga anterior; essa carga não é sugerida de novo nas 6 sessões seguintes (antes, a escada `equipamento.escada-carga-leve`)"
     },
     "selo": "consenso",
     "fontes": [
@@ -744,11 +744,11 @@
   },
   {
     "id": "progressao.carga-leve",
-    "regra": "Carga leve demais (revista na auditoria do treino, 02/11/2026)",
+    "regra": "Carga leve demais (revista na auditoria do treino, 02/11/2026). **Desde 28/12/2026 (entrega \"carga com motivo\", aprovada pelo Gustavo; `docs/revisoes/carga-com-motivo`):** o peso seguinte também precisa caber (`progressao.salto-grande`), e sobrar mais do que a meta não impede de subir (`progressao.subir`)",
     "valores": {
-      "iniciante": "1ª série passa do topo por ≥ 2 repetições no RIR alvo → subir 2 incrementos se o salto total ficar em até ~10% (só medível em kg); senão, 1 incremento",
-      "intermediario": "1ª série passa do topo por ≥ 2 repetições no RIR alvo → subir 2 incrementos se o salto total ficar em até ~10% (só medível em kg); senão, 1 incremento",
-      "avancado": "1ª série passa do topo por ≥ 2 repetições no RIR alvo → subir 2 incrementos se o salto total ficar em até ~10% (só medível em kg); senão, 1 incremento"
+      "iniciante": "1ª série passa do topo por ≥ 2 repetições no RIR alvo ou com mais reserva → subir 2 incrementos se o salto total ficar em até ~10% (só medível em kg); senão, 1 incremento, se couber (`progressao.salto-grande`)",
+      "intermediario": "1ª série passa do topo por ≥ 2 repetições no RIR alvo ou com mais reserva → subir 2 incrementos se o salto total ficar em até ~10% (só medível em kg); senão, 1 incremento, se couber (`progressao.salto-grande`)",
+      "avancado": "1ª série passa do topo por ≥ 2 repetições no RIR alvo ou com mais reserva → subir 2 incrementos se o salto total ficar em até ~10% (só medível em kg); senão, 1 incremento, se couber (`progressao.salto-grande`)"
     },
     "selo": "consenso",
     "fontes": [

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from './base';
 import { ana, entenda, folhaPronta, porQueDaSugestao, sobreOPrograma, terminarTreino, verAvisos } from './jornada';
+import { comHistorico } from './apoio/historico';
 import { semToquePequeno } from './toque';
 
 // R2: acompanhamento. A Ana (persona fictícia) faz o cadastro pelo app; o histórico de treinos é gravado direto no
@@ -13,61 +14,6 @@ const AGORA = new Date('2026-11-05T15:00:00.000Z'); // quinta-feira, 12:00 em Br
 const print = async (page: Page, nome: string) => {
   if (process.env.PRINTS) await page.screenshot({ path: `reports/r2-${nome}.png`, fullPage: false });
 };
-
-type Sessao = { dia: number; quando: string; hojeFoi?: 'leve' | 'normal' | 'pesado'; series?: Record<string, [number, number][]> };
-
-/**
- * Grava um histórico no aparelho: cada sessão faz o dia `dia` do programa salvo, com as séries prescritas de cada
- * exercício (10 kg × 10, RIR 2; peso do corpo no 1º degrau), ou as séries dadas em `series` (kg, repetições).
- */
-async function comHistorico(page: Page, sessoes: Sessao[]) {
-  await page.evaluate(async (lista) => {
-    const PESO_CORPO = ['ponte-gluteo', 'abdominal-chao'];
-    const abrir = () =>
-      new Promise<IDBDatabase>((ok, erro) => {
-        const r = indexedDB.open('keyval-store');
-        r.onsuccess = () => ok(r.result);
-        r.onerror = () => erro(r.error);
-      });
-    const db = await abrir();
-    const loja = () => db.transaction('keyval', 'readwrite').objectStore('keyval');
-    type Dia = { id: string; exercicios: { exId: string; series: number }[] };
-    const estado = await new Promise<{ programa: { programa: { dias: Dia[] } }; historico: unknown[] }>((ok) => {
-      const r = loja().get('estado');
-      r.onsuccess = () => ok(r.result);
-    });
-    const dias = estado.programa.programa.dias;
-    estado.historico = lista.map((s) => {
-      const d = dias[s.dia]!;
-      const fim = new Date(Date.parse(s.quando) + 50 * 60_000).toISOString();
-      return {
-        id: s.quando,
-        diaId: d.id,
-        semana: 1,
-        inicio: s.quando,
-        fim,
-        localId: 'local-1',
-        ...(s.hojeFoi ? { hojeFoi: s.hojeFoi } : {}),
-        exercicios: d.exercicios.map((x) => ({
-          exId: x.exId,
-          series: s.series?.[x.exId]
-            ? s.series[x.exId]!.map(([kg, reps]) => ({ carga: { tipo: 'kg', kg }, reps, rir: 2 }))
-            : Array.from({ length: x.series }, () => ({
-                carga: PESO_CORPO.includes(x.exId) ? { tipo: 'degrau', degrau: 0 } : { tipo: 'kg', kg: 10 },
-                reps: 10,
-                rir: 2,
-              })),
-        })),
-      };
-    });
-    await new Promise<void>((ok) => {
-      const r = loja().put(estado, 'estado');
-      // espera a transação fechar, não só o pedido: navegar antes disso podia perder a gravação (falha vista no GitHub em 22/11/2026)
-      r.transaction!.oncomplete = () => ok();
-    });
-  }, sessoes);
-  await page.reload();
-}
 
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(AGORA);
@@ -222,7 +168,7 @@ test('uma série de um treino antigo se corrige pela evolução do exercício', 
   await semToquePequeno(page);
 });
 
-test('lote 4: o recorde do treino aparece em "O que mudou hoje" e em "Subiu nesta semana", e leva à evolução', async ({ page }) => {
+test('lote 4: o que melhorou aparece em "O que mudou hoje", e o recorde, em "Subiu nesta semana", e leva à evolução', async ({ page }) => {
   // Semana de 02/11: supino 8 kg × 10 na segunda e 8 kg × 12 na terça (recorde).
   await comHistorico(page, [
     { dia: 0, quando: '2026-11-02T13:00:00.000Z', series: { 'supino-reto': [[8, 10], [8, 9]] } },
@@ -234,8 +180,8 @@ test('lote 4: o recorde do treino aparece em "O que mudou hoje" e em "Subiu nest
   const mudou = page.getByRole('region', { name: 'O que mudou hoje' });
   // lote M5: o treino na semana e o que melhorou, em palavras
   await expect(mudou.getByRole('link', { name: '2º treino da semana. Falta 1.' })).toBeVisible();
-  await expect(mudou).toContainText('Você bateu 1 recorde.');
-  await expect(mudou.getByRole('list', { name: 'Recordes de hoje' })).toContainText(/recorde\s*Supino reto com halteres:\s*8 kg × 12/);
+  // carga com motivo (28/12/2026): uma frase com a melhor mudança do dia, no lugar da lista de recordes
+  await expect(mudou).toContainText('Supino reto com halteres: 3 repetições a mais que na última vez.');
   await semToquePequeno(page);
 
   await page.goto('/semana');

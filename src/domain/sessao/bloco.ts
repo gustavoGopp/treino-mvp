@@ -154,6 +154,10 @@ export type Hoje = {
   rirMais1: string[];
   /** O programa com a prescrição de hoje. */
   dias: DiaPrograma[];
+  /** Quantas semanas do começo do bloco pedem mais reserva (aprendizado, volta de pausa). */
+  semanasDeReserva?: number;
+  /** Quem disse no cadastro que vinha de 2 semanas paradas: o número de dias do programa (readaptacao.gatilho). */
+  voltaDoCadastro?: number;
   /** O nível do programa (progressao.estagnacao: a janela do aviso de "sem melhora"); ausente no programa antigo. */
   nivel?: Nivel;
 };
@@ -171,7 +175,11 @@ export function hojeNoPrograma(
   const fuso = opcoes.fusoMin ?? 0;
   const bloco = blocoAtual(historico, hojeIso, fuso);
   const semana = semanaNoBloco(bloco, hojeIso, fuso);
-  const daSemana = faseNaSemana(fasesDoBloco(programa, bloco), semana);
+  const fases = fasesDoBloco(programa, bloco);
+  const daSemana = faseNaSemana(fases, semana);
+  // as semanas do começo em que uma fase muda a reserva; as fases vêm em ordem, da semana 1 em diante
+  let semanasDeReserva = 0;
+  while (semanasDeReserva < 52 && faseNaSemana(fases, semanasDeReserva + 1)?.rir) semanasDeReserva++;
   const leve = semanaLeveAtiva(opcoes.semanaLeve, hojeIso, fuso);
   // A semana leve não deixa mais pesado do que a semana já está (por exemplo, a semana 1 de uma volta).
   const fase = leve && !(daSemana && daSemana.fatorSeries <= SEMANA_LEVE.fatorSeries) ? FASE_SEMANA_LEVE : daSemana;
@@ -186,6 +194,8 @@ export function hojeNoPrograma(
     semanaLeve: fase === FASE_SEMANA_LEVE,
     rirMais1,
     dias,
+    ...(semanasDeReserva ? { semanasDeReserva } : {}),
+    ...(bloco.pausaDias === undefined && programa.fases.some((f) => f.regraId === 'readaptacao.gatilho') ? { voltaDoCadastro: programa.dias.length } : {}),
     ...(programa.nivel ? { nivel: programa.nivel } : {}),
   };
 }

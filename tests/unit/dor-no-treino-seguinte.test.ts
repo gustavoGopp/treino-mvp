@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { marcasDaSemana, marcasDaSessao } from '../../src/domain/acompanhamento/evolucao';
+import { marcasDaSemana } from '../../src/domain/acompanhamento/evolucao';
+import { noticiaDoTreino } from '../../src/domain/acompanhamento/noticia';
 import type { Carga, SerieRegistrada } from '../../src/domain/progressao';
 import { calibracaoNaSessao, sugestaoDoExercicio, type ExercicioFeito, type Sessao } from '../../src/domain/sessao';
 import { ficaNaTroca, interromperExercicio, terminarSessao, trocarExercicio, voltarDoAlerta } from '../../src/features/treino/acoes';
@@ -70,9 +71,9 @@ describe('o fim do treino não comemora o exercício parado (acompanhamento.evol
   const semLocal = () => undefined;
   const marcas = (e: Partial<ExercicioFeito>) => {
     const h = [antes, treino(3, { exId: puxada.exId, series: series(placa(6), 12), ...e })];
-    return [marcasDaSessao(h, 's3', semLocal).length, marcasDaSemana(h, dia(3, 12), 0, semLocal).length];
+    return [noticiaDoTreino(h, 's3', semLocal) ? 1 : 0, marcasDaSemana(h, dia(3, 12), 0, semLocal).length];
   };
-  it('nem "subiu a carga" nem recorde no exercício encerrado ou com dor acima de 5', () => {
+  it('nem notícia nem recorde no exercício encerrado ou com dor acima de 5', () => {
     expect(marcas({})).toEqual([1, 1]);
     expect(marcas({ interrompido: true })).toEqual([0, 0]);
     expect(marcas({ series: series(placa(6), 12, { dor: 6 }) })).toEqual([0, 0]);

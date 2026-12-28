@@ -32,7 +32,7 @@ function melhor(series: SerieRegistrada[]): SerieRegistrada | undefined {
 }
 
 /** Séries que valem para a evolução: as de trabalho com amplitude completa (progressao.criterios-invalidos). */
-const valida = (s: SerieRegistrada) => !s.calibracao && s.amplitudeCompleta !== false;
+export const valida = (s: SerieRegistrada) => !s.calibracao && s.amplitudeCompleta !== false;
 
 /**
  * A evolução de um exercício. `localDe` diz o local de cada sessão (as de antes do R1b, sem local, são do 1º). A
@@ -69,7 +69,7 @@ export function evolucaoDoExercicio(historico: Sessao[], exId: string, localDe: 
   return [...linhas.entries()].map(([chave, pontos]) => ({ exId, ...(chave ? { localId: chave } : {}), pontos, regraId: r('acompanhamento.evolucao') }));
 }
 
-/** Uma marca da evolução (recorde ou subiu a carga) num exercício, para o fim do treino e a semana. */
+/** Uma marca da evolução (recorde ou subiu a carga) num exercício, para a semana. */
 export type MarcaDoExercicio = { exId: string; localId?: string; sessaoId: string; data: string; carga: Carga; reps: number; marcas: Marca[] };
 
 const comMarca = (exId: string, l: LinhaDaEvolucao, p: PontoDaEvolucao): MarcaDoExercicio => ({
@@ -81,33 +81,6 @@ const comMarca = (exId: string, l: LinhaDaEvolucao, p: PontoDaEvolucao): MarcaDo
   reps: p.reps,
   marcas: p.marcas,
 });
-
-/**
- * As marcas de uma sessão (pedido 3 do redesign; acompanhamento.evolucao): os exercícios feitos nela que tiveram
- * recorde ou subiram a carga, na ordem em que foram feitos. Usa a mesma regra da evolução de cada exercício.
- */
-export function marcasDaSessao(historico: Sessao[], sessaoId: string, localDe: (s: Sessao) => string | undefined): MarcaDoExercicio[] {
-  const sessao = historico.find((s) => s.id === sessaoId);
-  if (!sessao) return [];
-  const ids = [...new Set(sessao.exercicios.filter((e) => e.series.length).map((e) => e.exId))];
-  return ids.flatMap((exId) =>
-    evolucaoDoExercicio(historico, exId, localDe).flatMap((l) => l.pontos.filter((p) => p.sessaoId === sessaoId && p.marcas.length).map((p) => comMarca(exId, l, p))),
-  );
-}
-
-/**
- * O que melhorou no treino, em uma frase (lote M5): "Você subiu a carga em 2 exercícios e bateu 1 recorde." Vazio sem
- * marca nenhuma: treino sem recorde não ganha frase de consolo.
- */
-export function oQueMelhorouEmPalavras(marcas: Pick<MarcaDoExercicio, 'marcas'>[]): string {
-  const subiu = marcas.filter((m) => m.marcas.includes('subiu-a-carga')).length;
-  const recordes = marcas.filter((m) => m.marcas.includes('recorde')).length;
-  const partes = [
-    ...(subiu ? [`subiu a carga em ${subiu} ${subiu === 1 ? 'exercício' : 'exercícios'}`] : []),
-    ...(recordes ? [`bateu ${recordes} ${recordes === 1 ? 'recorde' : 'recordes'}`] : []),
-  ];
-  return partes.length ? `Você ${partes.join(' e ')}.` : '';
-}
 
 /**
  * As marcas da semana do calendário de `hojeIso` (segunda a domingo, no fuso da pessoa): por exercício (e por local,

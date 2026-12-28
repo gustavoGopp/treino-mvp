@@ -3,9 +3,9 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { POR_ID } from '../../domain/biblioteca';
 import { ALTERNATIVAS_A_MOSTRA, type ExercicioPrescrito } from '../../domain/gerador';
 import { linkDoGuia } from '../guia/link';
-import { ESCADA_PESO_CORPO, haCargaMenor, kgNoPasso, type Carga, type SerieRegistrada } from '../../domain/progressao';
+import { ESCADA_PESO_CORPO, haCargaMenor, igual, kgNoPasso, type Carga, type SerieRegistrada } from '../../domain/progressao';
 import { faixaPorExtenso, metaPorExtenso, numeroBr, seriesPorExtenso, tempoNoRelogio as tempo, textoDoRir } from '../../domain/numero';
-import { RIR } from '../../domain/regras';
+import { DOR, RIR } from '../../domain/regras';
 import { degrauInicial } from '../../domain/progressao/escadas';
 import { cargasHalter, comHalterMaisPesado, MENOR_ANILHA_PADRAO_KG } from '../../domain/taxonomia/equipamentos';
 import { Numero, numeroOu } from '../app/ui';
@@ -18,11 +18,13 @@ import {
   precisaAquecer,
   prescricaoDaVaga,
   paradaAnterior,
+  dorDoExercicio,
   sugestaoDoExercicio,
   textoCarga,
   ultimaSerie,
   type OpcoesSugestao,
 } from '../../domain/sessao';
+import { metaDoExercicio, metaEmPalavras, repsIniciais } from '../../domain/sessao/meta';
 import type { Inventario } from '../../domain/taxonomia/equipamentos';
 import { avaliarDor, avaliarSinal, type Sinal } from '../../domain/triagem';
 import type { Estado } from '../../storage/esquema';
@@ -143,6 +145,8 @@ export function Treino() {
   const i = Math.min(indice, itens.length - 1);
   const { x, feito } = itens[i]!;
   const completo = feito.series.length >= x.series || !!feito.interrompido;
+  // com dor de 3 ou mais anotada hoje, o aviso manda reduzir: a tela não pede a carga nem as repetições de antes (seguranca.dor.escala)
+  const doeuHoje = dorDoExercicio(feito) >= DOR.ajustarDe;
   // Na última vez, este exercício parou por dor acima de 5 ou por um sinal de alerta (seguranca.dor.escala): antes do
   // registro, a tela oferece a alternativa; quem diz que está sem sintoma volta mais leve, e a calibração só desce.
   const parouAntes = !!paradaAnterior(estado.historico, x.exId);
@@ -424,7 +428,7 @@ export function Treino() {
             <>
               {feito.series.length === 0 && (
                 <div className="dicas-serie">
-                  <Sugestao x={x} estado={estado} inventario={inventario} opcoes={opcoesCargaHoje} />
+                  {!doeuHoje && <Sugestao x={x} estado={estado} inventario={inventario} opcoes={opcoesCargaHoje} naTela={rascunho?.carga} />}
                   {/* régua cara-humana, cortes aprovados pelo Gustavo em 22/11/2026: o lembrete do aquecimento aparece uma vez, no 1º exercício do treino, e
                       não em cada exercício que abre um grupo (tempo.aquecimento; a regra inteira está em "Entenda o treino") */}
                   {i === 0 && precisaAquecer(dia, dia.exercicios.findIndex((y) => y === vaga)) && (
@@ -434,6 +438,7 @@ export function Treino() {
                   )}
                 </div>
               )}
+              {feito.series.length > 0 && !doeuHoje && <MetaDaSerie x={x} feitas={feito.series} estado={estado} inventario={inventario} opcoes={opcoesCargaHoje} naTela={rascunho?.carga} />}
               {(calNaSessao.calibrando || calNaSessao.fim) && calNaSessao.ultima && (
                 <p className="dica calibracao" role="status">
                   {calNaSessao.ultima.motivo}
@@ -650,9 +655,24 @@ export function Treino() {
 
 }
 
-// A sugestão do dia em uma linha (redesign, lote 2; regra de menos texto, proposta.md seção 15): de relance, a carga
-// de hoje; o motivo que o domínio escreveu, com o selo da regra, fica no "por quê?". O texto da regra não muda.
-function Sugestao({ x, estado, inventario, opcoes }: { x: ExercicioPrescrito; estado: Estado; inventario: Inventario; opcoes: OpcoesSugestao }) {
+type PropsDaMeta = { x: ExercicioPrescrito; estado: Estado; inventario: Inventario; opcoes: OpcoesSugestao; /** A carga escolhida na tela. */ naTela: Carga | undefined };
+
+// A meta do dia em números (28/12/2026; docs/revisoes/carga-com-motivo): a carga de hoje, o que buscar em cada série e o
+// motivo. Quem troca a carga na tela fica sem a meta, que valia para a outra. O motivo com o selo da regra fica em
+// "Entenda o treino".
+function Sugestao({ x, estado, inventario, opcoes, naTela }: PropsDaMeta) {
+  const meta = metaDoExercicio(estado.historico, x, inventario, opcoes);
+  if (meta) {
+    const t = metaEmPalavras(naTela && !igual(naTela, meta.carga) ? { carga: meta.carga, modo: 'carga' } : meta, x.exId);
+    return (
+      <>
+        <p className="dica">
+          <b>{t.hoje}</b>
+        </p>
+        {t.apoio && <p className="dica">{t.apoio}</p>}
+      </>
+    );
+  }
   const s = sugestaoDoExercicio(estado.historico, x, inventario, opcoes);
   // 1ª vez (ou 1ª vez nesta máquina neste local): calibração na 1ª série (progressao.calibracao).
   if (!s.proxima && !s.maisLeve && (s.acao === 'calibrar' || (s.acao === 'interromper' && !ultimaSerie(estado.historico, x.exId, opcoes.local))))
@@ -661,12 +681,28 @@ function Sugestao({ x, estado, inventario, opcoes }: { x: ExercicioPrescrito; es
         <b>1ª vez: comece leve.</b>
       </p>
     );
-  const carga = s.proxima ?? s.maisLeve;
+  // volta de uma pausa: a tela diz a carga, sem meta
+  const carga = s.proxima ?? s.maisLeve ?? (opcoes.semMeta && s.acao === 'manter' ? ultimaSerie(estado.historico, x.exId, opcoes.local)?.carga : undefined);
   // depois de uma parada por segurança, sem carga menor aqui, a tela não diz "mesma carga" (seguranca.dor.escala)
   if (s.acao === 'interromper' && !carga) return <p className="dica">Não há carga menor aqui: encurte a amplitude ou desacelere.</p>;
+  if (s.acao === 'subir' && !carga) return <p className="dica">Passe para a versão livre, sem ajuda.</p>;
   return (
     <p className="dica">
       <b>{carga ? `Hoje: ${textoCarga(carga, x.exId)}` : 'Hoje: mesma carga'}</b>
+    </p>
+  );
+}
+
+/** Da 2ª série em diante, a meta desta série, enquanto a pessoa segue com a carga de hoje. */
+function MetaDaSerie({ x, feitas, estado, inventario, opcoes, naTela }: PropsDaMeta & { feitas: SerieRegistrada[] }) {
+  const meta = metaDoExercicio(estado.historico, x, inventario, opcoes);
+  const n = meta?.reps?.[feitas.length];
+  if (!meta || n === undefined || [...feitas.map((y) => y.carga), ...(naTela ? [naTela] : [])].some((c) => !igual(c, meta.carga))) return null;
+  return (
+    <p className="dica">
+      <b>
+        {meta.modo === 'mais' ? 'Busque' : 'Repita'} {n} nesta série.
+      </b>
     </p>
   );
 }
@@ -819,7 +855,7 @@ function RegistroSerie({
     // progressao.degrau-inicial (R5d): na 1ª vez, o degrau de partida segue o nível.
     (op.registro === 'degrau' ? { tipo: 'degrau', degrau: degrauInicial(x.exId, estado.nivel?.escolhido ?? 'iniciante', inventario) } : undefined);
   const [carga, setCarga] = useState<Carga | undefined>(cargaInicial);
-  const [reps, setReps] = useState<number>(ultima?.reps ?? x.reps[0]);
+  const [reps, setReps] = useState<number>(() => (cal.calibrando ? (ultima?.reps ?? x.reps[0]) : repsIniciais(estado.historico, x, inventario, opcoes, cargaInicial, anteriores)));
   const [rir, setRir] = useState<number | undefined>(anteriores.at(-1)?.rir);
   const pronto = !!carga && rir !== undefined && reps >= 0;
   // Drop set na última série (tempo.drop-set): as quedas ficam registradas, fora da progressão.

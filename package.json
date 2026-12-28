@@ -20,6 +20,7 @@
     "auditoria": "npm run auditoria:estresse && npm run auditoria:progressao && npm run auditoria:base && npm run auditoria:anatomia && npm run auditoria:minimo && npm run auditoria:minimo-progressao && npm run auditoria:catalogo && npm run auditoria:qualidade && npm run auditoria:regua && npm run auditoria:avaliador",
     "auditoria:estresse": "vite-node scripts/auditoria/estresse.ts --",
     "auditoria:progressao": "vite-node scripts/auditoria/progressao.ts --",
+    "auditoria:salto": "vite-node scripts/auditoria/salto.ts",
     "auditoria:base": "vite-node scripts/auditoria/base.ts",
     "auditoria:anatomia": "vite-node scripts/auditoria/anatomia.ts",
     "auditoria:minimo": "vite-node scripts/auditoria/minimo.ts --",

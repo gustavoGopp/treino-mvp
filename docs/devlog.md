@@ -2766,6 +2766,35 @@ A nota de dor, as quedas do drop set e a marca de "acertando o peso" ficam na s�
 
 **A revisão independente achou mais dois defeitos graves** (quem revisou não escreveu o código), consertados aqui com um teste cada: trocar pela alternativa antes da 1ª série apagava a parada, e a carga da volta partia da 1ª série, e não daquela em que doeu. Na segunda rodada, ela achou que a carga ainda podia voltar à da parada em três casos: dor numa série e sinal noutra mais leve, exercício repetido no mesmo treino e fim da calibração. Também vieram dela: uma nota baixa sem fazer série não encerra o aviso; com o exercício repetido no mesmo treino, vale a parada; na volta de uma pausa longa, vale a carga mais leve das duas regras; o sinal de dormência entre as pernas marca o exercício; e um treino só com uma parada é guardado, em vez de oferecer o descarte.
 
-**Falta a revisão do Gustavo:** quando não há alternativa possível, o aviso diz "Hoje, pule este exercício." no lugar de "Hoje, use a alternativa.".
+**Aprovado pelo Gustavo em 28/12/2026:** os dois textos novos. "Hoje, pule este exercício.", no lugar de "Hoje, use a alternativa.", quando não há alternativa possível; e "Hoje a carga não sobe. Mantenha.", na volta depois de uma parada.
 
 **Por que os testes não pegaram.** Havia teste da regra (a função devolvia "interromper") e da parada, mas nenhum abria o treino seguinte. Virou o item 17 da lista de verificação.
+
+## Carga com motivo (28/12/2026)
+
+**De onde veio.** O Gustavo escolheu esta entrega na sessão de ideias e aprovou os exemplos, as telas e as duas regras antes do código (`revisoes/carga-com-motivo`). A tela dizia "Hoje: mesma carga" quase todo dia, sem dizer o que buscar, e o app subia a carga cedo demais quando o peso seguinte estava longe.
+
+**O que mudou para quem usa**
+
+| | Antes | Depois |
+|---|---|---|
+| Fez 10, 9, 8 com 10 kg | "Hoje: mesma carga" | "Hoje: 10 kg. Busque 10, 10, 8." e "Última vez: 10, 9, 8." |
+| O número já preenchido | o da última série do treino passado, em todas | o da mesma série na última vez |
+| O peso seguinte está longe (5 para 6 kg) | subia com 12 na 1ª série | sobe com 14, e a tela diz quantas faltam |
+| Para sempre com 3, 4 ou mais sobrando | a carga nunca subia | sobe, menos depois de dor, na volta de pausa e nas semanas que pedem mais reserva |
+| Fim do treino | uma lista de recordes e "Manter" em cada exercício | uma frase com a melhor mudança do dia, e a lista só com o que muda |
+
+![A meta, o peso seguinte longe, a carga que subiu e o fim do treino](revisoes/carga-com-motivo/feito-celular.png)
+
+**Medido** (simulação com 960 pessoas de mentira, 32 treinos cada; `npm run auditoria:salto`): entre quem para com 1 sobrando, as sugestões que saíram pesadas demais caem de 1.400 para 488. O preço: mais gente passa os 32 treinos sem subir (231 para 458), quase toda sem força para o peso seguinte. Metade das subidas com salto grande ainda falha.
+
+**Decisões**
+- Regra A, o peso seguinte precisa caber (`progressao.salto-grande`), e regra B, sobrar demais não impede de subir (`progressao.subir`, `progressao.carga-leve`): consenso, escolhas do projeto testadas em simulação.
+- A meta fica só no texto. Preencher com ela registraria repetição que ninguém fez.
+- Um exercício com dor de 3 ou mais não vira notícia no fim do treino, mesmo que a carga tenha subido.
+- Um treino encerrado por um sinal de alerta não mostra carga para a próxima vez.
+- Sem versão nova do estado guardado: tudo sai do histórico que já existia. O programa gerado não muda.
+
+**A revisão independente achou três defeitos graves**, consertados com um teste cada: a meta sumia para sempre depois de uma pausa, a tela pedia mais repetições com dor anotada no mesmo treino, e a regra B contava treinos que não podia (dor, semana leve, alerta, volta de pausa). Também veio dela o teste que faz o que a tela promete, em 6.000 históricos sorteados, e confere se a carga sobe mesmo. Na segunda rodada, ela achou um quarto, que já existia antes: a dor anotada na semana leve era esquecida no fim dela, e a carga subia. A lista inteira está em `revisoes/carga-com-motivo`.
+
+**Peso do app.** O código da meta e da notícia fica fora do pacote inicial: a primeira versão passava do limite por 0,6 kB (`tests/e2e/orcamento.spec.ts`), e os limites não mudaram.

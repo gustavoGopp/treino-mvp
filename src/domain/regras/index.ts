@@ -125,6 +125,11 @@ export const READAPTACAO = {
 /** progressao.salto-grande e progressao.carga-leve (revistas na auditoria do treino, 02/11/2026). */
 export const PROGRESSAO = {
   saltoGrande: 0.1, // salto relativo acima de ~10%
+  // progressao.salto-grande (28/12/2026): ninguém espera mais que `tetoReps` na 1ª série, se o salto for de até
+  // `tetoSalto` do peso ou de até `tetoSaltoKg` (nos pesos pequenos, o próprio braço já pesa, e a conta exagera).
+  tetoReps: 30,
+  tetoSalto: 0.5,
+  tetoSaltoKg: 2,
   janelaFalha: 6, // sessões em que uma carga que ficou pesada não volta a ser sugerida
   folgaDegrau: 2, // progressao.criterio-degrau: as séries depois da 1ª podem ficar até 2 repetições abaixo do topo
   reducaoEstagnacao: 0.1, // progressao.estagnacao: uma das saídas é reduzir 10% e reconstruir
