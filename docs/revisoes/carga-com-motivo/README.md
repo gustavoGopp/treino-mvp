@@ -1,6 +1,6 @@
 # Carga com motivo: regras e telas antes do código
 
-28/12/2026. O Gustavo escolheu esta entrega na sessão de ideias. **Nada foi construído; espera o sim dele.** Pessoas e números fictícios. As duas regras novas (A e B) têm o selo **consenso**: são escolhas do projeto, testadas em simulação, e não conclusão de estudo.
+28/12/2026. O Gustavo escolheu esta entrega na sessão de ideias. **Ele aprovou tudo (a meta, as telas e as duas regras) no mesmo dia, e está construído**; as colunas "Hoje" abaixo são o app de antes. Pessoas e números fictícios. As duas regras novas (A e B) têm o selo **consenso**: são escolhas do projeto, testadas em simulação, e não conclusão de estudo.
 
 ## O que muda
 
@@ -78,9 +78,13 @@ Os números valem para quem para com 1 sobrando.
 
 "Mandar a minha semana" e "Pôr na agenda" continuam, abaixo da lista.
 
+Como ficou no app (pessoa fictícia; a meta de 3 ou 4 sobrando é a das primeiras semanas do iniciante):
+
+![Feito: a meta, o peso seguinte longe, a carga que subiu e o fim do treino](feito-celular.png)
+
 ## Antes e depois, medido
 
-Simulação (`npx vite-node scripts/auditoria/salto.ts`): 960 pessoas de mentira, 32 treinos cada, quatro modelos de corpo. Mede a regra, não prevê o ganho de ninguém.
+Simulação (`npm run auditoria:salto`, agora com a regra do próprio app: deu os mesmos números da proposta): 960 pessoas de mentira, 32 treinos cada, quatro modelos de corpo. Mede a regra, não prevê o ganho de ninguém.
 
 **Quem para com 1 sobrando**
 

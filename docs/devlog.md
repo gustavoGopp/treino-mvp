@@ -2769,3 +2769,27 @@ A nota de dor, as quedas do drop set e a marca de "acertando o peso" ficam na s�
 **Falta a revisão do Gustavo:** quando não há alternativa possível, o aviso diz "Hoje, pule este exercício." no lugar de "Hoje, use a alternativa.".
 
 **Por que os testes não pegaram.** Havia teste da regra (a função devolvia "interromper") e da parada, mas nenhum abria o treino seguinte. Virou o item 17 da lista de verificação.
+
+## Carga com motivo (28/12/2026)
+
+**De onde veio.** O Gustavo escolheu esta entrega na sessão de ideias e aprovou os exemplos, as telas e as duas regras antes do código (`revisoes/carga-com-motivo`). A tela dizia "Hoje: mesma carga" quase todo dia, sem dizer o que buscar, e o app subia a carga cedo demais quando o peso seguinte estava longe.
+
+**O que mudou para quem usa**
+
+| | Antes | Depois |
+|---|---|---|
+| Fez 10, 9, 8 com 10 kg | "Hoje: mesma carga" | "Hoje: 10 kg. Busque 10, 10, 8." e "Última vez: 10, 9, 8." |
+| O número já preenchido | o da última série do treino passado, em todas | o da mesma série na última vez |
+| O peso seguinte está longe (5 para 6 kg) | subia com 12 na 1ª série | sobe com 14, e a tela diz quantas faltam |
+| Para sempre com 3, 4 ou mais sobrando | a carga nunca subia | sobe, menos depois de dor, na volta de pausa e nas semanas que pedem mais reserva |
+| Fim do treino | uma lista de recordes e "Manter" em cada exercício | uma frase com a melhor mudança do dia, e a lista só com o que muda |
+
+![A meta, o peso seguinte longe, a carga que subiu e o fim do treino](revisoes/carga-com-motivo/feito-celular.png)
+
+**Medido** (simulação com 960 pessoas de mentira, 32 treinos cada; `npm run auditoria:salto`): entre quem para com 1 sobrando, as sugestões que saíram pesadas demais caem de 1.330 para 472. O preço: mais gente passa os 32 treinos sem subir (273 para 485), quase toda sem força para o peso seguinte. Metade das subidas com salto grande ainda falha.
+
+**Decisões**
+- Regra A, o peso seguinte precisa caber (`progressao.salto-grande`), e regra B, sobrar demais não impede de subir (`progressao.subir`, `progressao.carga-leve`): consenso, escolhas do projeto testadas em simulação.
+- A meta fica só no texto. Preencher com ela registraria repetição que ninguém fez.
+- Um exercício com dor de 3 ou mais não vira notícia no fim do treino, mesmo que a carga tenha subido.
+- Sem versão nova do estado guardado: tudo sai do histórico que já existia. O programa gerado não muda.
