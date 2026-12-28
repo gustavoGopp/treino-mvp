@@ -15,6 +15,10 @@ Ideias e requisitos para depois do MVP. Nada aqui entra sem passar pelo plano.
 - **Triagem com perguntas de acompanhamento** (como no PAR-Q+ oficial e no ACSM 2015), em vez de bloquear em qualquer "sim". Só depois de confirmar a licença do PAR-Q+ e com revisão de um CREF. Motivo e números em `docs/pesquisa/09-decisoes-m3.md`, seção 8.
 
 
+## Próximas entregas propostas (28/12/2026)
+
+A sessão de ideias, as respostas do dono e as ideias descartadas com o motivo estão em `revisoes/ideias-2026-12/README.md`. A ordem proposta: carga com motivo, dupla conduzida, cópia segura, quatro semanas de uso com três convidados e, só se fizer falta, o dia que saiu do plano. **Esperando a escolha do Gustavo.**
+
 ## Pendências do lado do Gustavo
 - **Antes de mandar o link a alguém (R5c, 07/11/2026; detalhes no devlog, "R5c"):**
   - **Teto de gasto:** confirmado em 08/11 (saldo de US$ 4,97, recarga automática desligada). Manter a recarga desligada; ao ligar a foto, comprar créditos conforme o uso.
