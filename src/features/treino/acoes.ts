@@ -1,5 +1,6 @@
 import { diaNoLocal, type DiaNoLocal } from '../../domain/locais';
 import type { SerieRegistrada } from '../../domain/progressao';
+import { DOR } from '../../domain/regras';
 import { alertaPendente, hojeDaSessao, hojeNoPrograma, opcoesDeHoje, proximoDia, type Hoje, type OpcoesSugestao, type Sessao } from '../../domain/sessao';
 import { comHalterMaisPesado, type Inventario } from '../../domain/taxonomia/equipamentos';
 import { comInventario, localDoPrograma, localDoTreino, localPorId, perfilDe, type Estado } from '../../storage/esquema';
@@ -160,7 +161,13 @@ export const apagarSerie = (e: Estado, onde: OndeSerie) =>
 
 export const interromperExercicio = (e: Estado, i: number) => mudarExercicio(e, i, (x) => ({ ...x, interrompido: true }));
 
-/** Troca pela alternativa só nesta sessão (decisão 7). Se já havia séries, o exercício original fica registrado e a alternativa entra depois dele. */
+/**
+ * O que não some numa troca: as séries feitas e a dor. O exercício encerrado antes da 1ª série também fica registrado
+ * (28/12/2026): ao trocar pela alternativa, a parada se perdia, e o treino seguinte não avisava.
+ */
+export const ficaNaTroca = (x: Sessao['exercicios'][number]) => x.series.length > 0 || !!x.interrompido || (x.dorSemSerie ?? 0) >= DOR.ajustarDe;
+
+/** Troca pela alternativa só nesta sessão (decisão 7). Se há o que guardar do original, ele fica registrado e a alternativa entra depois dele. */
 export function trocarExercicio(e: Estado, i: number, alternativa: string): Estado {
   if (!e.sessaoAtual) return e;
   const atual = e.sessaoAtual.exercicios[i];
@@ -168,7 +175,7 @@ export function trocarExercicio(e: Estado, i: number, alternativa: string): Esta
   const original = atual.noLugarDe ?? atual.exId;
   const nova = { exId: alternativa, noLugarDe: original, series: [] };
   const exercicios = [...e.sessaoAtual.exercicios];
-  if (atual.series.length) exercicios.splice(i + 1, 0, nova);
+  if (ficaNaTroca(atual)) exercicios.splice(i + 1, 0, nova);
   else exercicios[i] = nova;
   return { ...e, sessaoAtual: { ...e.sessaoAtual, exercicios } };
 }
@@ -197,13 +204,20 @@ export function podeVoltarDoAlerta(e: Estado, sessaoId: string, agora: string): 
   const minutos = (Date.parse(agora) - Date.parse(ult.fim)) / 60000;
   return minutos >= 0 && minutos <= MINUTOS_PARA_VOLTAR_DO_ALERTA;
 }
-export function voltarDoAlerta(e: Estado, sessaoId: string, agora: string): Estado {
+/** `marcado`: o exercício que o sinal tocado sem querer tinha encerrado (só o de dormência entre as pernas marca um); ele reabre. */
+export function voltarDoAlerta(e: Estado, sessaoId: string, agora: string, marcado?: number): Estado {
   if (!podeVoltarDoAlerta(e, sessaoId, agora)) return e;
   const { fim, encerradaPorAlerta, alerta, ...aberta } = e.historico.at(-1)!;
   void fim;
   void encerradaPorAlerta;
   void alerta;
-  return { ...e, historico: e.historico.slice(0, -1), sessaoAtual: aberta };
+  const exercicios = aberta.exercicios.map((x, i) => {
+    if (i !== marcado) return x;
+    const { interrompido, ...reaberto } = x;
+    void interrompido;
+    return reaberto;
+  });
+  return { ...e, historico: e.historico.slice(0, -1), sessaoAtual: { ...aberta, exercicios } };
 }
 
 /** O treino em andamento ainda não tem nenhuma série (registro.treino-feito): "Terminar" oferece descartar. */

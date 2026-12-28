@@ -2,8 +2,8 @@ import { MUSCULOS_INFERIORES, POR_ID, type Exercicio } from '../biblioteca';
 import { faseNaSemana, prescricaoDaSemana, type DiaPrograma, type ExercicioPrescrito, type Fase, type Programa } from '../gerador';
 import { blocoAtual, naFaseDeAprendizado, semanaNoBloco, treinoFeito, type Hoje } from './bloco';
 import { DEPOIS_DA_ESCADA, escadaDe, nomeDoDegrau, pedeMiniBand } from '../progressao/escadas';
-import { existeNoPasso, janelaDeEstagnacao, noPassoAbaixo, proximaCarga, sugerirProgressao, sugestaoPorDor, textoDaCargaSimples, type Alvo, type Carga, type OpcoesCarga, type SerieRegistrada, type SessaoExercicio, type Sugestao } from '../progressao';
-import { calibrar, emCalibracao, fimDaCalibracao, semCalibracao, type ResultadoCalibracao } from '../progressao/calibracao';
+import { existeNoPasso, janelaDeEstagnacao, noPassoAbaixo, proximaCarga, sugerirProgressao, sugestaoDepoisDeParar, sugestaoPorDor, textoDaCargaSimples, valorDaCarga, type Alvo, type Carga, type OpcoesCarga, type SerieRegistrada, type SessaoExercicio, type Sugestao } from '../progressao';
+import { calibrar, CARGA_NAO_SOBE, emCalibracao, fimDaCalibracao, semCalibracao, type ResultadoCalibracao } from '../progressao/calibracao';
 import { funcoesDoExercicio } from '../gerador/funcoes';
 import { DOR, r, type Nivel } from '../regras';
 import { CAPACIDADES, cargasCaneleiras, cargasHalter, cargasKettlebell, ITEM_IDS, MENOR_ANILHA_PADRAO_KG, type Capacidade, type Inventario } from '../taxonomia/equipamentos';
@@ -31,6 +31,37 @@ export type ExercicioFeito = {
 /** A maior nota de dor do exercício na sessão: a das séries ou a dada antes da 1ª (0 = sem nota). */
 export const dorDoExercicio = (e: Pick<ExercicioFeito, 'series' | 'dorSemSerie'>): number =>
   Math.max(0, e.dorSemSerie ?? 0, ...e.series.map((s) => s.dor ?? 0));
+
+/** O exercício parou por segurança: encerrado (dor acima de 5 ou sinal de alerta) ou com nota acima de 5. */
+export const parouPorSeguranca = (e: Pick<ExercicioFeito, 'series' | 'dorSemSerie' | 'interrompido'>): boolean => !!e.interrompido || dorDoExercicio(e) > DOR.ajustarAte;
+
+/**
+ * O exercício que parou por segurança no último treino em que ele foi feito, em qualquer local (28/12/2026). O sinal de
+ * alerta não tem nota: antes, ele se perdia no fim do treino, e o treino seguinte sugeria a mesma carga ou mais. Só um
+ * treino com séries, sem parar, encerra o aviso: uma nota baixa sem fazer nenhuma série não encerra, e, com o exercício
+ * repetido no mesmo treino, vale a parada.
+ */
+export function paradaAnterior(historico: Sessao[], exId: string): ExercicioFeito | undefined {
+  for (const s of [...historico].reverse()) {
+    const vezes = s.exercicios.filter((e) => e.exId === exId && (e.series.length > 0 || parouPorSeguranca(e)));
+    if (vezes.length) return vezes.find(parouPorSeguranca);
+  }
+  return undefined;
+}
+
+/** Se `a` pesa menos que `b`. Tipos de carga diferentes não se comparam. */
+const maisLeveQue = (a: Carga, b: Carga) => a.tipo === b.tipo && valorDaCarga(a) < valorDaCarga(b);
+
+/**
+ * A carga em que o exercício parou: a mais leve entre a da última série feita e a da série com a maior nota de dor. A
+ * parada pode vir depois, já com a carga menor que o app mandou usar.
+ */
+function cargaDaParada(series: SerieRegistrada[]): Carga | undefined {
+  const ultima = series.at(-1)?.carga;
+  const maior = Math.max(0, ...series.map((s) => s.dor ?? 0));
+  const comDor = maior > 0 ? [...series].reverse().find((s) => s.dor === maior)?.carga : undefined;
+  return ultima && comDor && maisLeveQue(comDor, ultima) ? comDor : ultima;
+}
 
 /**
  * seguranca.alerta.cardiovascular: depois de um treino encerrado por um sinal de alerta do coração, o app bloqueia novos
@@ -257,7 +288,8 @@ export function ultimaSerie(historico: Sessao[], exId: string, local?: LocalDaCa
  */
 export type OpcoesSugestao = {
   local?: LocalDaCarga;
-  soDesce?: boolean;
+  /** 'parada': o exercício parou por segurança na última vez (seguranca.dor.escala), e o texto não fala em volta de pausa. */
+  soDesce?: boolean | 'parada';
   bloco?: { inicio: string; reducao: number; calibrar?: boolean };
   semanaLeve?: boolean;
   /** Fase de aprendizado do iniciante (iniciante.fase-aprendizado): sem "estagnado" (R5a). */
@@ -344,6 +376,24 @@ export function sugestaoDoExercicio(
   x: Pick<ExercicioPrescrito, 'exId' | 'reps' | 'rir'>,
   inventario: Inventario,
   opcoes: OpcoesSugestao = {},
+): Sugestao {
+  const normal = sugestaoSemParada(historico, x, inventario, opcoes);
+  const parada = paradaAnterior(historico, x.exId);
+  if (!parada) return normal;
+  // as séries da própria parada; se ela foi numa máquina de outro local, as da última vez aqui
+  const feitas = historicoDoExercicio(historico, x.exId, opcoes.local);
+  const base = cargaDaParada((feitas.find((h) => h.series === parada.series) ?? feitas.at(-1))?.series ?? []);
+  const s = sugestaoDepoisDeParar(dorDoExercicio(parada), base, opcoesCarga(x.exId, inventario, { historico, ...(opcoes.local ? { local: opcoes.local } : {}) }));
+  // Se outra regra já mandava uma carga ainda mais leve (a volta de uma pausa longa), vale a mais leve das duas.
+  return base && normal.proxima && maisLeveQue(normal.proxima, s.maisLeve ?? base) ? { ...s, maisLeve: normal.proxima } : s;
+}
+
+/** A sugestão sem olhar para uma parada por segurança (quem chama é `sugestaoDoExercicio`). */
+function sugestaoSemParada(
+  historico: Sessao[],
+  x: Pick<ExercicioPrescrito, 'exId' | 'reps' | 'rir'>,
+  inventario: Inventario,
+  opcoes: OpcoesSugestao,
 ): Sugestao {
   const op = opcoesCarga(x.exId, inventario, { historico, ...(opcoes.local ? { local: opcoes.local } : {}) });
   // Registro por degrau: um "0 kg" antigo (antes do achado 7 da auditoria) vale como o 1º degrau.
@@ -441,7 +491,15 @@ export function calibracaoNaSessao(
   if (calibrando) {
     const fim = fimDaCalibracao([...acertosDe(longa ? doBloco! : h), ...seriesDaSessao.filter((s) => s.calibracao)], x);
     const usados: PesosUsados = { historico, ...(opcoes.local ? { local: opcoes.local } : {}), daSessao: seriesDaSessao.map((y) => y.carga) };
-    if (fim) return { calibrando: false, fim: true, ultima: { ...fim, proxima: noInventario(fim.proxima, opcoesCarga(x.exId, inventario, usados)).carga } };
+    if (fim) {
+      const proxima = noInventario(fim.proxima, opcoesCarga(x.exId, inventario, usados)).carga;
+      const agora = seriesDaSessao.at(-1)?.carga;
+      // Depois de uma parada por segurança, nem o fim da calibração sobe a carga de hoje (seguranca.dor.escala).
+      if (opcoes.soDesce === 'parada' && !agora) return { calibrando: false };
+      if (opcoes.soDesce === 'parada' && agora && maisLeveQue(agora, proxima))
+        return { calibrando: false, fim: true, ultima: { ...fim, acao: 'manter', proxima: agora, motivo: CARGA_NAO_SOBE } };
+      return { calibrando: false, fim: true, ultima: { ...fim, proxima } };
+    }
   }
   const s = seriesDaSessao.at(-1);
   if (!calibrando || !s) return { calibrando };
