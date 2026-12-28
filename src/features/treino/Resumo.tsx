@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { POR_ID } from '../../domain/biblioteca';
-import { marcasDaSessao, oQueMelhorouEmPalavras, type Marca } from '../../domain/acompanhamento/evolucao';
+import { noticiaDoTreino } from '../../domain/acompanhamento/evolucao';
 import { compromissoDoTreino, proximaDataSugerida } from '../../domain/acompanhamento/agenda';
 import { cartaoDaSemana, semanasSeguidas, treinoNaSemanaEmPalavras } from '../../domain/acompanhamento/semana';
-import { proximoDia, resumoSessao, sugestaoDoExercicio, textoCarga } from '../../domain/sessao';
+import { proximoDia, resumoSessao, metaDoExercicio, sugestaoDoExercicio, textoCarga } from '../../domain/sessao';
 import { localDaSessao } from '../../storage/esquema';
 import { AvisoSalvar } from '../app/avisos';
 import { agoraIso, fusoDoAparelho, useApp } from '../app/estado';
@@ -14,10 +14,12 @@ import { Icone } from '../app/icones';
 import { SemanaLeve } from '../acompanhamento/SemanaLeve';
 import { mandarCartao } from '../acompanhamento/cartao';
 import { Titulo } from '../app/ui';
+import type { Sugestao } from '../../domain/progressao';
+import type { Meta } from '../../domain/progressao/meta';
 
 // Fim do treino: resumo e a sugestão de cada exercício para a próxima vez (decisão 9 do M5). Lote 4 do redesign: primeiro
-// "O que mudou hoje" (a semana, os recordes e as cargas que sobem), depois "Hoje foi" e a próxima vez, com o motivo no
-// "por quê?". Sem confete e sem som.
+// "O que mudou hoje" (a semana e uma notícia), depois "Hoje foi" e a próxima vez, só com o que muda (28/12/2026;
+// docs/revisoes/carga-com-motivo). O motivo, com o selo, fica em "Entenda o treino". Sem confete e sem som.
 const ACAO: Record<string, string> = {
   subir: 'Subir',
   manter: 'Manter',
@@ -35,7 +37,17 @@ const HOJE_FOI = [
   ['pesado', 'pesado demais'],
 ] as const;
 
-const TEXTO_MARCA: Record<Marca, string> = { 'subiu-a-carga': 'subiu a carga', recorde: 'recorde' };
+/** A próxima vez de um exercício, em palavras. A dor, a parada e o acerto do peso seguem com o texto de sempre. */
+function proximaEmPalavras(sug: Sugestao, meta: Meta | undefined, exId: string): string {
+  const c = sug.proxima && textoCarga(sug.proxima, exId);
+  const para = sug.proxima?.tipo === 'placa' ? `a ${c}` : sug.proxima?.tipo === 'contrapeso' ? `o ${c}` : c;
+  if (c && sug.acao === 'subir') return sug.proxima!.tipo === 'degrau' ? `sobe a dificuldade: ${c}` : sug.proxima!.tipo === 'contrapeso' ? `menos ajuda: ${c}` : `sobe para ${para}`;
+  if (c && sug.acao === 'reduzir') return `desce para ${para}`;
+  if (c && sug.acao === 'voltar') return `volta ${sug.proxima!.tipo === 'placa' ? `à ${c}` : sug.proxima!.tipo === 'contrapeso' ? `ao ${c}` : `a ${c}`}`;
+  if (sug.acao === 'manter')
+    return meta?.reps && (meta.modo === 'mais' || meta.modo === 'repetir') ? `${textoCarga(meta.carga, exId)}, ${meta.modo === 'mais' ? 'buscando' : 'repetindo'} ${meta.reps.join(', ')}` : 'mesma carga';
+  return `${ACAO[sug.acao]}${c ? ` · próxima: ${c}` : ''}`;
+}
 
 /** "2026-11-23T18:30": a data e a hora no relógio do aparelho, no formato do campo de data e hora. */
 function horaLocal(d: Date): string {
@@ -76,12 +88,17 @@ export function Resumo() {
     .map((e) => {
       const orig = dia.exercicios.find((x) => x.exId === (e.noLugarDe ?? e.exId));
       const alvo = { exId: e.exId, reps: (e.noLugarDe ? POR_ID[e.exId]?.faixaReps : orig?.reps) ?? [8, 12], rir: orig?.rir ?? [1, 2] };
-      const sug = sugestaoDoExercicio(estado.historico, alvo as { exId: string; reps: [number, number]; rir: [number, number] }, inventarioDoTreino(estado, s), opcoesDaCarga(estado, s, fuso));
-      return { e, sug };
+      const x = { ...(alvo as { exId: string; reps: [number, number]; rir: [number, number] }), ...(orig ? { series: orig.series } : {}) };
+      const onde = [inventarioDoTreino(estado, s), opcoesDaCarga(estado, s, fuso)] as const;
+      return { e, sug: sugestaoDoExercicio(estado.historico, x, ...onde), meta: metaDoExercicio(estado.historico, x, ...onde) };
     });
-  // "O que mudou hoje" (lote 4; agente 1, 4.1): a semana já com o treino de hoje, os recordes do dia e as cargas que sobem.
+  // "O que mudou hoje" (lote 4; agente 1, 4.1): a semana já com o treino de hoje e a melhor notícia do dia.
   const semana = semanaDoEstado(estado, agoraIso(), fuso);
-  const marcas = marcasDaSessao(estado.historico, s.id, (x) => localDaSessao(estado, x));
+  const noticia = noticiaDoTreino(estado.historico, s.id, (x) => localDaSessao(estado, x));
+  // Só o que muda (e o exercício da notícia); os que ficam com a mesma carga viram uma linha, se forem mais de 2.
+  const iguais = itens.filter((i) => i.sug.acao === 'manter' && i.e.exId !== noticia?.exId);
+  const juntos = iguais.length > 2 ? iguais.length : 0;
+  const aVista = juntos ? itens.filter((i) => !iguais.includes(i)) : itens;
   // Lote M5. O cartão só leva frequência (cartaoDaSemana). Treino encerrado por um sinal de alerta não oferece cartão nem agenda.
   const cartao = semana && !s.encerradaPorAlerta ? cartaoDaSemana(semana, semanasSeguidas(estado.historico, agoraIso(), fuso)) : null;
   const proximo = proximoDia(programa, estado.historico);
@@ -151,7 +168,7 @@ export function Resumo() {
             <span className="rotulo">{itens.length === 1 ? 'exercício' : 'exercícios'}</span>
           </div>
         </div>
-        {(semana || marcas.length > 0) && (
+        {(semana || noticia) && (
           <section className="mudou" aria-labelledby="mudou">
             <h2 id="mudou" className="sr">O que mudou hoje</h2>
             {/* lote M5: o treino de hoje dentro da semana, em palavras ("2º treino da semana. Falta 1."); antes, "A sua
@@ -164,37 +181,7 @@ export function Resumo() {
                 </span>
               </Link>
             )}
-            {marcas.length > 0 && <p className="melhorou">{oQueMelhorouEmPalavras(marcas)}</p>}
-            {cartao && (
-              <button
-                type="button"
-                className="btn sec"
-                onClick={() => {
-                  void mandarCartao(cartao)
-                    .then((r) => setAviso(r === 'salvo' ? 'Imagem salva. Mande para quem você quiser.' : ''))
-                    .catch(() => setAviso('Não deu para montar a imagem.'));
-                }}
-              >
-                Mandar a minha semana
-              </button>
-            )}
-            {marcas.length > 0 && (
-              <ul className="marcas-hoje" aria-label="Recordes de hoje">
-                {marcas.map((m) => (
-                  <li key={m.exId + (m.localId ?? '')}>
-                    {m.marcas.map((x) => (
-                      <span key={x} className="marca">
-                        {TEXTO_MARCA[x]}
-                      </span>
-                    ))}{' '}
-                    {POR_ID[m.exId]?.nome}:{' '}
-                    <b className="num">
-                      {textoCarga(m.carga, m.exId)} × {m.reps}
-                    </b>
-                  </li>
-                ))}
-              </ul>
-            )}
+            {noticia && <p className="melhorou">{noticia.texto}</p>}
           </section>
         )}
         <fieldset className="campo hoje-foi">
@@ -213,17 +200,33 @@ export function Resumo() {
           </h2>
           <ul className="lista-proxima">
             {/* a chave leva a posição: o mesmo exercício pode aparecer duas vezes no treino (feito e, depois, como alternativa de outra vaga) */}
-            {itens.map(({ e, sug }, i) => (
+            {aVista.map(({ e, sug, meta }, i) => (
               <li key={`${e.exId}-${i}`} className="resumo-ex">
                 <b>{POR_ID[e.exId]?.nome}</b>
-                <span>
-                  <span className={`acao acao-${sug.acao}`}>{ACAO[sug.acao]}</span>
-                  {sug.proxima && <> · próxima: {textoCarga(sug.proxima, e.exId)}</>}
-                </span>
+                <span>{proximaEmPalavras(sug, meta, e.exId)}</span>
               </li>
             ))}
+            {juntos > 0 && (
+              <li className="resumo-ex">
+                <b>{aVista.length ? `Os outros ${juntos}` : `Os ${juntos} exercícios`}</b>
+                <span>mesma carga</span>
+              </li>
+            )}
           </ul>
         </section>
+        {cartao && (
+          <button
+            type="button"
+            className="btn sec"
+            onClick={() => {
+              void mandarCartao(cartao)
+                .then((r) => setAviso(r === 'salvo' ? 'Imagem salva. Mande para quem você quiser.' : ''))
+                .catch(() => setAviso('Não deu para montar a imagem.'));
+            }}
+          >
+            Mandar a minha semana
+          </button>
+        )}
         {!s.encerradaPorAlerta && sugerido && (
           <section aria-labelledby="quando" className="pilha quando-proximo">
             <h2 id="quando" className="rotulo">

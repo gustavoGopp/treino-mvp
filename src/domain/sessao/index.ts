@@ -2,10 +2,12 @@ import { MUSCULOS_INFERIORES, POR_ID, type Exercicio } from '../biblioteca';
 import { faseNaSemana, prescricaoDaSemana, type DiaPrograma, type ExercicioPrescrito, type Fase, type Programa } from '../gerador';
 import { blocoAtual, naFaseDeAprendizado, semanaNoBloco, treinoFeito, type Hoje } from './bloco';
 import { DEPOIS_DA_ESCADA, escadaDe, nomeDoDegrau, pedeMiniBand } from '../progressao/escadas';
-import { existeNoPasso, janelaDeEstagnacao, noPassoAbaixo, proximaCarga, sugerirProgressao, sugestaoDepoisDeParar, sugestaoPorDor, textoDaCargaSimples, valorDaCarga, type Alvo, type Carga, type OpcoesCarga, type SerieRegistrada, type SessaoExercicio, type Sugestao } from '../progressao';
+import { existeNoPasso, janelaDeEstagnacao, noPassoAbaixo, proximaCarga, sugerirProgressao, sugestaoDepoisDeParar, sugestaoPorDor, textoDaCargaSimples, valorDaCarga, igual, type Alvo, type Carga, type OpcoesCarga, type SerieRegistrada, type SessaoExercicio, type Sugestao } from '../progressao';
 import { calibrar, CARGA_NAO_SOBE, emCalibracao, fimDaCalibracao, semCalibracao, type ResultadoCalibracao } from '../progressao/calibracao';
+import { metaDoDia, type Meta } from '../progressao/meta';
+import { metaPorExtenso } from '../numero';
 import { funcoesDoExercicio } from '../gerador/funcoes';
-import { DOR, r, type Nivel } from '../regras';
+import { DOR, r, READAPTACAO, type Nivel } from '../regras';
 import { CAPACIDADES, cargasCaneleiras, cargasHalter, cargasKettlebell, ITEM_IDS, MENOR_ANILHA_PADRAO_KG, type Capacidade, type Inventario } from '../taxonomia/equipamentos';
 export * from './bloco';
 
@@ -267,14 +269,38 @@ export const cargaDaMaquina = (exId: string) => {
 export function historicoDoExercicio(historico: Sessao[], exId: string, local?: LocalDaCarga, filtro: FiltroHistorico = {}): SessaoExercicio[] {
   const noLocal = (s: Sessao) => !local || !cargaDaMaquina(exId) || (s.localId ?? local.localPadrao) === local.localId;
   const noFiltro = (s: Sessao) => (!filtro.desde || Date.parse(s.inicio) >= Date.parse(filtro.desde)) && (!filtro.semLeve || !s.semanaLeve);
+  const reservaMaior = filtro.semanasDeReserva === undefined ? undefined : treinosDeReservaMaior(historico, exId, filtro.semanasDeReserva);
   return historico
     .filter((s) => noLocal(s) && noFiltro(s))
-    .flatMap((s) => s.exercicios.filter((e) => e.exId === exId && e.series.length > 0))
-    .map((e) => ({ series: e.series }));
+    .flatMap((s) => s.exercicios.filter((e) => e.exId === exId && e.series.length > 0).map((e) => ({ series: e.series, ...(reservaMaior?.has(s) ? { reservaMaior: true as const } : {}) })));
+}
+
+/**
+ * Os treinos em que sobrar mais do que a meta não conta para subir a carga (progressao.subir; 28/12/2026): os das semanas
+ * que pedem mais reserva (iniciante.fase-aprendizado, readaptacao.*), o 1º depois de 14 dias ou mais parado
+ * (readaptacao.durante-uso) e o seguinte ao de uma dor de 3 ou mais ou de uma parada por segurança (seguranca.dor.escala).
+ */
+function treinosDeReservaMaior(historico: Sessao[], exId: string, semanas: number): Set<Sessao> {
+  const fora = new Set<Sessao>();
+  let fim: string | undefined;
+  let doeu = false;
+  for (const s of historico) {
+    const parado = fim ? (Date.parse(s.inicio) - Date.parse(fim)) / 86_400_000 : 0;
+    const vezes = s.exercicios.filter((e) => e.exId === exId && (e.series.length > 0 || e.dorSemSerie !== undefined || e.interrompido));
+    if (s.semana <= semanas || parado > READAPTACAO.duranteUso.normalAte || doeu) fora.add(s);
+    if (vezes.length) doeu = vezes.some((e) => e.interrompido || dorDoExercicio(e) >= DOR.ajustarDe);
+    if (treinoFeito(s)) fim = s.fim;
+  }
+  return fora;
 }
 
 /** Recorte do histórico: desde o início do bloco, e sem as sessões da semana leve (fora da dupla progressão). */
-export type FiltroHistorico = { desde?: string; semLeve?: boolean };
+export type FiltroHistorico = {
+  desde?: string;
+  semLeve?: boolean;
+  /** Marca os treinos em que a reserva a mais não conta; o número é o de semanas do começo do bloco que pedem mais reserva. */
+  semanasDeReserva?: number;
+};
 
 /** Última série registrada de um exercício, para pré-preencher a próxima (decisão 3). */
 export function ultimaSerie(historico: Sessao[], exId: string, local?: LocalDaCarga): SerieRegistrada | undefined {
@@ -296,6 +322,10 @@ export type OpcoesSugestao = {
   aprendizado?: boolean;
   /** O nível do programa: dá a janela do aviso de "sem melhora" (progressao.estagnacao). */
   nivel?: Nivel;
+  /** Quantas semanas do começo do bloco pedem mais reserva (aprendizado, volta de pausa): nelas, a sobra não conta. */
+  semanasDeReserva?: number;
+  /** Volta de uma pausa: a tela mostra a carga, sem meta de repetições. */
+  semMeta?: boolean;
 };
 
 /** As opções da sugestão que saem da prescrição de hoje: a semana 1 da volta, o bloco aberto por pausa e a semana leve. */
@@ -307,6 +337,8 @@ export const opcoesDeHoje = (hoje: Hoje): OpcoesSugestao => {
     ...(hoje.semanaLeve ? { semanaLeve: true } : {}),
     ...(naFaseDeAprendizado(hoje) ? { aprendizado: true } : {}),
     ...(hoje.nivel ? { nivel: hoje.nivel } : {}),
+    ...(hoje.semanasDeReserva ? { semanasDeReserva: hoje.semanasDeReserva } : {}),
+    ...(hoje.fase?.regraId.startsWith('readaptacao.') || hoje.rirMais1.length ? { semMeta: true } : {}),
   };
 };
 
@@ -377,7 +409,7 @@ export function sugestaoDoExercicio(
   inventario: Inventario,
   opcoes: OpcoesSugestao = {},
 ): Sugestao {
-  const normal = sugestaoSemParada(historico, x, inventario, opcoes);
+  const normal = sugestaoSemParada(historico, x, inventario, opcoes).sug;
   const parada = paradaAnterior(historico, x.exId);
   if (!parada) return normal;
   // as séries da própria parada; se ela foi numa máquina de outro local, as da última vez aqui
@@ -388,24 +420,125 @@ export function sugestaoDoExercicio(
   return base && normal.proxima && maisLeveQue(normal.proxima, s.maisLeve ?? base) ? { ...s, maisLeve: normal.proxima } : s;
 }
 
-/** A sugestão sem olhar para uma parada por segurança (quem chama é `sugestaoDoExercicio`). */
+/**
+ * A meta do dia em números (progressao.manter; docs/revisoes/carga-com-motivo). Sem meta: 1ª vez e calibração, dor de 3 ou
+ * mais ou parada na última vez, semana leve e volta de uma pausa.
+ */
+export function metaDoExercicio(
+  historico: Sessao[],
+  x: Pick<ExercicioPrescrito, 'exId' | 'reps' | 'rir'> & { series?: number },
+  inventario: Inventario,
+  opcoes: OpcoesSugestao = {},
+): Meta | undefined {
+  if (opcoes.semMeta || opcoes.semanaLeve || paradaAnterior(historico, x.exId)) return undefined;
+  const { sug, trabalho } = sugestaoSemParada(historico, x, inventario, opcoes);
+  if (!trabalho) return undefined;
+  return metaDoDia(trabalho, { reps: x.reps, rir: x.rir }, opcoesCarga(x.exId, inventario, { historico, ...(opcoes.local ? { local: opcoes.local } : {}) }), sug, x.series);
+}
+
+/** A meta em duas linhas curtas: o que fazer hoje e o motivo. */
+export function metaEmPalavras(m: Meta, exId: string): { hoje: string; apoio: string } {
+  const c = (k: Carga) => textoCarga(k, exId);
+  const lista = m.reps?.join(', ');
+  const sobe = m.nota?.tipo !== 'sobe' ? '' : m.nota.para.tipo === 'degrau' ? ' para subir a dificuldade' : ` para ir a ${c(m.nota.para)}`;
+  const pedido = {
+    mais: ` Busque ${lista}.`,
+    repetir: ` Repita ${lista}${m.reserva ? `, com ${metaPorExtenso(m.reserva)} sobrando` : ''}${sobe}.`,
+    minimo: ` Busque ${m.minimo} ou mais.`,
+    todas: ' Faça todas com essa carga.',
+    carga: '',
+  }[m.modo];
+  const n = m.nota;
+  const degrau = n && n.tipo !== 'antes' && n.para.tipo === 'degrau';
+  const nova = !n || n.tipo === 'antes' ? '' : degrau ? 'A versão mais difícil' : c(n.para).replace(/^./, (l) => l.toUpperCase());
+  const apoio = !n
+    ? ''
+    : n.tipo === 'antes'
+      ? `Última vez${valorDaCarga(n.carga) === valorDaCarga(m.carga) ? '' : `, com ${c(n.carga)}`}: ${n.reps.join(', ')}.`
+      : n.tipo === 'sobe'
+        ? `Última vez: ${n.reps.join(', ')}.`
+        : n.tipo === 'falta'
+          ? `Para ir a ${c(n.para)}: ${n.reps} na 1ª série${n.reserva === undefined ? '' : `, com ${n.reserva} sobrando`}.`
+          : n.tipo === 'longe'
+            ? `${nova} é um salto grande demais.`
+            : n.tipo === 'pesou'
+              ? `${nova} pesou há pouco.`
+              : `${nova} ainda pesou.`;
+  return { hoje: `Hoje: ${c(m.carga)}.${pedido}`, apoio };
+}
+
+/**
+ * As repetições com que uma série abre preenchida (28/12/2026): o que foi feito na mesma série da última vez com esta
+ * carga. Antes, a 1ª série abria com o número da última série do treino passado. A meta fica só no texto: preencher com
+ * ela registraria repetição que ninguém fez.
+ */
+export function repsIniciais(
+  historico: Sessao[],
+  x: Pick<ExercicioPrescrito, 'exId' | 'reps' | 'rir'>,
+  inventario: Inventario,
+  opcoes: OpcoesSugestao,
+  carga: Carga | undefined,
+  deHoje: SerieRegistrada[],
+): number {
+  const h = semCalibracao(historicoDoExercicio(historico, x.exId, opcoes.local));
+  const { acao } = sugestaoDoExercicio(historico, x, inventario, opcoes);
+  const cargaNova = (acao === 'subir' || acao === 'reduzir') && !!carga && !!h.at(-1) && !igual(h.at(-1)!.series[0]!.carga, carga);
+  const mesma = carga && !cargaNova ? [...h].reverse().find((s) => igual(s.series[0]!.carga, carga)) : undefined;
+  const daSerie = (s?: SessaoExercicio) => (s?.series[deHoje.length] ?? s?.series.at(-1))?.reps;
+  const hoje = deHoje.at(-1)?.reps;
+  if (mesma) return daSerie(mesma)!;
+  if (hoje !== undefined) return hoje;
+  return (cargaNova ? undefined : (daSerie(h.at(-1)) ?? ultimaSerie(historico, x.exId, opcoes.local)?.reps)) ?? x.reps[0];
+}
+
+/** A sugestão sem olhar para uma parada por segurança, e o histórico de trabalho quando ela sai da dupla progressão. */
 function sugestaoSemParada(
   historico: Sessao[],
   x: Pick<ExercicioPrescrito, 'exId' | 'reps' | 'rir'>,
   inventario: Inventario,
   opcoes: OpcoesSugestao,
-): Sugestao {
+): { sug: Sugestao; trabalho?: SessaoExercicio[] } {
+  const fora = foraDaDuplaProgressao(historico, x, inventario, opcoes);
+  if (fora) return { sug: fora };
+  const { op, alvo, hist } = leitura(historico, x, inventario, opcoes);
+  const bloco = opcoes.bloco;
+  const marca = { semLeve: true, semanasDeReserva: opcoes.semanasDeReserva ?? 0 };
+  const h = semCalibracao(hist(bloco ? { desde: bloco.inicio, ...marca } : marca));
+  const trabalho = h.length ? h : semCalibracao(hist(bloco ? { desde: bloco.inicio } : undefined));
+  const sug = sugerirProgressao(trabalho, alvo, op, janelaDeEstagnacao(opcoes.nivel));
+  // Na fase de aprendizado, a carga sobe quando a técnica estiver estável: nada de "estagnado" (R5a).
+  if (sug.acao === 'estagnado' && opcoes.aprendizado)
+    return { trabalho, sug: { acao: 'manter', motivo: 'Fase de aprendizado: mantenha a carga e busque +1 repetição com a técnica firme.', regraId: r('iniciante.fase-aprendizado') } };
+  if (!sug.proxima) return { trabalho, sug };
+  const { carga, ajustada } = noInventario(sug.proxima, op);
+  return { trabalho, sug: ajustada ? { ...sug, proxima: carga, motivo: `${sug.motivo} Aqui, o peso mais perto é ${textoCarga(carga, x.exId)}.` } : sug };
+}
+
+/** O que as sugestões leem: as cargas do local, a faixa e o histórico do exercício. */
+function leitura(historico: Sessao[], x: Pick<ExercicioPrescrito, 'exId' | 'reps' | 'rir'>, inventario: Inventario, opcoes: OpcoesSugestao) {
   const op = opcoesCarga(x.exId, inventario, { historico, ...(opcoes.local ? { local: opcoes.local } : {}) });
   // Registro por degrau: um "0 kg" antigo (antes do achado 7 da auditoria) vale como o 1º degrau.
   const deDegrau = (s: SessaoExercicio): SessaoExercicio => ({
+    ...s,
     series: s.series.map((y) => (y.carga.tipo === 'kg' && y.carga.kg === 0 ? { ...y, carga: { tipo: 'degrau', degrau: 0 } } : y)),
   });
   const hist = (filtro?: FiltroHistorico) => {
     const lido = historicoDoExercicio(historico, x.exId, opcoes.local, filtro);
     return op.registro === 'degrau' ? lido.map(deDegrau) : lido;
   };
-  const h = hist();
   const alvo: Alvo = { reps: x.reps, rir: x.rir };
+  return { op, alvo, hist };
+}
+
+/** O que vem antes da dupla progressão: a dor, a calibração, a volta de uma pausa e a semana leve. */
+function foraDaDuplaProgressao(
+  historico: Sessao[],
+  x: Pick<ExercicioPrescrito, 'exId' | 'reps' | 'rir'>,
+  inventario: Inventario,
+  opcoes: OpcoesSugestao,
+): Sugestao | undefined {
+  const { op, alvo, hist } = leitura(historico, x, inventario, opcoes);
+  const h = hist();
   const ultima = h.at(-1);
   // A dor manda antes de tudo (seguranca.dor.escala), em qualquer semana. Se na última vez o exercício foi encerrado
   // pela dor antes da 1ª série, a nota está no exercício, e não numa série.
@@ -461,14 +594,7 @@ function sugestaoSemParada(
     const base = cargaDeReferencia(noBloco);
     return { acao: 'manter', ...(base ? { proxima: base } : {}), motivo: 'Semana leve: a mesma carga, com menos séries e mais reserva.', regraId: r('deload.semana-leve') };
   }
-  const trabalho = semCalibracao(bloco ? hist({ desde: bloco.inicio, semLeve: true }) : hist({ semLeve: true }));
-  const sug = sugerirProgressao(trabalho.length ? trabalho : semCalibracao(noBloco), alvo, op, janelaDeEstagnacao(opcoes.nivel));
-  // Na fase de aprendizado, a carga sobe quando a técnica estiver estável: nada de "estagnado" (R5a).
-  if (sug.acao === 'estagnado' && opcoes.aprendizado)
-    return { acao: 'manter', motivo: 'Fase de aprendizado: mantenha a carga e busque +1 repetição com a técnica firme.', regraId: r('iniciante.fase-aprendizado') };
-  if (!sug.proxima) return sug;
-  const { carga, ajustada } = noInventario(sug.proxima, op);
-  return ajustada ? { ...sug, proxima: carga, motivo: `${sug.motivo} Aqui, o peso mais perto é ${textoCarga(carga, x.exId)}.` } : sug;
+  return undefined;
 }
 
 /**

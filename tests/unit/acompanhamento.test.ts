@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { diasParaRecepcao, mensagemDeVolta, recepcaoCurta, tempoDaPausa } from '../../src/domain/acompanhamento/volta';
 import { compromissoDoTreino, proximaDataSugerida } from '../../src/domain/acompanhamento/agenda';
-import { oQueMelhorouEmPalavras } from '../../src/domain/acompanhamento/evolucao';
 import { estadoDoMusculo, resumoDaSemana, seriesEfetivas, TEXTO_ESTADO, cartaoDaSemana, semanasSeguidas, treinoNaSemanaEmPalavras, type ResumoDaSemana } from '../../src/domain/acompanhamento/semana';
 import { hojeNoPrograma, type Sessao } from '../../src/domain/sessao';
 import type { Estado } from '../../src/storage/esquema';
@@ -213,14 +212,6 @@ describe('estados e mensagens sem culpa (acompanhamento.mensagens)', () => {
     expect(t(4, 3)).toBe('4º treino da semana.');
     expect(t(0, 3)).toBe('');
     for (let f = 0; f <= 7; f++) for (let p = 2; p <= 6; p++) expect(t(f, p)).not.toMatch(SEM_CULPA);
-  });
-
-  it('o que melhorou no treino, em uma frase; sem marca, nenhuma frase', () => {
-    const m = (...xs: ('subiu-a-carga' | 'recorde')[][]) => oQueMelhorouEmPalavras(xs.map((marcas) => ({ marcas })));
-    expect(m()).toBe('');
-    expect(m(['recorde'])).toBe('Você bateu 1 recorde.');
-    expect(m(['subiu-a-carga'], ['subiu-a-carga', 'recorde'])).toBe('Você subiu a carga em 2 exercícios e bateu 1 recorde.');
-    expect(m(['subiu-a-carga'])).toBe('Você subiu a carga em 1 exercício.');
   });
 
   it('a recepção de quem volta depois de alguns dias: só além do intervalo da rotina, e antes de a pausa mudar o treino', () => {

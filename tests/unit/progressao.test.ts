@@ -49,12 +49,14 @@ describe('dupla progressão', () => {
     const comQuedas = h.map((x) => ({ series: x.series.map((y, i) => (i === 2 ? { ...y, quedas: [{ carga: kg(8), reps: 8 }, { carga: kg(6), reps: 6 }] } : y)) }));
     expect(sugerirProgressao(comQuedas, alvo, halter)).toEqual(sugerirProgressao(h, alvo, halter));
   });
-  it('salto acima de 10% pede 1–2 repetições acima do topo antes', () => {
+  // 28/12/2026 (carga com motivo): antes, 13 em todas bastava para ir de 8 a 10 kg (+25%), e a conta dá 5 repetições lá.
+  it('salto acima de 10%: o peso novo precisa caber no mínimo da faixa', () => {
     const h = [sessao(kg(8), [12, 12, 12]), sessao(kg(8), [12, 12, 12])];
     const s = sugerirProgressao(h, alvo, { tipo: 'halter', lista: [8, 10] });
     expect(s).toMatchObject({ acao: 'manter', regraId: 'progressao.salto-grande' });
     const h2 = [sessao(kg(8), [13, 13, 13]), sessao(kg(8), [13, 13, 13])];
-    expect(sugerirProgressao(h2, alvo, { tipo: 'halter', lista: [8, 10] })).toMatchObject({ acao: 'subir', proxima: kg(10) });
+    expect(sugerirProgressao(h2, alvo, { tipo: 'halter', lista: [8, 10] })).toMatchObject({ acao: 'manter', regraId: 'progressao.salto-grande' });
+    expect(sugerirProgressao([sessao(kg(8), [18, 15, 14])], alvo, { tipo: 'halter', lista: [8, 10] })).toMatchObject({ acao: 'subir', proxima: kg(10) });
   });
   // Auditoria de 12/11/2026: com um degrau só acima da carga, o texto mandava subir dois.
   it('carga leve demais com um degrau só acima: sobe esse degrau e o texto diz "um degrau"', () => {
@@ -85,15 +87,21 @@ describe('dupla progressão', () => {
       const op = { tipo: 'maquina' as const, placasMax: 15 };
       expect(sugerirProgressao([sessao(p(8), [17, 16, 15], 0)], { reps: [10, 15], rir: [0, 1] }, op)).toMatchObject({ acao: 'subir', proxima: p(9) });
     });
-    it('só 2 pares (5 e 10 kg): depois de voltar dos 10 kg, não tenta os 10 kg de novo logo em seguida; segue a escada', () => {
+    // 28/12/2026 (carga com motivo): antes, 23 × 5 kg mandava ir a 10 kg, e a tentativa voltava a cada 7 treinos.
+    it('só 2 pares (5 e 10 kg): não sugere os 10 kg; quem tentou por conta própria e não conseguiu volta, e segue a escada', () => {
       const op = { tipo: 'halter' as const, lista: [5, 10] };
       const h = [sessao(kg(5), [23, 22, 21]), sessao(kg(10), [0, 0, 0], 0), sessao(kg(5), [23, 22, 21])];
-      expect(sugerirProgressao(h.slice(0, 1), faixa, op)).toMatchObject({ acao: 'subir', proxima: kg(10) });
+      expect(sugerirProgressao(h.slice(0, 1), faixa, op)).toMatchObject({ acao: 'manter', regraId: 'progressao.salto-grande' });
       expect(sugerirProgressao(h.slice(0, 2), faixa, op)).toMatchObject({ acao: 'voltar', proxima: kg(5) });
       expect(sugerirProgressao(h, faixa, op)).toMatchObject({ acao: 'manter', regraId: 'equipamento.escada-carga-leve' });
-      // Passadas 6 sessões sem tentar, a carga volta a ser sugerida.
-      const depois = [...h, ...Array.from({ length: 6 }, () => sessao(kg(5), [24, 23, 22]))];
-      expect(sugerirProgressao(depois, faixa, op)).toMatchObject({ acao: 'subir', proxima: kg(10) });
+      const depois = [...h, ...Array.from({ length: 6 }, (_, i) => sessao(kg(5), [24 + i, 23, 22]))];
+      expect(sugerirProgressao(depois, faixa, op)).toMatchObject({ acao: 'manter', regraId: 'progressao.salto-grande' });
+    });
+    it('uma carga que falhou volta a ser sugerida depois de 6 treinos, se couber', () => {
+      const op = { tipo: 'halter' as const, lista: [10, 12] };
+      const h = [sessao(kg(10), [14, 12, 11]), sessao(kg(12), [4, 4, 3]), sessao(kg(10), [14, 12, 11])];
+      expect(sugerirProgressao(h, faixa, op)).toMatchObject({ acao: 'manter', regraId: 'equipamento.escada-carga-leve' });
+      expect(sugerirProgressao([...h, ...Array.from({ length: 6 }, (_, i) => sessao(kg(10), [14 + i, 12, 11]))], faixa, op)).toMatchObject({ acao: 'subir', proxima: kg(12) });
     });
   });
   it('subiu e a 1ª série ficou abaixo do mínimo: voltar à carga anterior', () => {
@@ -199,13 +207,14 @@ describe('tipos de carga do R0c (pesquisa-v2/08, seção 1.1)', () => {
     expect(s.proxima).toBeUndefined();
     expect(s.motivo).toMatch(/versão livre/);
   });
-  it('kettlebell: próximo peso da lista; salto acima de ~10% pede repetições acima do topo antes (progressao.salto-grande)', () => {
+  it('kettlebell: próximo peso da lista; salto acima de ~10% só quando o peso novo cabe (progressao.salto-grande)', () => {
     const kb = { tipo: 'kettlebell' as const, lista: [8, 12, 16] };
     expect(proximaCarga(kg(8), 1, kb)).toEqual(kg(12));
     const h = [sessao(kg(8), [12, 12, 12]), sessao(kg(8), [12, 12, 12])];
     expect(sugerirProgressao(h, alvo, kb)).toMatchObject({ acao: 'manter', regraId: 'progressao.salto-grande' });
-    const h2 = [sessao(kg(8), [13, 13, 13]), sessao(kg(8), [13, 13, 13])];
-    expect(sugerirProgressao(h2, alvo, kb)).toMatchObject({ acao: 'subir', proxima: kg(12) });
+    // de 8 para 12 kg (+50%), a conta pede 28; o teto é 30
+    expect(sugerirProgressao([sessao(kg(8), [27, 25, 24])], alvo, kb)).toMatchObject({ acao: 'manter', regraId: 'progressao.salto-grande' });
+    expect(sugerirProgressao([sessao(kg(8), [28, 25, 24])], alvo, kb)).toMatchObject({ acao: 'subir', proxima: kg(12) });
   });
 });
 

@@ -26,7 +26,11 @@ export type SerieRegistrada = {
   /** Série de acerto da calibração (progressao.calibracao): fica no histórico, mas fora da dupla progressão. */
   calibracao?: boolean;
 };
-export type SessaoExercicio = { series: SerieRegistrada[] };
+/**
+ * `reservaMaior`: o treino pediu mais reserva (volta de pausa, semanas iniciais) ou veio logo depois de uma dor de 3 ou
+ * mais. Nele, sobrar além da meta não conta como topo da faixa (progressao.subir, regra de 28/12/2026).
+ */
+export type SessaoExercicio = { series: SerieRegistrada[]; reservaMaior?: true };
 export type Alvo = { reps: [number, number]; rir: [number, number] };
 
 export type Acao = 'subir' | 'manter' | 'reduzir' | 'voltar' | 'estagnado' | 'ajustar' | 'interromper' | 'calibrar';
@@ -92,7 +96,7 @@ export const existeNoPasso = (k: number, o: OpcoesCarga) => k > 0 && k >= baseDe
 export { ESCADA_GENERICA as ESCADA_PESO_CORPO } from './escadas';
 import { ESCADA_GENERICA } from './escadas';
 
-const igual = (a: Carga, b: Carga) => JSON.stringify(a) === JSON.stringify(b);
+export const igual = (a: Carga, b: Carga) => JSON.stringify(a) === JSON.stringify(b);
 /** Quanto maior, mais difícil (no contrapeso, menos placa = mais difícil). */
 export const valorDaCarga = (c: Carga) => valor(c);
 const valor = (c: Carga) => {
@@ -212,6 +216,38 @@ function cargaReduzida(c: Carga, fator: number, o: OpcoesCarga): Carga | undefin
   return existeNoPasso(k, o) ? { tipo: 'kg', kg: k } : undefined;
 }
 
+/**
+ * Sobrar demais não impede de subir (progressao.subir; 28/12/2026): a reserva acima da meta vale como a maior reserva
+ * pedida. Antes, quem parava sempre com 4 ou mais sobrando nunca recebia carga maior.
+ */
+export const semSobra = (h: SessaoExercicio[], a: Alvo): SessaoExercicio[] =>
+  h.map((s) => (s.reservaMaior ? s : { ...s, series: s.series.map((x) => (x.rir > a.rir[1] ? { ...x, rir: a.rir[1] } : x)) }));
+
+/** O salto de uma carga para a outra passa de ~10% (progressao.salto-grande). Só dá para medir em kg. */
+export const saltoGrande = (de: Carga, para: Carga): boolean => de.tipo === 'kg' && para.tipo === 'kg' && (para.kg - de.kg) / de.kg > PROGRESSAO.saltoGrande + 1e-9;
+
+/**
+ * Quantas repetições, somadas à reserva, a 1ª série precisa ter para o peso novo caber no mínimo da faixa
+ * (progressao.salto-grande; 28/12/2026). A conta é a de Epley: carga máxima ≈ carga × (1 + repetições ÷ 30).
+ */
+const pedeParaCaber = (de: number, para: number, a: Alvo) => (para / de) * (30 + a.reps[0] + a.rir[0]) - 30;
+const teto = (de: number, para: number) => para / de <= 1 + PROGRESSAO.tetoSalto + 1e-9 || para - de <= PROGRESSAO.tetoSaltoKg + 1e-9;
+
+/** O peso novo cabe para quem fez esta 1ª série? Fora dos saltos grandes, sempre (progressao.salto-grande). */
+export function pesoNovoCabe(primeira: Pick<SerieRegistrada, 'carga' | 'reps' | 'rir'>, para: Carga, a: Alvo): boolean {
+  const de = primeira.carga;
+  if (!saltoGrande(de, para) || de.tipo !== 'kg' || para.tipo !== 'kg') return true;
+  if (primeira.reps >= PROGRESSAO.tetoReps && teto(de.kg, para.kg)) return true;
+  return primeira.reps + primeira.rir >= pedeParaCaber(de.kg, para.kg, a) - 1e-9;
+}
+
+/** As repetições da 1ª série, com a menor reserva pedida, que levam ao peso novo; sem número quando o salto é grande demais. */
+export function repsParaOPesoNovo(de: Carga, para: Carga, a: Alvo): number | undefined {
+  if (de.tipo !== 'kg' || para.tipo !== 'kg') return undefined;
+  const n = Math.max(a.reps[1], Math.ceil(pedeParaCaber(de.kg, para.kg, a) - a.rir[0] - 1e-9));
+  return n <= PROGRESSAO.tetoReps ? n : teto(de.kg, para.kg) ? PROGRESSAO.tetoReps : undefined;
+}
+
 const validas = (s: SessaoExercicio) => s.series.filter((x) => x.amplitudeCompleta !== false);
 /** As repetições e o RIR de todas as séries chegaram ao topo da faixa (sem olhar a carga de cada série). */
 const repsNoTopo = (s: SessaoExercicio, a: Alvo) => {
@@ -224,11 +260,11 @@ const repsNoTopo = (s: SessaoExercicio, a: Alvo) => {
  * Todas as séries com a carga da 1ª, ou mais (progressao.subir; decisão do Gustavo em 12/11/2026). A sessão é
  * comparada pela carga da 1ª série; antes, 20 kg × 12 seguido de duas séries de 14 kg × 12 contava como topo em 20 kg.
  */
-const cargaEmTodas = (s: SessaoExercicio) => {
+export const cargaEmTodas = (s: SessaoExercicio) => {
   const primeira = s.series[0]?.carga;
   return !!primeira && s.series.every((x) => x.carga.tipo === primeira.tipo && valor(x.carga) >= valor(primeira) - 1e-9);
 };
-const noTopo = (s: SessaoExercicio, a: Alvo) => repsNoTopo(s, a) && cargaEmTodas(s);
+export const noTopo = (s: SessaoExercicio, a: Alvo) => repsNoTopo(s, a) && cargaEmTodas(s);
 /**
  * O que a nota de dor da última vez pede (seguranca.dor.escala; consenso): acima de 5, a alternativa; de 3 a 5, a
  * carga reduzida (quando há uma carga de onde reduzir). Abaixo de 3, nada: devolve undefined.
@@ -272,7 +308,15 @@ export function sugestaoDepoisDeParar(dor: number, carga: Carga | undefined, o: 
   };
 }
 
-export function sugerirProgressao(historico: SessaoExercicio[], alvo: Alvo, o: OpcoesCarga, janela: number = PROGRESSAO.janelaEstagnacaoSemNivel): Sugestao {
+/**
+ * Esta carga ficou pesada nas últimas sessões (a 1ª série abaixo do mínimo da faixa). Ela não volta a ser sugerida
+ * dentro da janela. Sem isso, subir → voltar → subir… sem fim (auditoria, achado 3).
+ */
+export const falhouHaPouco = (historico: SessaoExercicio[], c: Carga, a: Alvo): boolean =>
+  historico.slice(-PROGRESSAO.janelaFalha).some((x) => x.series[0] && igual(x.series[0].carga, c) && (validas(x)[0]?.reps ?? 0) < a.reps[0]);
+
+export function sugerirProgressao(feito: SessaoExercicio[], alvo: Alvo, o: OpcoesCarga, janela: number = PROGRESSAO.janelaEstagnacaoSemNivel): Sugestao {
+  const historico = semSobra(feito, alvo);
   const ultima = historico.at(-1);
   if (!ultima || !ultima.series.length)
     return { acao: 'manter', motivo: 'Registre a primeira sessão para receber sugestões.', regraId: r('progressao.manter') };
@@ -291,7 +335,7 @@ export function sugerirProgressao(historico: SessaoExercicio[], alvo: Alvo, o: O
     return {
       acao: 'voltar',
       proxima: anterior.series[0]!.carga,
-      motivo: 'A carga nova ficou pesada demais. Volte à anterior e faça 1–2 repetições acima do topo antes de tentar de novo.',
+      motivo: 'A carga nova ficou pesada demais. Volte à anterior e ganhe repetições antes de tentar de novo.',
       regraId: r('progressao.salto-grande'),
     };
 
@@ -311,15 +355,29 @@ export function sugerirProgressao(historico: SessaoExercicio[], alvo: Alvo, o: O
     };
   }
 
-  // Uma carga que ficou pesada há pouco (a 1ª série abaixo do mínimo da faixa) não volta a ser sugerida dentro da
-  // janela: antes, a escada de dificuldade. Sem isso, subir → voltar → subir… sem fim (auditoria, achado 3).
-  const recentes = historico.slice(-PROGRESSAO.janelaFalha);
-  const falhouHaPouco = (c: Carga) => recentes.some((x) => x.series[0] && igual(x.series[0].carga, c) && (validas(x)[0]?.reps ?? 0) < alvo.reps[0]);
+  // Uma carga que ficou pesada há pouco não volta a ser sugerida dentro da janela: antes, a escada de dificuldade.
   const escada = (c: Carga): Sugestao => ({
     acao: 'manter',
     motivo: `${textoDaCarga(c)} pesou demais há pouco. Antes de tentar de novo, siga a escada: mais repetições (até ~30), descida lenta ou pausa no alongamento.`,
     regraId: r('equipamento.escada-carga-leve'),
   });
+
+  // O peso seguinte precisa caber (progressao.salto-grande; 28/12/2026): vale para os dois caminhos de subir. Quem ele
+  // segura continua sujeito ao aviso de "sem melhora", mais abaixo.
+  let segura: Sugestao | undefined;
+  const cabe = (c: Carga) => {
+    if (pesoNovoCabe(feito.at(-1)!.series[0]!, c, alvo)) return true;
+    const n = repsParaOPesoNovo(carga, c, alvo);
+    const nova = textoDaCargaSimples(c)!;
+    segura = {
+      acao: 'manter',
+      motivo: n
+        ? `Ir a ${nova} é um salto grande: antes, chegue a ${n} repetições na 1ª série, com ${alvo.rir[0]} sobrando.`
+        : `Ir a ${nova} é um salto grande demais: faça mais repetições, até umas ${PROGRESSAO.tetoReps}, ou use uma versão mais difícil.`,
+      regraId: r('progressao.salto-grande'),
+    };
+    return false;
+  };
 
   // Carga leve demais: 1ª série passou do topo por 2+ repetições no RIR alvo → 2 incrementos, se o salto total ficar
   // em até ~10% (só dá para medir em kg); senão, 1 incremento (progressao.carga-leve, progressao.salto-grande).
@@ -329,8 +387,8 @@ export function sugerirProgressao(historico: SessaoExercicio[], alvo: Alvo, o: O
     const segundo = proximaCarga(carga, 2, o);
     const dois = segundo && um && !igual(segundo, um) ? segundo : undefined;
     const prox = dois && carga.tipo === 'kg' && dois.tipo === 'kg' && (dois.kg - carga.kg) / carga.kg <= PROGRESSAO.saltoGrande + 1e-9 ? dois : um;
-    if (prox && falhouHaPouco(prox)) return escada(prox);
-    if (prox)
+    if (prox && falhouHaPouco(historico, prox, alvo)) return escada(prox);
+    if (prox && cabe(prox))
       return {
         acao: 'subir',
         proxima: prox,
@@ -366,15 +424,8 @@ export function sugerirProgressao(historico: SessaoExercicio[], alvo: Alvo, o: O
         motivo: 'Não há carga maior disponível: siga a escada (mais repetições até ~30, unilateral, descida lenta, pausa).',
         regraId: r('equipamento.escada-carga-leve'),
       };
-    if (falhouHaPouco(prox)) return escada(prox);
-    const salto = carga.tipo === 'kg' && prox.tipo === 'kg' ? (prox.kg - carga.kg) / carga.kg : 0;
-    if (salto > PROGRESSAO.saltoGrande && !ultima.series.every((x) => x.reps >= alvo.reps[1] + 1))
-      return {
-        acao: 'manter',
-        motivo: `O próximo degrau é um salto de ${Math.round(salto * 100)}%: antes, faça 1–2 repetições acima do topo em todas as séries.`,
-        regraId: r('progressao.salto-grande'),
-      };
-    return { acao: 'subir', proxima: prox, motivo: 'Topo da faixa em todas as séries, no RIR certo, por 2 sessões: suba a carga.', regraId: r('progressao.subir') };
+    if (falhouHaPouco(historico, prox, alvo)) return escada(prox);
+    if (cabe(prox)) return { acao: 'subir', proxima: prox, motivo: 'Topo da faixa em todas as séries por 2 sessões: suba a carga.', regraId: r('progressao.subir') };
   }
 
   // Topo nas repetições, mas com alguma série mais leve que a 1ª: não sobe, e a sugestão diz o que falta.
@@ -400,6 +451,7 @@ export function sugerirProgressao(historico: SessaoExercicio[], alvo: Alvo, o: O
       parado: true,
     };
 
+  if (segura) return { ...segura, ...(parado ? { parado: true as const } : {}) };
   return { acao: 'manter', motivo: 'Mantenha a carga e busque +1 repetição.', regraId: r('progressao.manter'), ...(parado ? { parado: true as const } : {}) };
 }
 

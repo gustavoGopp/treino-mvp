@@ -805,7 +805,6 @@ a.faixa-descanso{text-decoration:none}
 /* "Série N salva · Desfazer", por 5 s depois de salvar */
 .desfazer{display:flex;align-items:center;justify-content:space-between;gap:var(--s16);padding:0 0 0 var(--s16);border-radius:var(--r8);background:var(--superficie-2);color:var(--texto);font-weight:500;font-size:var(--t-apoio)}
 .desfazer button{min-height:var(--h48);padding:0 var(--s16);border:0;background:none;color:var(--texto);font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:var(--s4);cursor:pointer}
-.acao{font-weight:600;color:var(--texto)}
 .resumo-ex h3{margin:0;font-size:var(--t-corpo)}
 /* celular baixo: os números e os botões encolhem um degrau, para o palco não sumir */
 @media (max-height:800px){
@@ -828,7 +827,6 @@ a.faixa-descanso{text-decoration:none}
 /* lote M5: o próximo treino na agenda; o campo de data e hora com o toque de 48 px e a letra do app */
 .quando-proximo input{min-height:var(--h48);width:100%;border:1px solid var(--borda);border-radius:var(--r8);background:var(--superficie);color:var(--texto);font:inherit;padding:0 var(--s16)}
 .mudou-semana{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s8) var(--s16)}
-.marcas-hoje{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--s8)}
 .marca{font-size:var(--t-rotulo);font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--texto);white-space:nowrap}
 .marca.neutra{color:var(--texto-2)}
 .marca:not(.neutra)::before{content:"↑ ";color:var(--feito)}

@@ -1,7 +1,8 @@
-import { valorDaCarga, type Carga, type SerieRegistrada } from '../progressao';
-import { r } from '../regras';
-import { cargaDaMaquina, parouPorSeguranca, treinoFeito, type Sessao } from '../sessao';
-import { diaLocal, semanaLocal } from '../sessao/bloco';
+import { POR_ID } from '../biblioteca';
+import { igual, valorDaCarga, type Carga, type SerieRegistrada } from '../progressao';
+import { DOR, r } from '../regras';
+import { cargaDaMaquina, dorDoExercicio, parouPorSeguranca, textoCarga, treinoFeito, type Sessao } from '../sessao';
+import { blocoAtual, diaLocal, semanaLocal } from '../sessao/bloco';
 
 // Evolução por exercício (acompanhamento.evolucao; pesquisa-v2/07, seção 5): a melhor série de cada sessão, com as marcas
 // "subiu a carga" e "recorde". Sem carga máxima estimada: acima de ~12 repetições as fórmulas divergem 15 a 52 pontos
@@ -69,7 +70,7 @@ export function evolucaoDoExercicio(historico: Sessao[], exId: string, localDe: 
   return [...linhas.entries()].map(([chave, pontos]) => ({ exId, ...(chave ? { localId: chave } : {}), pontos, regraId: r('acompanhamento.evolucao') }));
 }
 
-/** Uma marca da evolução (recorde ou subiu a carga) num exercício, para o fim do treino e a semana. */
+/** Uma marca da evolução (recorde ou subiu a carga) num exercício, para a semana. */
 export type MarcaDoExercicio = { exId: string; localId?: string; sessaoId: string; data: string; carga: Carga; reps: number; marcas: Marca[] };
 
 const comMarca = (exId: string, l: LinhaDaEvolucao, p: PontoDaEvolucao): MarcaDoExercicio => ({
@@ -82,31 +83,54 @@ const comMarca = (exId: string, l: LinhaDaEvolucao, p: PontoDaEvolucao): MarcaDo
   marcas: p.marcas,
 });
 
-/**
- * As marcas de uma sessão (pedido 3 do redesign; acompanhamento.evolucao): os exercícios feitos nela que tiveram
- * recorde ou subiram a carga, na ordem em que foram feitos. Usa a mesma regra da evolução de cada exercício.
- */
-export function marcasDaSessao(historico: Sessao[], sessaoId: string, localDe: (s: Sessao) => string | undefined): MarcaDoExercicio[] {
-  const sessao = historico.find((s) => s.id === sessaoId);
-  if (!sessao) return [];
-  const ids = [...new Set(sessao.exercicios.filter((e) => e.series.length).map((e) => e.exId))];
-  return ids.flatMap((exId) =>
-    evolucaoDoExercicio(historico, exId, localDe).flatMap((l) => l.pontos.filter((p) => p.sessaoId === sessaoId && p.marcas.length).map((p) => comMarca(exId, l, p))),
-  );
-}
+/** As semanas de volta gradual depois de uma pausa (readaptacao.semana1 e readaptacao.semana2). */
+const SEMANAS_DE_VOLTA = 2;
+
+/** A melhor notícia de um treino (acompanhamento.evolucao): o exercício e a frase. */
+export type Noticia = { exId: string; texto: string };
 
 /**
- * O que melhorou no treino, em uma frase (lote M5): "Você subiu a carga em 2 exercícios e bateu 1 recorde." Vazio sem
- * marca nenhuma: treino sem recorde não ganha frase de consolo.
+ * O fim do treino com uma notícia (28/12/2026; docs/revisoes/carga-com-motivo): a carga que subiu e coube na faixa ou, sem
+ * nenhuma, o exercício com mais repetições a mais que na última vez, com a mesma carga. Compara só as séries que os dois
+ * treinos têm. Sem notícia, nenhuma frase de consolo. Fora: exercício com dor de 3 ou mais ou parado por segurança, treino encerrado por um sinal
+ * de alerta, semana leve e as semanas de volta de uma pausa.
  */
-export function oQueMelhorouEmPalavras(marcas: Pick<MarcaDoExercicio, 'marcas'>[]): string {
-  const subiu = marcas.filter((m) => m.marcas.includes('subiu-a-carga')).length;
-  const recordes = marcas.filter((m) => m.marcas.includes('recorde')).length;
-  const partes = [
-    ...(subiu ? [`subiu a carga em ${subiu} ${subiu === 1 ? 'exercício' : 'exercícios'}`] : []),
-    ...(recordes ? [`bateu ${recordes} ${recordes === 1 ? 'recorde' : 'recordes'}`] : []),
-  ];
-  return partes.length ? `Você ${partes.join(' e ')}.` : '';
+export function noticiaDoTreino(historico: Sessao[], sessaoId: string, localDe: (s: Sessao) => string | undefined): Noticia | undefined {
+  const i = historico.findIndex((s) => s.id === sessaoId);
+  const sessao = historico[i];
+  if (!sessao || sessao.semanaLeve || sessao.encerradaPorAlerta) return undefined;
+  const ate = historico.slice(0, i + 1);
+  const bloco = blocoAtual(ate, sessao.inicio);
+  if (bloco.pausaDias !== undefined && sessao.semana <= SEMANAS_DE_VOLTA) return undefined;
+  const melhores = sessao.exercicios.flatMap((e) => {
+    const agora = e.series.filter(valida);
+    if (!agora.length || parouPorSeguranca(e) || dorDoExercicio(e) >= DOR.ajustarDe) return [];
+    const noLocal = (s: Sessao) => !cargaDaMaquina(e.exId) || localDe(s) === localDe(sessao);
+    const anterior = historico
+      .slice(0, i)
+      .filter((s) => treinoFeito(s) && !s.semanaLeve && noLocal(s))
+      .flatMap((s) => s.exercicios.filter((x) => x.exId === e.exId))
+      .map((x) => x.series.filter(valida))
+      .filter((x) => x.length)
+      .at(-1);
+    if (!anterior) return [];
+    const nome = POR_ID[e.exId]?.nome ?? e.exId;
+    const carga = agora[0]!.carga;
+    const antes = anterior[0]!.carga;
+    if (carga.tipo !== antes.tipo) return [];
+    if (valorDaCarga(carga) > valorDaCarga(antes) + 1e-9) {
+      if (agora[0]!.reps < (POR_ID[e.exId]?.faixaReps[0] ?? 1)) return [];
+      const texto = carga.tipo === 'degrau' ? 'subiu de dificuldade' : carga.tipo === 'contrapeso' ? `menos ajuda, ${textoCarga(carga)}` : `subiu para ${textoCarga(carga)}`;
+      return [{ exId: e.exId, peso: Infinity, texto: `${nome}: ${texto}.` }];
+    }
+    const n = Math.min(agora.length, anterior.length);
+    if (![...agora.slice(0, n), ...anterior.slice(0, n)].every((x) => igual(x.carga, carga))) return [];
+    const total = (l: SerieRegistrada[]) => l.slice(0, n).reduce((t, x) => t + x.reps, 0);
+    const mais = total(agora) - total(anterior);
+    return mais > 0 ? [{ exId: e.exId, peso: mais, texto: `${nome}: ${mais} ${mais === 1 ? 'repetição' : 'repetições'} a mais que na última vez.` }] : [];
+  });
+  const m = melhores.reduce<(typeof melhores)[number] | undefined>((a, b) => (!a || b.peso > a.peso ? b : a), undefined);
+  return m && { exId: m.exId, texto: m.texto };
 }
 
 /**
