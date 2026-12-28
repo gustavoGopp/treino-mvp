@@ -17,6 +17,7 @@ import {
   opcoesCarga,
   precisaAquecer,
   prescricaoDaVaga,
+  paradaAnterior,
   sugestaoDoExercicio,
   textoCarga,
   ultimaSerie,
@@ -33,7 +34,7 @@ import { Titulo } from '../app/ui';
 import { Miniatura } from '../programa/Miniatura';
 import { BotaoPrefiro } from '../programa/Prefiro';
 import { CorrigirSerie } from './CorrigirSerie';
-import { alternarPreferencia, anotarDor, apagarSerie, corrigirSerie, descartarSessao, desfazerSerie, diaDoTreino, interromperExercicio, corrigirHalterMaisPesado, inventarioDoTreino, opcoesDaCarga, registrarSerie, semSerie, terminarSessao, trocarExercicio } from './acoes';
+import { alternarPreferencia, anotarDor, apagarSerie, corrigirSerie, descartarSessao, desfazerSerie, diaDoTreino, ficaNaTroca, interromperExercicio, corrigirHalterMaisPesado, inventarioDoTreino, opcoesDaCarga, registrarSerie, semSerie, terminarSessao, trocarExercicio } from './acoes';
 import { PalcoTreino } from './PalcoTreino';
 import { PainelDescanso, useDescanso, useTelaAcesa } from './Temporizador';
 
@@ -109,6 +110,8 @@ export function Treino() {
   // Aberto sozinho, na 1ª vez da pessoa naquele exercício (ideia B do estudo da tela do treino, escolhida pelo Gustavo
   // em 22/11/2026): a folha ganha o botão "Entendi", que leva ao registro.
   const [guiaDaPrimeiraVez, setGuiaDaPrimeiraVez] = useState(false);
+  // Depois de uma parada por segurança (28/12/2026): os exercícios em que a pessoa disse, neste treino, que está sem sintoma.
+  const [semSintoma, setSemSintoma] = useState<string[]>([]);
   // a série que está sendo corrigida (índice na lista do exercício aberto), ou nenhuma
   const [corrigindo, setCorrigindo] = useState<number | null>(null);
   // cada correção refaz o registro da próxima série, para a sugestão sair do valor corrigido, e não do errado
@@ -131,7 +134,6 @@ export function Treino() {
   }, [salva]);
   if (!sessao || !programa || !dia || !doTreino) return <Navigate to="/programa" replace />;
   const inventario = inventarioDoTreino(estado, sessao);
-  const opcoesCargaHoje = opcoesDaCarga(estado, sessao, fusoDoAparelho());
 
   // A vaga de cada item: a do dia no local; numa troca pela alternativa, a prescrição da vaga com a alternativa.
   const itens: Item[] = sessao.exercicios.map((feito) => {
@@ -141,6 +143,11 @@ export function Treino() {
   const i = Math.min(indice, itens.length - 1);
   const { x, feito } = itens[i]!;
   const completo = feito.series.length >= x.series || !!feito.interrompido;
+  // Na última vez, este exercício parou por dor acima de 5 ou por um sinal de alerta (seguranca.dor.escala): antes do
+  // registro, a tela oferece a alternativa; quem diz que está sem sintoma volta mais leve, e a calibração só desce.
+  const parouAntes = !!paradaAnterior(estado.historico, x.exId);
+  const pausado = parouAntes && !feito.series.length && !feito.interrompido && !semSintoma.includes(x.exId);
+  const opcoesCargaHoje: OpcoesSugestao = { ...opcoesDaCarga(estado, sessao, fusoDoAparelho()), ...(parouAntes ? { soDesce: 'parada' as const } : {}) };
   /** O que o descanso anuncia: a próxima série deste exercício ou, com ele completo, o próximo exercício. */
   const aSeguir = completo ? itens[i + 1]?.x : x;
   const vaga = vagaDe(feito.noLugarDe ?? feito.exId);
@@ -169,8 +176,11 @@ export function Treino() {
   };
   const terminar = (porAlerta = false, alerta?: 'cauda-equina') => {
     descanso.parar();
-    atualizar((s) => terminarSessao(s, agoraIso(), porAlerta, alerta));
-    navigate('/treino/fim', { replace: true });
+    // o sinal de dormência entre as pernas também encerra o exercício aberto (seguranca.alerta.musculoesqueletico): sem a
+    // marca, o treino seguinte podia subir a carga dele. "Toquei sem querer" desfaz a marca, pelo número que vai no endereço.
+    const marcar = !!alerta && !feito.interrompido;
+    atualizar((s) => terminarSessao(marcar ? interromperExercicio(s, i) : s, agoraIso(), porAlerta, alerta));
+    navigate('/treino/fim', { replace: true, ...(marcar ? { state: { marcado: i } } : {}) });
   };
   // as séries já feitas neste exercício: à vista no registro e, durante o descanso, na tela do relógio. Desde 26/11/2026
   // (pedido do Gustavo; registro.treino-feito), cada uma é um botão que abre a correção.
@@ -398,6 +408,18 @@ export function Treino() {
             <div className="warnbox">
               Exercício encerrado. Troque pela alternativa ou siga para o próximo.
             </div>
+          ) : pausado ? (
+            <ParadaAnterior
+              temAlternativa={!!vaga?.alternativas.some((a) => a !== x.exId && !paradaAnterior(estado.historico, a))}
+              aoVerAlternativas={() => setPainel('trocar')}
+              aoSeguir={() => (ultimo ? pedirTerminar() : irPara(i + 1))}
+              ultimo={ultimo}
+              aoVoltar={() => {
+                setSemSintoma((l) => [...l, x.exId]);
+                // o botão tocado some: o foco volta ao nome do exercício, e não ao início da página
+                document.querySelector<HTMLElement>('.ex-sessao h1')?.focus();
+              }}
+            />
           ) : !completo ? (
             <>
               {feito.series.length === 0 && (
@@ -464,7 +486,7 @@ export function Treino() {
               alternativas={vaga?.alternativas ?? []}
               aoTrocar={(alt) => {
                 atualizar((s) => trocarExercicio(s, i, alt));
-                if (feito.series.length) setIndice(i + 1);
+                if (ficaNaTroca(feito)) setIndice(i + 1);
                 setPainel('nenhum');
                 setAviso(null);
               }}
@@ -543,7 +565,7 @@ export function Treino() {
         )}
         <PrimeiraVez
           chave={`${sessao.id}:${x.exId}`}
-          quando={!!x.animacaoId && nuncaFez && !feito.interrompido && !noRelogio && painel === 'nenhum'}
+          quando={!!x.animacaoId && nuncaFez && !pausado && !feito.interrompido && !noRelogio && painel === 'nenhum'}
           abrir={() => {
             setGuiaDaPrimeiraVez(true);
             setGuiaAmpliado(true);
@@ -597,7 +619,8 @@ export function Treino() {
             <button type="button" className="btn" onClick={() => setPainel('nenhum')}>
               Continuar treinando
             </button>
-            {semSerie(estado) ? (
+            {/* um exercício encerrado por segurança fica guardado, mesmo sem série: descartar apagaria o aviso do próximo treino */}
+            {semSerie(estado) && !itens.some((t) => t.feito.interrompido) ? (
               <>
                 <button
                   type="button"
@@ -632,16 +655,49 @@ export function Treino() {
 function Sugestao({ x, estado, inventario, opcoes }: { x: ExercicioPrescrito; estado: Estado; inventario: Inventario; opcoes: OpcoesSugestao }) {
   const s = sugestaoDoExercicio(estado.historico, x, inventario, opcoes);
   // 1ª vez (ou 1ª vez nesta máquina neste local): calibração na 1ª série (progressao.calibracao).
-  if (s.acao === 'calibrar' && !s.proxima)
+  if (!s.proxima && !s.maisLeve && (s.acao === 'calibrar' || (s.acao === 'interromper' && !ultimaSerie(estado.historico, x.exId, opcoes.local))))
     return (
       <p className="dica">
         <b>1ª vez: comece leve.</b>
       </p>
     );
+  const carga = s.proxima ?? s.maisLeve;
+  // depois de uma parada por segurança, sem carga menor aqui, a tela não diz "mesma carga" (seguranca.dor.escala)
+  if (s.acao === 'interromper' && !carga) return <p className="dica">Não há carga menor aqui: encurte a amplitude ou desacelere.</p>;
   return (
     <p className="dica">
-      <b>{s.proxima ? `Hoje: ${textoCarga(s.proxima, x.exId)}` : 'Hoje: mesma carga'}</b>
+      <b>{carga ? `Hoje: ${textoCarga(carga, x.exId)}` : 'Hoje: mesma carga'}</b>
     </p>
+  );
+}
+
+/**
+ * O exercício que parou por segurança na última vez (seguranca.dor.escala, seguranca.alerta.musculoesqueletico). TEXTO DE
+ * SEGURANÇA: o de quem tem alternativa foi aprovado pelo Gustavo em 28/12/2026 e só muda com a revisão dele. O de quem não
+ * tem ("Hoje, pule este exercício.") nasceu depois e espera a revisão no PR.
+ */
+function ParadaAnterior({ temAlternativa, aoVerAlternativas, aoSeguir, ultimo, aoVoltar }: { temAlternativa: boolean; aoVerAlternativas: () => void; aoSeguir: () => void; ultimo: boolean; aoVoltar: () => void }) {
+  return (
+    <section className="parada-anterior" aria-label="Aviso de segurança">
+      <div className="warnbox seguranca">
+        <p>
+          Na última vez, você parou este exercício por dor ou formigamento.{' '}
+          {temAlternativa ? 'Hoje, use a alternativa.' : 'Hoje, pule este exercício.'} Se continuar, procure avaliação profissional.
+        </p>
+      </div>
+      {temAlternativa ? (
+        <button type="button" className="btn" onClick={aoVerAlternativas}>
+          Ver alternativas
+        </button>
+      ) : (
+        <button type="button" className="btn" onClick={aoSeguir}>
+          {ultimo ? 'Terminar treino' : 'Próximo exercício'}
+        </button>
+      )}
+      <button type="button" className="btn sec" onClick={aoVoltar}>
+        Estou sem sintoma: fazer mais leve
+      </button>
+    </section>
   );
 }
 
@@ -755,7 +811,8 @@ function RegistroSerie({
   const op = opcoesCarga(x.exId, inventario, { historico: estado.historico, ...(opcoes.local ? { local: opcoes.local } : {}), daSessao: anteriores.map((y) => y.carga) });
   const cal = calibracaoNaSessao(estado.historico, x, inventario, anteriores, opcoes);
   const ultima = anteriores.at(-1) ?? ultimaSerie(estado.historico, x.exId, opcoes.local);
-  const sugerida = anteriores.length === 0 ? sugestaoDoExercicio(estado.historico, x, inventario, opcoes).proxima : cal.ultima?.proxima;
+  const hoje = anteriores.length === 0 ? sugestaoDoExercicio(estado.historico, x, inventario, opcoes) : undefined;
+  const sugerida = hoje ? (hoje.proxima ?? hoje.maisLeve) : cal.ultima?.proxima;
   const cargaInicial: Carga | undefined =
     (sugerida && sugerida.tipo === op.registro ? sugerida : undefined) ??
     (ultima && ultima.carga.tipo === op.registro ? ultima.carga : undefined) ??

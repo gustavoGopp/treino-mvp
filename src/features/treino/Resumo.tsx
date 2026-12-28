@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { POR_ID } from '../../domain/biblioteca';
 import { marcasDaSessao, oQueMelhorouEmPalavras, type Marca } from '../../domain/acompanhamento/evolucao';
 import { compromissoDoTreino, proximaDataSugerida } from '../../domain/acompanhamento/agenda';
@@ -57,6 +57,8 @@ function baixar(blob: Blob, nome: string): void {
 export function Resumo() {
   const { estado, atualizar } = useApp();
   const navigate = useNavigate();
+  // o exercício que o sinal de alerta encerrou, para "Toquei sem querer" reabrir
+  const marcado = (useLocation().state as { marcado?: number } | null)?.marcado;
   // "Apagar este treino" (registro.treino-feito; R5a): o mínimo funcional, com confirmação; a tela é pedido ao design.
   const [apagar, setApagar] = useState(false);
   // lote M5: o cartão da semana e o compromisso do próximo treino
@@ -125,7 +127,7 @@ export function Resumo() {
             type="button"
             className="link-botao"
             onClick={() => {
-              atualizar((e) => voltarDoAlerta(e, s.id, agoraIso()));
+              atualizar((e) => voltarDoAlerta(e, s.id, agoraIso(), marcado));
               navigate('/treino', { replace: true });
             }}
           >
