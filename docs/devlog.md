@@ -2766,7 +2766,7 @@ A nota de dor, as quedas do drop set e a marca de "acertando o peso" ficam na s�
 
 **A revisão independente achou mais dois defeitos graves** (quem revisou não escreveu o código), consertados aqui com um teste cada: trocar pela alternativa antes da 1ª série apagava a parada, e a carga da volta partia da 1ª série, e não daquela em que doeu. Na segunda rodada, ela achou que a carga ainda podia voltar à da parada em três casos: dor numa série e sinal noutra mais leve, exercício repetido no mesmo treino e fim da calibração. Também vieram dela: uma nota baixa sem fazer série não encerra o aviso; com o exercício repetido no mesmo treino, vale a parada; na volta de uma pausa longa, vale a carga mais leve das duas regras; o sinal de dormência entre as pernas marca o exercício; e um treino só com uma parada é guardado, em vez de oferecer o descarte.
 
-**Falta a revisão do Gustavo:** quando não há alternativa possível, o aviso diz "Hoje, pule este exercício." no lugar de "Hoje, use a alternativa.".
+**Aprovado pelo Gustavo em 28/12/2026:** os dois textos novos. "Hoje, pule este exercício.", no lugar de "Hoje, use a alternativa.", quando não há alternativa possível; e "Hoje a carga não sobe. Mantenha.", na volta depois de uma parada.
 
 **Por que os testes não pegaram.** Havia teste da regra (a função devolvia "interromper") e da parada, mas nenhum abria o treino seguinte. Virou o item 17 da lista de verificação.
 
