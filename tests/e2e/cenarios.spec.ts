@@ -1,5 +1,6 @@
 import { botaoEntendi, expect, test, tocarEmEntendi, type Page } from './base';
 import { criterios as osQuatro, semPassarDaMargem } from './criterios';
+import { pararNoSupino, supinoDoDiaSeguinte } from './apoio/parada';
 import { abrirExercicio, abrirTrocar, ana, detalhesDo, entenda, folhaPronta, maisOpcoes, marcarItem, pronto, proximoExercicio, sobreOPrograma, terminarTreino, verAvisos } from './jornada';
 
 // Redesign (06/11/2026), lote 1: os 4 critérios (toque de 44 px, contraste, texto cortado e foco coberto) em todas as
@@ -167,6 +168,16 @@ const GRUPOS: Record<string, (page: Page) => Promise<void>> = {
     await page.getByRole('button', { name: /^Montagem segura/ }).click();
     await expect(page.getByRole('dialog', { name: 'Como fazer' }).locator('.nota-guia')).toBeVisible();
     await criterios(page); // o guia ampliado, com a nota de montagem
+  },
+  // 28/12/2026: o exercício que parou por dor ou formigamento, no treino seguinte
+  'parada-por-dor': async (page) => {
+    await ana(page);
+    await pararNoSupino(page, 'Formigamento ou dormência');
+    await supinoDoDiaSeguinte(page);
+    await expect(page.getByRole('region', { name: 'Aviso de segurança' })).toBeVisible();
+    await criterios(page);
+    await page.getByRole('button', { name: 'Estou sem sintoma: fazer mais leve' }).click();
+    await criterios(page); // o registro, com a carga da volta
   },
   // lote 2
   guia: async (page) => {

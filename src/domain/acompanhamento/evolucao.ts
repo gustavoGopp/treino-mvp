@@ -1,6 +1,6 @@
 import { valorDaCarga, type Carga, type SerieRegistrada } from '../progressao';
 import { r } from '../regras';
-import { cargaDaMaquina, treinoFeito, type Sessao } from '../sessao';
+import { cargaDaMaquina, parouPorSeguranca, treinoFeito, type Sessao } from '../sessao';
 import { diaLocal, semanaLocal } from '../sessao/bloco';
 
 // Evolução por exercício (acompanhamento.evolucao; pesquisa-v2/07, seção 5): a melhor série de cada sessão, com as marcas
@@ -42,7 +42,8 @@ export function evolucaoDoExercicio(historico: Sessao[], exId: string, localDe: 
   const porLocal = cargaDaMaquina(exId);
   const linhas = new Map<string, PontoDaEvolucao[]>();
   for (const s of historico.filter(treinoFeito)) {
-    const series = s.exercicios.filter((e) => e.exId === exId).flatMap((e) => e.series);
+    const feitos = s.exercicios.filter((e) => e.exId === exId);
+    const series = feitos.flatMap((e) => e.series);
     if (!series.length) continue;
     const chave = porLocal ? (localDe(s) ?? '') : '';
     const lista = linhas.get(chave) ?? [];
@@ -50,7 +51,9 @@ export function evolucaoDoExercicio(historico: Sessao[], exId: string, localDe: 
     const m = melhor(boas.length ? boas : series)!;
     const anteriores = lista.filter((p) => !p.acerto);
     const marcas: Marca[] = [];
-    if (boas.length && anteriores.length) {
+    // Exercício que parou por segurança não ganha marca (28/12/2026): o fim do treino comemorava "subiu a carga" num
+    // exercício encerrado por formigamento.
+    if (boas.length && anteriores.length && !feitos.some(parouPorSeguranca)) {
       const ult = anteriores.at(-1)!;
       const v = valorDaCarga(m.carga);
       if (v > valorDaCarga(ult.carga) + 1e-9) marcas.push('subiu-a-carga');

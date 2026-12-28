@@ -45,11 +45,14 @@ const mesma = (a: Carga, b: Carga | undefined) => !!b && JSON.stringify(a) === J
 
 const texto = (c: Carga) => textoDaCargaSimples(c) ?? 'o próximo degrau';
 
+/** O exercício parou por segurança na última vez (seguranca.dor.escala): no treino da volta, a carga só desce. */
+export const CARGA_NAO_SOBE = 'Hoje a carga não sobe. Mantenha.';
+
 /**
  * Próxima carga a partir de uma série de calibração. `soDesce`: semana 1 da volta de uma pausa, em que a calibração
  * não sobe (a volta existe para evitar dano). A dor (seguranca.dor.escala) é tratada antes, por quem chama.
  */
-export function calibrar(s: Pick<SerieRegistrada, 'carga' | 'reps' | 'rir'>, alvo: Alvo, o: OpcoesCarga, opcoes: { soDesce?: boolean } = {}): ResultadoCalibracao {
+export function calibrar(s: Pick<SerieRegistrada, 'carga' | 'reps' | 'rir'>, alvo: Alvo, o: OpcoesCarga, opcoes: { soDesce?: boolean | 'parada' } = {}): ResultadoCalibracao {
   const regraId = r('progressao.calibracao');
   const c = s.carga;
   const rr = s.reps + s.rir;
@@ -70,6 +73,7 @@ export function calibrar(s: Pick<SerieRegistrada, 'carga' | 'reps' | 'rir'>, alv
   }
 
   // Leve demais.
+  if (opcoes.soDesce === 'parada') return manter(CARGA_NAO_SOBE, false);
   if (opcoes.soDesce) return manter('Semana 1 da volta: a calibração não sobe a carga. Mantenha.', false);
   let prox: Carga | undefined;
   if (c.tipo === 'kg' && rr <= REPS_FORMULA) {

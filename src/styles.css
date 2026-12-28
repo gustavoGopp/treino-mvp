@@ -718,6 +718,7 @@ body:has(.invertida){background:var(--inv-fundo)}
 /* o registro: o nome, as séries feitas, os números, a reserva e o botão, num bloco só, preso embaixo */
 .registro-bloco{display:flex;flex-direction:column;gap:var(--s16);padding:var(--s16) 0 calc(var(--s16) + env(safe-area-inset-bottom,0px));background:var(--fundo);margin-top:auto}
 .registro-bloco:not(.solto){position:sticky;bottom:0;z-index:3}
+.parada-anterior{display:flex;flex-direction:column;gap:var(--s8)}
 .ex-sessao{display:flex;flex-direction:column;gap:var(--s4)}
 .ex-sessao .titulo{font-size:var(--t-pergunta);font-weight:600;line-height:1.2;letter-spacing:-.01em}
 .meta{margin:0;font-size:var(--t-apoio);color:var(--texto-2)}

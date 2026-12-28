@@ -2744,3 +2744,28 @@ O que piora, e foi aceito: a nota "o foco não passa da mediana dos outros" em 4
 | Sugestão da próxima série | — | sai do valor corrigido |
 
 A nota de dor, as quedas do drop set e a marca de "acertando o peso" ficam na série corrigida; ao apagar uma série, a nota de dor dela passa para a série que fica. Sem versão nova do estado guardado. Regra: `registro.treino-feito`.
+
+## A dor não se perde de um treino para o outro (28/12/2026)
+
+**De onde veio.** Uma conferência do app inteiro com pessoas fictícias. O app parava o exercício na hora certa e esquecia no treino seguinte. Com dor acima de 5, a tela mostrava "Hoje: mesma carga" (a regra já mandava indicar a alternativa). Com formigamento, pontada ou estalo, que não têm nota, a dupla progressão seguia como se nada tivesse acontecido: podia subir a carga, e o fim do treino comemorava "Você subiu a carga".
+
+**O que mudou para quem usa**
+
+| Situação | Antes | Depois |
+|---|---|---|
+| Dor acima de 5 no treino passado | "Hoje: mesma carga" | o aviso, "Ver alternativas" e "Estou sem sintoma: fazer mais leve" |
+| Formigamento, pontada ou estalo no treino passado | mesma carga, ou mais | igual ao de cima |
+| Sem sintoma e quer voltar | — | carga 10 a 20% menor (8 kg depois de 10 kg), que não sobe no mesmo treino |
+| Não há carga menor | "mesma carga" | "Não há carga menor aqui: encurte a amplitude ou desacelere." |
+| Fim do treino em que parou | "Você subiu a carga", quando era o caso | o exercício não ganha marca, e a próxima vez diz "Trocar" |
+| Fez de novo sem parar | — | o aviso acaba |
+
+![O exercício no treino seguinte: antes, depois e a volta mais leve](revisoes/dor-no-treino-seguinte/celular.png)
+
+**Decisões.** O texto do aviso foi aprovado pelo Gustavo em 28/12/2026. Sem versão nova do estado guardado: o app já guardava que o exercício tinha sido encerrado, só não lia. A parada vale em qualquer local, mesmo na máquina, em que a carga é de cada local. Regras: `seguranca.dor.escala` e `seguranca.alerta.musculoesqueletico` (consenso).
+
+**A revisão independente achou mais dois defeitos graves** (quem revisou não escreveu o código), consertados aqui com um teste cada: trocar pela alternativa antes da 1ª série apagava a parada, e a carga da volta partia da 1ª série, e não daquela em que doeu. Na segunda rodada, ela achou que a carga ainda podia voltar à da parada em três casos: dor numa série e sinal noutra mais leve, exercício repetido no mesmo treino e fim da calibração. Também vieram dela: uma nota baixa sem fazer série não encerra o aviso; com o exercício repetido no mesmo treino, vale a parada; na volta de uma pausa longa, vale a carga mais leve das duas regras; o sinal de dormência entre as pernas marca o exercício; e um treino só com uma parada é guardado, em vez de oferecer o descarte.
+
+**Falta a revisão do Gustavo:** quando não há alternativa possível, o aviso diz "Hoje, pule este exercício." no lugar de "Hoje, use a alternativa.".
+
+**Por que os testes não pegaram.** Havia teste da regra (a função devolvia "interromper") e da parada, mas nenhum abria o treino seguinte. Virou o item 17 da lista de verificação.

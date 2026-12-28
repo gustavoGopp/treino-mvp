@@ -37,6 +37,11 @@ export type Sugestao = {
   regraId: string;
   /** A janela de "sem melhora" está parada (progressao.estagnacao), com ou sem o aviso nesta sessão: o sinal da semana leve. */
   parado?: true;
+  /**
+   * Só com `interromper` (seguranca.dor.escala; 28/12/2026): a carga para quem está sem sintoma e quer voltar mais leve.
+   * Ausente quando não há carga anterior ou não há uma menor.
+   */
+  maisLeve?: Carga;
 };
 
 export type OpcoesCarga = {
@@ -245,6 +250,26 @@ export function sugestaoPorDor(dor: number, carga: Carga | undefined, o: OpcoesC
     };
   }
   return undefined;
+}
+
+/**
+ * O exercício foi encerrado na última vez, por dor acima de 5 ou por um sinal de alerta (formigamento, pontada, estalo;
+ * seguranca.dor.escala e seguranca.alerta.musculoesqueletico; consenso): a alternativa, nunca a mesma carga nem mais. Para
+ * quem diz que está sem sintoma, a carga da volta é a mesma redução da dor de 3 a 5 (10 a 20%).
+ */
+export function sugestaoDepoisDeParar(dor: number, carga: Carga | undefined, o: OpcoesCarga): Sugestao {
+  const maisLeve = carga && reduzir(carga, REDUCAO.dor, o);
+  const base = sugestaoPorDor(dor, carga, o);
+  return {
+    ...(base?.acao === 'interromper'
+      ? base
+      : {
+          acao: 'interromper' as const,
+          motivo: 'Na última vez, você parou este exercício por dor ou formigamento: use a alternativa e, se continuar, procure avaliação profissional.',
+          regraId: r('seguranca.alerta.musculoesqueletico'),
+        }),
+    ...(maisLeve ? { maisLeve } : {}),
+  };
 }
 
 export function sugerirProgressao(historico: SessaoExercicio[], alvo: Alvo, o: OpcoesCarga, janela: number = PROGRESSAO.janelaEstagnacaoSemNivel): Sugestao {
