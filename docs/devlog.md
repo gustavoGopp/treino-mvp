@@ -2795,6 +2795,6 @@ A nota de dor, as quedas do drop set e a marca de "acertando o peso" ficam na s�
 - Um treino encerrado por um sinal de alerta não mostra carga para a próxima vez.
 - Sem versão nova do estado guardado: tudo sai do histórico que já existia. O programa gerado não muda.
 
-**A revisão independente achou três defeitos graves**, consertados com um teste cada: a meta sumia para sempre depois de uma pausa, a tela pedia mais repetições com dor anotada no mesmo treino, e a regra B contava treinos que não podia (dor, semana leve, alerta, volta de pausa). Também veio dela o teste que faz o que a tela promete, em 6.000 históricos sorteados, e confere se a carga sobe mesmo. A lista inteira está em `revisoes/carga-com-motivo`.
+**A revisão independente achou três defeitos graves**, consertados com um teste cada: a meta sumia para sempre depois de uma pausa, a tela pedia mais repetições com dor anotada no mesmo treino, e a regra B contava treinos que não podia (dor, semana leve, alerta, volta de pausa). Também veio dela o teste que faz o que a tela promete, em 6.000 históricos sorteados, e confere se a carga sobe mesmo. Na segunda rodada, ela achou um quarto, que já existia antes: a dor anotada na semana leve era esquecida no fim dela, e a carga subia. A lista inteira está em `revisoes/carga-com-motivo`.
 
 **Peso do app.** O código da meta e da notícia fica fora do pacote inicial: a primeira versão passava do limite por 0,6 kB (`tests/e2e/orcamento.spec.ts`), e os limites não mudaram.

@@ -82,6 +82,8 @@ Como ficou no app (pessoa fictícia; a meta de 3 ou 4 sobrando é a das primeira
 
 ![Feito: a meta, o peso seguinte longe, a carga que subiu e o fim do treino](feito-celular.png)
 
+![No computador: o treino e o fim do treino](feito-computador.png)
+
 ## Antes e depois, medido
 
 Simulação (`npm run auditoria:salto`, agora com a regra do próprio app. Ela reproduziu os números da proposta; depois, a revisão achou que o sorteio repetia cedo demais, e estes são os números com o sorteio corrigido, um pouco diferentes e com a mesma conclusão): 960 pessoas de mentira, 32 treinos cada, quatro modelos de corpo. Mede a regra, não prevê o ganho de ninguém.
@@ -139,6 +141,8 @@ Outro agente, que não escreveu o código, tentou provar que ele estava errado, 
 | O fim do treino comemorava logo depois de dor, de parada ou de pausa, e ao voltar a um peso antigo | sem frase nesses casos |
 | Treino encerrado por alerta mostrava carga maior para a próxima vez | a lista "Próxima vez" não aparece |
 | Depois da semana leve, os números preenchidos eram os dela | são os do último treino normal |
+| Segunda rodada: a dor anotada na semana leve era esquecida no fim dela, e a carga subia a partir da que doeu (já era assim antes) | parte da carga reduzida |
+| Segunda rodada: na volta de uma pausa, o fim do treino dizia "sobe para 9 kg", e o treino seguinte não subia | diz a carga nova só se ela valer com a reserva normal |
 
 **Duas escolhas feitas aqui:**
 - Na última semana que pede mais reserva, a tela não promete a carga nova: na semana seguinte, aquela sobra não conta.
