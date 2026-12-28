@@ -2786,10 +2786,15 @@ A nota de dor, as quedas do drop set e a marca de "acertando o peso" ficam na s�
 
 ![A meta, o peso seguinte longe, a carga que subiu e o fim do treino](revisoes/carga-com-motivo/feito-celular.png)
 
-**Medido** (simulação com 960 pessoas de mentira, 32 treinos cada; `npm run auditoria:salto`): entre quem para com 1 sobrando, as sugestões que saíram pesadas demais caem de 1.330 para 472. O preço: mais gente passa os 32 treinos sem subir (273 para 485), quase toda sem força para o peso seguinte. Metade das subidas com salto grande ainda falha.
+**Medido** (simulação com 960 pessoas de mentira, 32 treinos cada; `npm run auditoria:salto`): entre quem para com 1 sobrando, as sugestões que saíram pesadas demais caem de 1.400 para 488. O preço: mais gente passa os 32 treinos sem subir (231 para 458), quase toda sem força para o peso seguinte. Metade das subidas com salto grande ainda falha.
 
 **Decisões**
 - Regra A, o peso seguinte precisa caber (`progressao.salto-grande`), e regra B, sobrar demais não impede de subir (`progressao.subir`, `progressao.carga-leve`): consenso, escolhas do projeto testadas em simulação.
 - A meta fica só no texto. Preencher com ela registraria repetição que ninguém fez.
 - Um exercício com dor de 3 ou mais não vira notícia no fim do treino, mesmo que a carga tenha subido.
+- Um treino encerrado por um sinal de alerta não mostra carga para a próxima vez.
 - Sem versão nova do estado guardado: tudo sai do histórico que já existia. O programa gerado não muda.
+
+**A revisão independente achou três defeitos graves**, consertados com um teste cada: a meta sumia para sempre depois de uma pausa, a tela pedia mais repetições com dor anotada no mesmo treino, e a regra B contava treinos que não podia (dor, semana leve, alerta, volta de pausa). Também veio dela o teste que faz o que a tela promete, em 6.000 históricos sorteados, e confere se a carga sobe mesmo. A lista inteira está em `revisoes/carga-com-motivo`.
+
+**Peso do app.** O código da meta e da notícia fica fora do pacote inicial: a primeira versão passava do limite por 0,6 kB (`tests/e2e/orcamento.spec.ts`), e os limites não mudaram.

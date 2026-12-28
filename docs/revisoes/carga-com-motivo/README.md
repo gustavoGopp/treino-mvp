@@ -84,34 +84,34 @@ Como ficou no app (pessoa fictícia; a meta de 3 ou 4 sobrando é a das primeira
 
 ## Antes e depois, medido
 
-Simulação (`npm run auditoria:salto`, agora com a regra do próprio app: deu os mesmos números da proposta): 960 pessoas de mentira, 32 treinos cada, quatro modelos de corpo. Mede a regra, não prevê o ganho de ninguém.
+Simulação (`npm run auditoria:salto`, agora com a regra do próprio app. Ela reproduziu os números da proposta; depois, a revisão achou que o sorteio repetia cedo demais, e estes são os números com o sorteio corrigido, um pouco diferentes e com a mesma conclusão): 960 pessoas de mentira, 32 treinos cada, quatro modelos de corpo. Mede a regra, não prevê o ganho de ninguém.
 
 **Quem para com 1 sobrando**
 
 | O que | Hoje | Proposta |
 |---|---:|---:|
-| Vezes em que o app sugeriu subir | 1.787 | 930 |
-| Dessas, o peso novo ficou pesado demais | 1.330 (74%) | 472 (51%) |
-| Treinos em que o app segura quem já conseguiria o peso maior | 15% | 15% |
-| Pessoas que não sobem nenhuma vez | 273 | 485 |
-| Dessas, as que conseguiriam em algum treino | 129 | 140 |
-| Toques para acertar as repetições, por série | 1,7 | 1,2 |
+| Vezes em que o app sugeriu subir | 1.870 | 977 |
+| Dessas, o peso novo ficou pesado demais | 1.400 (75%) | 488 (50%) |
+| Treinos em que o app segura quem já conseguiria o peso maior | 15% | 14% |
+| Pessoas que não sobem nenhuma vez | 231 | 458 |
+| Dessas, as que conseguiriam em algum treino | 107 | 118 |
+| Toques para acertar as repetições, por série | 1,7 | 1,1 |
 
 **Quem para no topo da faixa, com 4 ou mais sobrando**
 
 | O que | Hoje | Proposta |
 |---|---:|---:|
-| Pessoas que não sobem nenhuma vez | 960 (todas) | 750 |
-| Vezes em que o app sugeriu subir | 0 | 361 |
+| Pessoas que não sobem nenhuma vez | 960 (todas) | 744 |
+| Vezes em que o app sugeriu subir | 0 | 366 |
 | Dessas, o peso novo ficou pesado demais | 0 | 128 (35%) |
 
 **O que isso não resolve:**
-- Metade das subidas com salto grande ainda falha na simulação; no kettlebell, 70%. O salto é grande mesmo.
+- Metade das subidas com salto grande ainda falha na simulação; no kettlebell, 71%. O salto é grande mesmo.
 - Mais gente passa os 32 treinos sem subir. Quase toda ela não aguentaria o peso seguinte: hoje, subia e voltava.
-- Com só 5 e 10 kg, o app deixa de sugerir os 10 kg. Das 192 pessoas simuladas, 45 conseguiriam em algum momento e teriam de escolher sozinhas.
+- Com só 5 e 10 kg, o app deixa de sugerir os 10 kg. Das 192 pessoas simuladas, 46 conseguiriam em algum momento e teriam de escolher sozinhas.
 - Os casos simulados são os difíceis, com poucos pesos. Com saltos de até 10%, a regra A não muda nada.
 
-A meta foi cumprida em 40% dos treinos simulados. É um alvo, e não uma obrigação.
+A meta foi cumprida em 42% dos treinos simulados. É um alvo, e não uma obrigação.
 
 **No uso real:** quantas vezes a carga volta logo depois de subir, contadas no histórico que o app já guarda.
 
@@ -125,3 +125,21 @@ A meta foi cumprida em 40% dos treinos simulados. É um alvo, e não uma obriga�
 ## A revisão antes do sim
 
 Um agente no papel de treinador, que não escreveu a proposta, tentou derrubá-la. Achou que a primeira versão da regra A prendia no mesmo peso quem precisava de mais de 30 repetições e que a regra B subia a carga logo depois de dor ou de pausa. As duas foram corrigidas aqui, junto com exemplos errados e números que faltavam. A versão corrigida foi medida de novo, sem uma segunda revisão.
+
+## A revisão depois de construído (28/12/2026)
+
+Outro agente, que não escreveu o código, tentou provar que ele estava errado, com cerca de 3,9 milhões de históricos sorteados. Cada achado virou um teste em `tests/unit/carga-com-motivo.test.ts` ou `tests/e2e/carga-com-motivo.spec.ts`.
+
+| Achado | Como ficou |
+|---|---|
+| Depois de uma pausa, a meta sumia para sempre | some só enquanto o treino pede mais reserva |
+| Com dor de 3 a 5 anotada na 1ª série, a tela ainda pedia "Busque 9 nesta série" | com dor de 3 ou mais, nada de meta |
+| A regra B contava a sobra do próprio treino da dor, da semana leve, do treino encerrado por alerta e do 2º dia da volta de 14 a 20 dias | nenhum deles conta |
+| "Repita 10, 10, 10 para ir a 9 kg", e quem fazia isso às vezes não subia | a promessa só aparece quando, feito aquilo, o app sobe mesmo |
+| O fim do treino comemorava logo depois de dor, de parada ou de pausa, e ao voltar a um peso antigo | sem frase nesses casos |
+| Treino encerrado por alerta mostrava carga maior para a próxima vez | a lista "Próxima vez" não aparece |
+| Depois da semana leve, os números preenchidos eram os dela | são os do último treino normal |
+
+**Duas escolhas feitas aqui:**
+- Na última semana que pede mais reserva, a tela não promete a carga nova: na semana seguinte, aquela sobra não conta.
+- Quem troca para um peso usado há meses recebe as repetições daquela época.

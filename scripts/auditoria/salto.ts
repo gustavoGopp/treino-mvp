@@ -50,8 +50,14 @@ function sugestao(regra: Regra, h: SessaoExercicio[], alvo: Alvo, op: OpcoesCarg
 const zero = () => ({ pessoas: 0, presas: 0, presasPodendo: 0, subiu: 0, falhou: 0, segurou: 0, sessoes: 0, comMeta: 0, meta: 0, toquesHoje: 0, toquesNovo: 0, series: 0 });
 /** `sobra`: com quantas repetições sobrando a pessoa para. Quem sobra 4 para no topo da faixa, mesmo podendo mais. */
 function treinar(regra: Regra, c: Caso, forca: number, corpo: (r: number) => number, semente: number, sobra: number, t: ReturnType<typeof zero>) {
-  let z = semente;
-  const sorteio = () => (z = (z * 1103515245 + 12345) % 2147483648) / 2147483648;
+  // mulberry32: contas de 32 bits exatas (a conta anterior passava da precisão do número e repetia cedo; revisão, 28/12/2026)
+  let z = semente * 0x9e3779b9;
+  const sorteio = () => {
+    z = (z + 0x6d2b79f5) | 0;
+    let y = Math.imul(z ^ (z >>> 15), 1 | z);
+    y = (y + Math.imul(y ^ (y >>> 7), 61 | y)) ^ y;
+    return ((y ^ (y >>> 14)) >>> 0) / 4294967296;
+  };
   const alvo = { reps: POR_ID[c.exId]!.faixaReps, rir: RIR };
   const op = opcoesCarga(c.exId, c.inv);
   const lista = [...op.lista!].sort((a, b) => a - b);
