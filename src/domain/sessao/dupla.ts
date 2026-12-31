@@ -92,8 +92,14 @@ export function aposSerie(itens: ItemDoTreino[], dupla: Dupla, i: number): { ind
   return { indice, descanso: doOutro < feitas ? itens[i]!.x.descansoSeg : Math.max(itens[i]!.x.descansoSeg, outro.x.descansoSeg) };
 }
 
-/** O exercício da última série feita na dupla (o 2º fecha a rodada); null se nenhum tem série. */
-export function ultimaFeita(itens: ItemDoTreino[], [a, b]: Dupla): number | null {
+/**
+ * O exercício da última série feita na dupla; null se nenhum tem série. `ordem` são os exercícios das séries salvas nesta
+ * aba; sem ela (o app foi reaberto), vale a ordem da lista: o 2º fecha a rodada.
+ */
+export function ultimaFeita(itens: ItemDoTreino[], [a, b]: Dupla, ordem: string[] = []): number | null {
+  const ultimo = [...ordem].reverse().find((id) => [a, b].some((k) => itens[k]!.feito.exId === id));
+  const salvo = [a, b].find((k) => itens[k]!.feito.exId === ultimo && itens[k]!.feito.series.length);
+  if (salvo !== undefined) return salvo;
   const [na, nb] = [itens[a]!.feito.series.length, itens[b]!.feito.series.length];
   return na + nb === 0 ? null : na > nb ? a : b;
 }

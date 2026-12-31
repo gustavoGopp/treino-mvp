@@ -64,6 +64,11 @@ describe('tempo.superserie: a tela conduz a dupla', () => {
     expect(ultimaFeita(feitos([1, 1]), [0, 1])).toBe(1);
     expect(ultimaFeita(feitos([4, 3]), [0, 1])).toBe(0);
     expect(ultimaFeita(feitos([0, 0]), [0, 1])).toBeNull();
+    // fora da ordem da lista, vale a ordem em que as séries foram salvas; a de outro exercício não conta
+    const [a, b, c] = feitos([]).map((t) => t.feito.exId) as [string, string, string];
+    expect(ultimaFeita(feitos([1, 1]), [0, 1], [b, a])).toBe(0);
+    expect(ultimaFeita(feitos([1, 1]), [0, 1], [b, a, c])).toBe(0);
+    expect(ultimaFeita(feitos([0, 1]), [0, 1], [a])).toBe(1);
   });
 
   it('os dois lados acham o mesmo par, e quem não tem dupla não acha nenhum', () => {

@@ -155,6 +155,9 @@ export const apagarSerie = (e: Estado, onde: OndeSerie) =>
     return { ...x, series: series.map((s, k) => (k === series.length - 1 ? comDor(s, tirada.dor) : s)) };
   });
 
+/** O sintoma encerra o exercício (seguranca.dor.escala, seguranca.alerta.musculoesqueletico)? */
+export const sintomaEncerra = (s: number | Sinal) => typeof s !== 'number' || avaliarDor(s).acao === 'encerrar-exercicio';
+
 /**
  * O que "Senti algo" grava em cada exercício de `alvos` (um; ou os dois da dupla): a nota de dor e, se a nota ou o sinal
  * encerra o exercício, a parada. Com `antes`, parte do treino como estava antes da pergunta "Em qual dos dois?": o
@@ -162,7 +165,7 @@ export const apagarSerie = (e: Estado, onde: OndeSerie) =>
  */
 export function gravarSintoma(e: Estado, sintoma: number | Sinal, alvos: number[], antes?: Sessao): Estado {
   const base = antes && e.sessaoAtual?.id === antes.id ? { ...e, sessaoAtual: antes } : e;
-  const encerra = typeof sintoma !== 'number' || avaliarDor(sintoma).acao === 'encerrar-exercicio';
+  const encerra = sintomaEncerra(sintoma);
   return alvos.reduce((s, k) => {
     const comNota = typeof sintoma === 'number' ? anotarDor(s, k, sintoma).estado : s;
     return encerra ? interromperExercicio(comNota, k) : comNota;
