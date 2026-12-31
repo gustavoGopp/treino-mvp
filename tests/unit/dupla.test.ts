@@ -109,9 +109,17 @@ describe('quando os dois vão separados', () => {
     expect(proximoIndice(t, 1, NENHUM)).toBe(0);
     expect(proximoIndice(feitos([4, 1], (l) => l.map((x, i) => (i === 1 ? { ...x, interrompido: true } : x))), 0, NENHUM)).toBe(2);
   });
-  it('no fim do treino não há próximo', () => {
-    const t = feitos([]);
+  const tudo = dia.exercicios.map((x) => x.series);
+  it('com tudo feito não há próximo', () => {
+    const t = feitos(tudo);
     expect(proximoIndice(t, t.length - 1, NENHUM)).toBeNull();
+  });
+  it('no fim da lista, o próximo é o que ficou para trás; os já feitos no caminho são saltados', () => {
+    const faltaO3 = feitos(tudo.map((n, k) => (k === 2 ? 0 : n)));
+    expect(proximoIndice(faltaO3, faltaO3.length - 1, NENHUM)).toBe(2);
+    expect(proximoIndice(faltaO3, 2, NENHUM)).toBeNull();
+    const faltamDois = feitos(tudo.map((n, k) => (k === 2 || k === 4 ? 0 : n)));
+    expect(proximoIndice(faltamDois, 2, NENHUM)).toBe(4);
   });
 });
 

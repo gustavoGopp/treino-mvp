@@ -54,9 +54,9 @@ export function evolucaoDoExercicio(historico: Sessao[], exId: string, localDe: 
     // Exercício que parou por segurança não ganha marca (28/12/2026): o fim do treino comemorava "subiu a carga" num
     // exercício encerrado por formigamento.
     if (boas.length && anteriores.length && !feitos.some(parouPorSeguranca)) {
-      const ult = anteriores.at(-1)!;
       const v = valorDaCarga(m.carga);
-      if (v > valorDaCarga(ult.carga) + 1e-9) marcas.push('subiu-a-carga');
+      // "subiu a carga" só acima da maior que já saiu: voltar a um peso antigo não é marca (31/12/2026)
+      if (v > Math.max(...anteriores.map((p) => valorDaCarga(p.carga))) + 1e-9) marcas.push('subiu-a-carga');
       else {
         // Recorde: mais repetições do que nunca com esta carga (ou com uma mais difícil).
         const antes = anteriores.filter((p) => valorDaCarga(p.carga) >= v - 1e-9);

@@ -86,6 +86,13 @@ export function PalcoTreino({
       clearTimeout(prazo);
     };
   }, [animacaoId, estilo, tentativa]);
+  // a rede voltou: o guia que não tinha carregado tenta sozinho
+  useEffect(() => {
+    if (!falhou) return;
+    const tentar = () => setTentativa((n) => n + 1);
+    window.addEventListener('online', tentar);
+    return () => window.removeEventListener('online', tentar);
+  }, [falhou]);
 
   const svg = useRef<SVGSVGElement>(null);
   const fase = useRef<HTMLSpanElement>(null);
@@ -120,7 +127,7 @@ export function PalcoTreino({
       void pedirAoBoneco<QuadroGuia>({ tipo: 'quadroGuia', animacaoId: ficha.id, vista, modo: m, t: instante, erro: 0, largura, estilo, tituloErro }, false).then((r) => {
         if (avulsos.size > 300) avulsos.clear();
         avulsos.set(chave, r);
-      });
+      }, () => undefined);
       return undefined;
     };
     const desenhar = (agora: number) => {

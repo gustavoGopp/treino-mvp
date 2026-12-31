@@ -3,7 +3,7 @@ import { marcasDaSemana } from '../../src/domain/acompanhamento/evolucao';
 import { noticiaDoTreino } from '../../src/domain/acompanhamento/noticia';
 import type { Carga, SerieRegistrada } from '../../src/domain/progressao';
 import { calibracaoNaSessao, sugestaoDoExercicio, type ExercicioFeito, type Sessao } from '../../src/domain/sessao';
-import { ficaNaTroca, interromperExercicio, terminarSessao, trocarExercicio, voltarDoAlerta } from '../../src/features/treino/acoes';
+import { ficaNaTroca, interromperExercicio, terminarSessao, trocarExercicio, voltarAoTreino } from '../../src/features/treino/acoes';
 import type { Estado } from '../../src/storage/esquema';
 import { PERSONAS } from '../personas';
 import { dia } from './apoio-treino';
@@ -139,10 +139,10 @@ describe('achados da revisão independente (28/12/2026)', () => {
     const antes = interromperExercicio(aberto([{ exId: puxada.exId, series: series(placa(5), 12) }, { exId: supino.exId, series: [] }]), 1);
     const fim = terminarSessao(interromperExercicio(antes, 0), dia(3, 11), true, 'cauda-equina');
     expect(sugestaoDoExercicio(fim.historico, puxada, inv).acao).toBe('interromper');
-    expect(voltarDoAlerta(fim, 's3', dia(3, 11), 0).sessaoAtual).toEqual(antes.sessaoAtual);
+    expect(voltarAoTreino(fim, 's3', dia(3, 11), 0).sessaoAtual).toEqual(antes.sessaoAtual);
     // na dupla (tempo.superserie), o sinal encerra os dois, e a volta reabre os dois
     const limpo = aberto([{ exId: puxada.exId, series: series(placa(5), 12) }, { exId: supino.exId, series: [] }]);
     const daDupla = terminarSessao([0, 1].reduce(interromperExercicio, limpo), dia(3, 11), true, 'cauda-equina');
-    expect(voltarDoAlerta(daDupla, 's3', dia(3, 11), [0, 1]).sessaoAtual).toEqual(limpo.sessaoAtual);
+    expect(voltarAoTreino(daDupla, 's3', dia(3, 11), [0, 1]).sessaoAtual).toEqual(limpo.sessaoAtual);
   });
 });

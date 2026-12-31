@@ -125,6 +125,9 @@ export async function maisOpcoes(page: Page) {
 export async function terminarTreino(page: Page) {
   await (await maisOpcoes(page)).getByRole('button', { name: 'Terminar o treino agora' }).click();
   await folhaPronta(page);
+  // a confirmação abre com o botão no mesmo lugar do toque anterior, e o app ignora de propósito um 2º toque ali em
+  // menos de meio segundo (TOQUE_DUPLO em Treino.tsx): uma pessoa lê a folha antes de confirmar
+  await page.waitForTimeout(550);
   await page.getByRole('dialog', { name: 'Terminar o treino agora?' }).getByRole('button', { name: /^(Terminar o treino|Guardar mesmo assim)$/ }).click();
 }
 /** Abre a folha de troca do exercício pelo "⋯". */

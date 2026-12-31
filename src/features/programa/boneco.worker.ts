@@ -12,13 +12,14 @@ self.onmessage = (e: MessageEvent<{ n: number; pedido: Pedido } | { ciclo: Ciclo
   const n = e.data.n;
   void responder(e.data.pedido).then(
     (q) => self.postMessage({ n, q }),
-    () => self.postMessage({ n, q: null }),
+    // um arquivo que não baixou é falha, e não "sem desenho": a tela pede de novo (desenhoFora.ts)
+    () => self.postMessage({ n, falhou: true }),
   );
 };
 
 async function calcularCiclo(c: Ciclo) {
   cicloAtual = c.id;
-  const ex = await animacao(c.animacaoId);
+  const ex = await animacao(c.animacaoId).catch(() => undefined);
   if (!ex || cicloAtual !== c.id) return;
   const ponte = await import('../../engine/novo/ponte');
   const T = ponte.fichaDoMotorNovo(ex).T;

@@ -38,7 +38,7 @@ import { Titulo } from '../app/ui';
 import { Miniatura } from '../programa/Miniatura';
 import { BotaoPrefiro } from '../programa/Prefiro';
 import { CorrigirSerie } from './CorrigirSerie';
-import { alternarPreferencia, alternativasDeHoje, apagarSerie, corrigirSerie, descartarSessao, desfazerNota, desfazerSerie, diaDoTreino, ficaNaTroca, gravarSintoma, sintomaEncerra, interromperExercicio, corrigirHalterMaisPesado, inventarioDoTreino, juntarNota, opcoesDaCarga, registrarSerie, semSerie, terminarSessao, trocarExercicio, type NotasDeAgora } from './acoes';
+import { alternarPreferencia, alternativasDeHoje, apagarSerie, corrigirSerie, descartarSessao, desfazerNota, desfazerSerie, diaDoTreino, ficaNaTroca, gravarSintoma, sintomaEncerra, interromperExercicio, corrigirHalterMaisPesado, inventarioDoTreino, juntarNota, opcoesDaCarga, registrarSerie, semSerie, terminarSessao, trocarExercicio, desfazerTroca, type TrocaFeita, type NotasDeAgora } from './acoes';
 import { PalcoTreino } from './PalcoTreino';
 import { PainelDescanso, useDescanso, useTelaAcesa } from './Temporizador';
 
@@ -126,6 +126,8 @@ export function Treino() {
   }, [sessaoId, indice, soltos, ordem, devido]);
   // "Senti algo" tocado no guia aberto pelo treino volta aqui com a folha aberta (?sentir=1): uma lógica de segurança só.
   const [params, setParams] = useSearchParams();
+  // "Desfazer" da troca: fica à vista enquanto a alternativa está aberta e sem nada anotado (31/12/2026)
+  const [troca, setTroca] = useState<TrocaFeita | null>(null);
   const [painel, setPainel] = useState<'nenhum' | 'trocar' | 'sentir' | 'qual' | 'mais' | 'terminar'>(() => (params.get('sentir') === '1' ? 'sentir' : 'nenhum'));
   useEffect(() => {
     if (params.has('sentir')) setParams({}, { replace: true });
@@ -176,6 +178,7 @@ export function Treino() {
     return () => clearTimeout(t);
   }, [recemSalva]);
   const noRelogio = descanso.ativo && !verSerie;
+  const semToqueDuplo = useSemToqueDuplo(`${noRelogio}|${painel}|${indice}`);
   const preso = usePainelPreso(`${noRelogio}`);
   useEffect(() => {
     if (!salva) return;
@@ -220,6 +223,8 @@ export function Treino() {
   const opcoesDeTroca = alternativasDeHoje(sessao, vaga?.alternativas ?? []);
   const trocaDoLocal = doTreino.trocas.find((t) => t.vaga === feito.noLugarDe && t.entrou === feito.exId);
   const ultimo = proximo === null;
+  /** O que vem ficou para trás: a pessoa tinha pulado. */
+  const faltou = completo && proximo !== null && proximo < i && proximo !== parDe(itens, i);
   // a calibração da série que vem (progressao.calibracao), mostrada acima do painel
   const calNaSessao = calibracaoNaSessao(estado.historico, x, inventario, feito.series, opcoesCargaHoje);
   // readaptacao.semana1: na volta de uma pausa, a última série parou com menos sobrando do que o pedido
@@ -264,11 +269,13 @@ export function Treino() {
     setDevido(null);
     setVerSerie(false);
   };
+  /** Em "Mais opções", com tudo feito, "Próximo" ainda anda pela lista (para corrigir uma série). */
+  const adiante = proximo ?? (i + 1 < itens.length ? i + 1 : null);
   /** "Próximo": sem terminar, numa dupla, o outro segue sozinho. */
   const pular = () => {
-    if (proximo === null) return;
+    if (adiante === null) return;
     if (!completo && parDe(itens, i) !== null) setSoltos((s) => ({ ...s, pulados: [...s.pulados, feito.exId] }));
-    largar(proximo);
+    largar(adiante);
   };
   const separar = () => {
     const par = parDe(itens, i);
@@ -484,7 +491,7 @@ export function Treino() {
   const dicaDaReserva = (k: number | null) => passouEm(k) && <p className="dica" role="status">{pareAntes(itens[k!]!.x.rir)}</p>;
 
   return (
-    <div className={`wrap app treino-tela${noRelogio && descanso.resta <= 0 ? ' invertida' : ''}${!noRelogio && !preso.solto ? ' presa' : ''}`}>
+    <div onClickCapture={semToqueDuplo} className={`wrap app treino-tela${noRelogio && descanso.resta <= 0 ? ' invertida' : ''}${!noRelogio && !preso.solto ? ' presa' : ''}`}>
       {/* Cabeçalho do treino: voltar ao início sem perder nada, o guia completo, as outras opções e "Senti algo" sempre à vista. */}
       <header className="top">
         <div className="brand cab-treino">
@@ -523,10 +530,19 @@ export function Treino() {
         {noRelogio && (
           <PainelDescanso
             d={descanso}
+            {...(completo && proximo !== null
+              ? {
+                  // a tela anuncia o próximo exercício: "Pular" e "Ok" levam a ele, e não ao que já terminou
+                  aoPular: () => {
+                    descanso.parar();
+                    pular();
+                  },
+                }
+              : {})}
             acao={
               completo ? (
                 <button type="button" className="btn" disabled={recemSalva} onClick={pular}>
-                  Próximo exercício
+                  {faltou ? 'Fazer o que faltou' : 'Próximo exercício'}
                 </button>
               ) : (
                 rascunho?.pronto ? (
@@ -563,7 +579,7 @@ export function Treino() {
                   {completo ? (
                     <>
                       <span className="rotulo">
-                        A seguir · {duplaASeguir ? `exercícios ${duplaASeguir[0] + 1} e ${duplaASeguir[1] + 1}` : `exercício ${(proximo ?? i) + 1}`} de {itens.length}
+                        A seguir · {duplaASeguir ? `exercícios ${duplaASeguir[0] + 1} e ${duplaASeguir[1] + 1}` : `exercício ${proximo! + 1}`} de {itens.length}
                       </span>
                       <b>{aSeguir?.nome}</b>
                       {duplaASeguir && <span className="apoio">Dupla com {itens[duplaASeguir[0] === proximo ? duplaASeguir[1] : duplaASeguir[0]]!.x.nome.toLowerCase()}</span>}
@@ -646,7 +662,29 @@ export function Treino() {
               {trocaDoLocal.motivo.charAt(0).toUpperCase() + trocaDoLocal.motivo.slice(1)}.
             </p>
           ) : (
-            feito.noLugarDe && <p className="ajuda">No lugar de {POR_ID[feito.noLugarDe]?.nome.toLowerCase()}, só neste treino.</p>
+            feito.noLugarDe && (
+              <p className="ajuda">
+                No lugar de {POR_ID[feito.noLugarDe]?.nome.toLowerCase()}, só neste treino.
+                {troca?.entrou === feito.exId && !feito.series.length && !feito.interrompido && feito.dorSemSerie === undefined && (
+                  <>
+                    {' '}
+                    <button
+                      type="button"
+                      className="link-botao"
+                      onClick={() => {
+                        atualizar((s) => desfazerTroca(s, troca));
+                        setTroca(null);
+                        setNotasDeAgora({});
+                        setSalva(null);
+                        irPara(Math.max(0, troca.antes.findIndex((y) => (y.noLugarDe ?? y.exId) === feito.noLugarDe)));
+                      }}
+                    >
+                      Desfazer a troca
+                    </button>
+                  </>
+                )}
+              </p>
+            )
           )}
         </div>
 
@@ -757,9 +795,16 @@ export function Treino() {
                   Terminar treino
                 </button>
               ) : (
-                <button type="button" className="btn" onClick={pular}>
-                  Próximo exercício
-                </button>
+                <>
+                  <button type="button" className="btn" onClick={pular}>
+                    {faltou ? `Fazer o que faltou: ${itens[proximo]!.x.nome.toLowerCase()}` : 'Próximo exercício'}
+                  </button>
+                  {faltou && (
+                    <button type="button" className="btn sec" onClick={pedirTerminar}>
+                      Terminar treino
+                    </button>
+                  )}
+                </>
               )}
             </nav>
           )}
@@ -777,6 +822,7 @@ export function Treino() {
               semAsDeHoje={!!vaga?.alternativas.length}
               aoTrocar={(alt) => {
                 atualizar((s) => trocarExercicio(s, i, alt));
+                setTroca({ entrou: alt, antes: sessao.exercicios });
                 // os números da lista mudam de lugar: a janela do "Errei a nota" fecha para todos
                 setNotasDeAgora({});
                 if (!doisEncerrados?.resta) setAviso(null);
@@ -860,7 +906,7 @@ export function Treino() {
                 <Icone nome="chevron-left" />
                 Anterior
               </button>
-              <button type="button" className="btn sec" disabled={ultimo} onClick={pular}>
+              <button type="button" className="btn sec" disabled={adiante === null} onClick={pular}>
                 Próximo
                 <Icone nome="chevron-right" />
               </button>
@@ -1095,6 +1141,28 @@ function PrimeiraVez({ chave, quando, abrir }: { chave: string; quando: boolean;
   return null;
 }
 
+/** Dois toques seguidos no mesmo lugar, com a tela trocada entre eles: o 2º é engano. */
+const TOQUE_DUPLO = { ms: 500, px: 32 };
+/**
+ * O 2º toque de um toque duplo não vale para o que apareceu embaixo do dedo (31/12/2026). Antes, dois toques em "Pular"
+ * fechavam o descanso e marcavam "4+" em "Quantas ainda conseguiria?", sem a pessoa ver. `tela` muda quando a tela troca.
+ * Vale também para as folhas do treino, que são filhas desta tela no React. O teclado (detail 0) não entra.
+ */
+function useSemToqueDuplo(tela: string) {
+  const ultimo = useRef<{ x: number; y: number; t: number; tela: string } | null>(null);
+  return (e: React.MouseEvent) => {
+    if (!e.detail) return;
+    const agora = { x: e.clientX, y: e.clientY, t: e.timeStamp, tela };
+    const antes = ultimo.current;
+    if (antes && antes.tela !== tela && agora.t - antes.t < TOQUE_DUPLO.ms && Math.hypot(agora.x - antes.x, agora.y - antes.y) < TOQUE_DUPLO.px) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    ultimo.current = agora;
+  };
+}
+
 /** Menos e mais, lado a lado, embaixo do número: os dois alvos grandes da série. */
 function MenosMais({
   rotuloMenos,
@@ -1269,6 +1337,7 @@ function RegistroSerie({
             meta<span className="sr"> de hoje:</span> {metaPorExtenso(x.rir)}
           </span>
         </div>
+        {!estado.historico.length && <p className="ajuda">Se daria para fazer mais 2, toque em 2.</p>}
         <div className="chips-valor">
           {RIRS.map((n) => (
             <label key={n} className="chip-valor">
@@ -1332,11 +1401,9 @@ function RegistroSerie({
         {/* sessão de textos (16/11/2026): o tempo do descanso saiu do botão; o relógio o mostra logo depois do toque */}
         Série feita
       </button>
-      {!pronto && (
-        <p className="falta" id={`${uid}-falta`}>
-          {!carga && rir === undefined ? 'Falta escolher a carga e quantas ainda conseguiria.' : !carga ? 'Falta escolher a carga.' : 'Falta dizer quantas ainda conseguiria.'}
-        </p>
-      )}
+      <p className="falta" id={`${uid}-falta`}>
+        {pronto ? '' : !carga && rir === undefined ? 'Falta escolher a carga e quantas ainda conseguiria.' : !carga ? 'Falta escolher a carga.' : 'Falta dizer quantas ainda conseguiria.'}
+      </p>
     </section>
   );
 }

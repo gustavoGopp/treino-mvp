@@ -45,9 +45,18 @@ function useDoBoneco<T>(pedido: Parameters<typeof pedirAoBoneco>[0] | null): T |
   useEffect(() => {
     if (!pedido) return;
     let vivo = true;
-    pedirAoBoneco<T>(pedido).then((v) => vivo && setR({ chave, v }));
+    // sem rede, a resposta que faltou é pedida de novo quando a rede volta
+    const pedir = () => {
+      window.removeEventListener('online', pedir);
+      pedirAoBoneco<T>(pedido).then(
+        (v) => vivo && setR({ chave, v }),
+        () => vivo && window.addEventListener('online', pedir),
+      );
+    };
+    pedir();
     return () => {
       vivo = false;
+      window.removeEventListener('online', pedir);
     };
     // a chave resume o pedido
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -211,7 +220,7 @@ function GuiaExercicio({ ex, txt, grupos }: { ex: Ficha; txt: ConteudoExercicio;
       ).then((r) => {
         if (avulsos.size > 300) avulsos.clear();
         avulsos.set(chave, r);
-      });
+      }, () => undefined);
       return undefined;
     };
     const desenhar = (agora: number) => {
@@ -519,15 +528,15 @@ function InfoModo({
           ))}
         </div>
         <div>{txt.errors[erro]!.desc}</div>
-        {/* R4 (05/11/2026): o certo é a figura cheia e só a parte que erra aparece em vermelho tracejado */}
+        {/* como no desenho (boneco.ts, sufixos -e e -f): a parte que erra é cheia e vermelha, e o certo é o contorno tracejado */}
         <div className={legenda}>
           <span>
-            <i className="sw c-pele contorno" />
-            execução correta
+            <i className="sw tracejado" />
+            como é o certo (tracejado)
           </span>
           <span>
             <i className="sw c-err" />
-            a parte que erra (tracejado)
+            a parte que erra
           </span>
         </div>
       </>

@@ -27,6 +27,11 @@ describe('os casos E1 a E4 do T6', () => {
     expect(linha!.localId).toBeUndefined();
   });
 
+  it('voltar a um peso que já saiu não é "subiu a carga"; passar dele é', () => {
+    const h = [10, 8, 10, 11].map((k, n) => sessao(n * 2, 'supino-reto', [s(kg(k), 10)]));
+    expect(evolucaoDoExercicio(h, 'supino-reto', semLocal)[0]!.pontos.map((p) => p.marcas)).toEqual([[], [], [], ['subiu-a-carga']]);
+  });
+
   it('E2: flexão no degrau "descida de 3 s" × 12 → o degrau e as repetições, sem kg', () => {
     const [linha] = evolucaoDoExercicio([sessao(0, 'flexao', [s({ tipo: 'degrau', degrau: 1 }, 12)])], 'flexao', semLocal);
     const p = linha!.pontos[0]!;

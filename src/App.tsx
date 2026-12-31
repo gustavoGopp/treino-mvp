@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import { LimiteDoGuia } from './features/guia/LimiteDoGuia';
 import { EstadoProvider } from './features/app/estado';
 import { LimiteDeErro, ProvaDeErro } from './features/app/TelaDeErro';
+import { VersaoNova } from './features/app/VersaoNova';
 import { BoasVindas } from './features/onboarding/BoasVindas';
 import { Programa } from './features/programa/Programa';
 
@@ -49,6 +50,7 @@ export function App() {
     <EstadoProvider>
       <BrowserRouter>
         <ProvaDeErro />
+        <VersaoNova />
         <Suspense fallback={<Carregando />}>
           <Routes>
             <Route path="/" element={<BoasVindas />} />

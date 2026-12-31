@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { gerarPrograma } from '../../src/domain/gerador';
-import { alternativasDeHoje, gravarSintoma, anotarDor, apagarUltimoTreino, comDor, corrigirSerie, descartarSessao, desfazerSerie, iniciarSessao, interromperExercicio, registrarSerie, semSerie, terminarSessao, trocarExercicio } from '../../src/features/treino/acoes';
+import { alternativasDeHoje, gravarSintoma, anotarDor, apagarUltimoTreino, comDor, corrigirSerie, descartarSessao, desfazerSerie, iniciarSessao, interromperExercicio, registrarSerie, semSerie, terminarSessao, trocarExercicio, desfazerTroca } from '../../src/features/treino/acoes';
 import { sugestaoDoExercicio } from '../../src/domain/sessao';
 import { estadoSchema, VERSAO_ESTADO, type Estado } from '../../src/storage/esquema';
 import { PERSONAS } from '../personas';
@@ -186,5 +186,29 @@ describe('o registro que não engana (R5a; seguranca.dor.escala, registro.treino
       expect(so2.sessaoAtual!.exercicios[1]).toEqual(nosDois.sessaoAtual!.exercicios[1]);
       expect(estadoSchema.parse(nosDois)).toEqual(nosDois);
     }
+  });
+});
+
+describe('desfazer a troca (31/12/2026)', () => {
+  const comTroca = (antes: Estado) => {
+    const alt = 'supino-reto';
+    return { t: { entrou: alt, antes: antes.sessaoAtual!.exercicios }, depois: trocarExercicio(antes, 0, alt) };
+  };
+  it('sem nada anotado, o exercício de antes volta como estava, com ou sem série feita', () => {
+    const limpo = iniciarSessao(estadoAna(), T0);
+    for (const antes of [limpo, registrarSerie(limpo, 0, serie)]) {
+      const { t, depois } = comTroca(antes);
+      expect(depois).not.toEqual(antes);
+      expect(desfazerTroca(depois, t)).toEqual(antes);
+    }
+  });
+  it('com série ou dor na alternativa, nada se perde: a troca fica', () => {
+    const { t, depois } = comTroca(iniciarSessao(estadoAna(), T0));
+    for (const e of [registrarSerie(depois, 0, serie), anotarDor(depois, 0, 2).estado, interromperExercicio(depois, 0)]) expect(desfazerTroca(e, t)).toBe(e);
+  });
+  it('o que mudou nos outros exercícios depois da troca continua', () => {
+    const { t, depois } = comTroca(iniciarSessao(estadoAna(), T0));
+    const e = desfazerTroca(registrarSerie(depois, 1, serie), t);
+    expect(e.sessaoAtual!.exercicios[1]!.series).toEqual([serie]);
   });
 });

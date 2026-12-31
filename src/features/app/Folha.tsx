@@ -1,10 +1,11 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { folhaAberta } from './voltar';
 
 // Folha que sobe de baixo (redesign, 06/11/2026; docs/revisoes/redesign/proposta.md, seção 5, "folha e diálogo").
 // Abre por cima, na hora, sem empurrar a tela; o resto da página fica inerte (o foco e o leitor de tela não escapam
 // para trás do véu) e o Tab dá a volta dentro dela. Esc, "Fechar" ou um toque no véu fecham, e o foco volta ao
-// controle que abriu. Com `livre`, um elemento de fora continua ao alcance (no treino: o "Senti algo" do cabeçalho): a folha
+// controle que abriu. O "voltar" do celular também fecha (voltar.ts). Com `livre`, um elemento de fora continua ao alcance (no treino: o "Senti algo" do cabeçalho): a folha
 // abre abaixo do cabeçalho que o contém, e tocar nele fecha a folha antes de agir (segurança: "Senti algo" sempre à mão).
 
 const FOCAVEIS = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex="0"]';
@@ -94,7 +95,9 @@ export function Folha({
       alvos[prox]!.focus();
     };
     document.addEventListener('keydown', tecla);
+    const fechou = folhaAberta(() => fechar.current());
     return () => {
+      fechou();
       document.removeEventListener('keydown', tecla);
       livreEl?.removeEventListener('click', tocarLivre, { capture: true });
       desfazer();

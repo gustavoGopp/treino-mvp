@@ -195,7 +195,7 @@ describe('o fim do treino com uma notícia', () => {
     const h = [treino(0, feito(kg(10), [10, 10, 10])), treino(3, feito(kg(11), [7, 7, 6]))];
     h[0]!.exercicios.unshift(rosca([8, 8, 8]));
     h[1]!.exercicios.unshift(rosca([12, 12, 12]));
-    expect(nota(h)?.texto).toBe('Supino reto com halteres: subiu para 11 kg.');
+    expect(nota(h)?.texto).toBe('Supino reto com halteres: 10 kg × 10 → 11 kg × 7.');
   });
   it('carga maior que ficou pesada demais não é notícia boa', () => {
     expect(nota([treino(0, feito(kg(10), [10, 10, 10])), treino(3, feito(kg(11), [3, 2, 2]))])).toBeUndefined();
@@ -317,7 +317,7 @@ describe('achados da revisão independente (28/12/2026)', () => {
     expect(nota([treino(0, feito(kg(10), [10, 9, 8])), duas])).toBeUndefined();
   });
   it('P6 e P7: vale o mínimo da faixa prescrita, e voltar a um peso que já saía não é novidade', () => {
-    expect(nota([treino(0, feito(kg(10), [8, 8, 8])), treino(3, feito(kg(11), [5, 5, 5]))], 5)).toMatch(/subiu para 11 kg/);
+    expect(nota([treino(0, feito(kg(10), [8, 8, 8])), treino(3, feito(kg(11), [5, 5, 5]))], 5)).toMatch(/→ 11 kg × 5/);
     expect(nota([treino(0, feito(kg(10), [10, 9, 8])), treino(3, feito(kg(9), [10, 10, 10])), treino(6, feito(kg(10), [9, 9, 8]))])).toBeUndefined();
   });
 

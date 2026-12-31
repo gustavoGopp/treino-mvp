@@ -108,6 +108,11 @@ export function ultimaFeita(itens: ItemDoTreino[], [a, b]: Dupla, ordem: string[
 export function proximoIndice(itens: ItemDoTreino[], i: number, soltos: SoltosDaDupla): number | null {
   const j = parDe(itens, i);
   if (j !== null && !acabou(itens[j]!) && !soltos.pulados.includes(itens[j]!.feito.exId)) return j;
-  const depois = Math.max(i, j ?? i) + 1;
-  return depois < itens.length ? depois : null;
+  // o que ainda falta: primeiro daqui para a frente e, sem nada, o que ficou para trás (31/12/2026: o fim da lista
+  // anunciava "exercício 7 de 6", e quem tinha pulado um precisava voltar um por um até ele)
+  const falta = (t: ItemDoTreino, k: number) => k !== i && !acabou(t) && !superado(itens, k);
+  const depois = itens.findIndex((t, k) => k > Math.max(i, j ?? i) && falta(t, k));
+  if (depois >= 0) return depois;
+  const atras = itens.findIndex(falta);
+  return atras >= 0 ? atras : null;
 }

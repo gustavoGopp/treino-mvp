@@ -16,6 +16,8 @@ export const LOCAL = {
   avisoInstalar: 'treino-aviso-instalar',
   /** A resposta ao "quer ser avisado no fim do descanso?" (lote M4): 'sim' ou 'nao'. */
   avisoDescanso: 'treino-aviso-descanso',
+  /** O som do fim do descanso: 'nao' quando a pessoa o desligou (31/12/2026). */
+  somDescanso: 'treino-som-descanso',
 } as const;
 
 export type ChaveLocal = (typeof LOCAL)[keyof typeof LOCAL];

@@ -247,6 +247,19 @@ export function trocarExercicio(e: Estado, i: number, alternativa: string): Esta
   return { ...e, sessaoAtual: { ...e.sessaoAtual, exercicios } };
 }
 
+/** O que a troca tirou, para o "Desfazer" dela: a lista de antes. Vale enquanto a alternativa não tem nada anotado. */
+export type TrocaFeita = { entrou: string; antes: Sessao['exercicios'] };
+export function desfazerTroca(e: Estado, t: TrocaFeita): Estado {
+  const s = e.sessaoAtual;
+  const nova = s?.exercicios.find((x) => x.exId === t.entrou && x.noLugarDe);
+  if (!s || !nova || nova.series.length || nova.interrompido || nova.dorSemSerie !== undefined) return e;
+  // só a vaga trocada volta; o resto da lista fica como está agora
+  const k = s.exercicios.indexOf(nova);
+  const ficou = s.exercicios.length > t.antes.length;
+  const exercicios = ficou ? s.exercicios.filter((_, i) => i !== k) : s.exercicios.map((x, i) => (i === k ? t.antes[k]! : x));
+  return { ...e, sessaoAtual: { ...s, exercicios } };
+}
+
 /** Termina o treino: vai para o histórico. Exercícios sem série nenhuma continuam registrados (sem séries). */
 export function terminarSessao(e: Estado, agora: string, porAlerta = false, alerta?: Sessao['alerta']): Estado {
   if (!e.sessaoAtual) return e;
@@ -256,24 +269,24 @@ export function terminarSessao(e: Estado, agora: string, porAlerta = false, aler
   return { ...resto, historico: [...e.historico, feita] };
 }
 
-/** Por quanto tempo depois do encerramento por um sinal de alerta a tela oferece "Toquei sem querer" ([opinião] do projeto). */
+/** Por quanto tempo depois do fim do treino a tela oferece voltar a ele: no fim comum e no de um sinal de alerta ("Toquei sem querer") ([opinião] do projeto). */
 export const MINUTOS_PARA_VOLTAR_DO_ALERTA = 15;
 
 /**
  * "Toquei sem querer. Voltar ao treino" (pacote D2; decisão do Gustavo de 22/11/2026, a saída C do pedido 7): o sinal de
  * alerta continua encerrando o treino com um toque, e a orientação de segurança aparece primeiro; nessa tela, por 15
- * minutos, a pessoa pode desfazer um toque errado. O treino volta a ficar aberto, com as séries que já tinha, e o
+ * minutos, a pessoa pode desfazer um toque errado. Desde 31/12/2026 vale também para quem tocou em "Terminar" antes da hora. O treino volta a ficar aberto, com as séries que já tinha, e o
  * encerramento por alerta sai do histórico (não bloqueia o próximo treino).
  */
-export function podeVoltarDoAlerta(e: Estado, sessaoId: string, agora: string): boolean {
+export function podeVoltarAoTreino(e: Estado, sessaoId: string, agora: string): boolean {
   const ult = e.historico.at(-1);
-  if (e.sessaoAtual || !ult || ult.id !== sessaoId || !ult.encerradaPorAlerta || !ult.fim) return false;
+  if (e.sessaoAtual || !ult || ult.id !== sessaoId || !ult.fim) return false;
   const minutos = (Date.parse(agora) - Date.parse(ult.fim)) / 60000;
   return minutos >= 0 && minutos <= MINUTOS_PARA_VOLTAR_DO_ALERTA;
 }
 /** `marcados`: os exercícios que o sinal tocado sem querer tinha encerrado (só o de dormência entre as pernas marca: o aberto ou, na dupla, os dois); eles reabrem. */
-export function voltarDoAlerta(e: Estado, sessaoId: string, agora: string, marcados: number | number[] = []): Estado {
-  if (!podeVoltarDoAlerta(e, sessaoId, agora)) return e;
+export function voltarAoTreino(e: Estado, sessaoId: string, agora: string, marcados: number | number[] = []): Estado {
+  if (!podeVoltarAoTreino(e, sessaoId, agora)) return e;
   const { fim, encerradaPorAlerta, alerta, ...aberta } = e.historico.at(-1)!;
   void fim;
   void encerradaPorAlerta;
