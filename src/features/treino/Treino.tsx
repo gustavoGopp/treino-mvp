@@ -104,7 +104,14 @@ export function Treino() {
   });
   const [ordem, setOrdem] = useState(() => lerAberto(sessao?.id).ordem);
   /** Uma série deste exercício saiu (desfeita ou apagada). */
-  const saiuSerieDe = (exId: string) => setOrdem((l) => l.filter((_, k) => k !== l.lastIndexOf(exId)));
+  const saiuSerieDe = (exId: string, /** quantas séries dele vieram depois desta */ depois = 0) =>
+    setOrdem((l) => {
+      const dele = l.flatMap((id, k) => (id === exId ? [k] : []));
+      return l.filter((_, k) => k !== dele[dele.length - 1 - depois]);
+    });
+  // tempo.superserie: os segundos de descanso que a dupla adiou (a série salva passou a vez) ou que um sintoma cortou. Quem
+  // larga a dupla no meio da rodada descansa isso antes de seguir.
+  const [devido, setDevido] = useState<{ segundos: number; de: string } | null>(null);
   const sessaoId = sessao?.id;
   useEffect(() => {
     if (sessaoId) gravarAberto(sessaoId, { indice, soltos, ordem });
@@ -197,7 +204,8 @@ export function Treino() {
     setCorrigindo(null);
     setIndice(n);
     setVerSerie(true);
-    setRascunho(null);
+    // no mesmo exercício, o registro não é refeito, e o que está preenchido continua valendo
+    if (n !== i) setRascunho(null);
     setSalva(null);
     setDoisEncerrados(null);
     setPainel('nenhum');
@@ -208,26 +216,22 @@ export function Treino() {
     setSoltos((s) => (volta && s.pulados.includes(volta) ? { ...s, pulados: s.pulados.filter((id) => id !== volta) } : s));
     window.scrollTo?.(0, 0);
   };
-  /**
-   * Larga a dupla no meio da rodada e vai para `k`, com o descanso que faltou: o de quem já fez a série dele (`quem`).
-   * Sem isso, a pessoa emendaria a série seguinte.
-   */
-  const largar = (k: number, quem: number | null) => {
-    const deQuem = quem === null ? undefined : itens[quem]!;
-    const outroDele = quem === null ? undefined : itens[parDe(itens, quem)!]!;
-    const falta = !!deQuem && !!outroDele && !descanso.ativo && deQuem.feito.series.length > outroDele.feito.series.length;
+  /** Sai do meio da rodada para `k` (ou fica nele), com o descanso que ficou devendo: sem isso, a pessoa emendaria a série seguinte. */
+  const largar = (k: number) => {
     irPara(k);
-    if (!falta) return;
-    descanso.iniciar(deQuem.x.descansoSeg);
+    if (devido === null || descanso.ativo) return;
+    // o par que ainda não fez a série desta rodada vai direto, como na dupla
+    const par = parDe(itens, k);
+    if (par !== null && itens[par]!.feito.exId === devido.de && itens[k]!.feito.series.length < itens[par]!.feito.series.length) return;
+    descanso.iniciar(devido.segundos);
+    setDevido(null);
     setVerSerie(false);
   };
   /** "Próximo": sem terminar, numa dupla, o outro segue sozinho. */
   const pular = () => {
     if (proximo === null) return;
-    const par = parDe(itens, i);
-    if (!completo && par !== null) setSoltos((s) => ({ ...s, pulados: [...s.pulados, feito.exId] }));
-    // o encerrado por segurança devolve a vez ao outro, que pode ter acabado de fazer a série dele
-    largar(proximo, (dupla && !completo) || (feito.interrompido && proximo === par) ? par : null);
+    if (!completo && parDe(itens, i) !== null) setSoltos((s) => ({ ...s, pulados: [...s.pulados, feito.exId] }));
+    largar(proximo);
   };
   const separar = () => {
     const par = parDe(itens, i);
@@ -236,9 +240,8 @@ export function Treino() {
     setSoltos((s) => ({ ...s, separados: separado === 'escolha' ? s.separados.filter((id) => !ids.includes(id)) : [...s.separados, ...ids] }));
     if (!dupla) return;
     // no meio da rodada, segue o que já começou: o aparelho ocupado costuma ser o do outro
-    const dele = itens[par]!.feito.series.length > feito.series.length;
-    if (dele) largar(acabou(itens[par]!) ? i : par, par);
-    else if (feito.series.length > itens[par]!.feito.series.length) largar(i, i);
+    const doOutro = !acabou(itens[par]!) && itens[par]!.feito.series.length > feito.series.length;
+    if (doOutro || devido !== null) largar(doOutro ? par : i);
   };
   const terminar = (porAlerta = false, alerta?: 'cauda-equina') => {
     descanso.parar();
@@ -272,6 +275,8 @@ export function Treino() {
     descanso.parar();
     setSalva(null);
     saiuSerieDe(itens[salva.indice]!.feito.exId);
+    setDevido(null);
+    setDoisEncerrados(null);
     setIndice(salva.indice);
   };
   // Terminar pede confirmação, menos quando tudo já foi feito (redesign, lote 2). Os alertas de segurança encerram direto.
@@ -292,6 +297,7 @@ export function Treino() {
     if (dupla) setIndice(passo.indice);
     // a última série do treino não abre descanso, e fecha o que estava correndo (antes, ele ficava na tela, sem nada a seguir)
     const acabouTudo = acabou(depois[passo.indice]!) && proximoIndice(depois, passo.indice, soltos) === null;
+    setDevido(passo.descanso === null && !acabouTudo ? { segundos: x.descansoSeg, de: feito.exId } : null);
     if (passo.descanso === null || acabouTudo) descanso.parar();
     else descanso.iniciar(passo.descanso);
     window.scrollTo?.(0, 0);
@@ -334,13 +340,20 @@ export function Treino() {
     atualizar((s) => gravarSintoma(s, sinal, alvos, antes));
     encerrou(alvos);
   };
+  /** O sintoma para o relógio; na dupla, o outro exercício ainda tem direito ao resto do descanso. */
+  const cortarDescanso = () => {
+    if (dupla && descanso.ativo) setDevido(descanso.resta > 0 && ultimaSerieEm !== null ? { segundos: Math.ceil(descanso.resta), de: itens[ultimaSerieEm]!.feito.exId } : null);
+    descanso.parar();
+  };
   /** Um exercício encerrado por segurança: a tela vai para ele e oferece a alternativa; com os dois encerrados, uma de cada vez. */
   const encerrou = (alvos: number[]) => {
-    descanso.parar();
+    cortarDescanso();
+    if (alvos.length > 1) setDevido(null);
     const primeiro = alvos.includes(i) ? i : alvos[0]!;
     const resta = alvos.find((k) => k !== primeiro);
     setIndice(primeiro);
-    setDoisEncerrados(resta === undefined ? null : { resta: itens[resta]!.feito.exId });
+    // um 2º sintoma durante a 1ª troca não tira a oferta do outro
+    setDoisEncerrados((d) => (resta !== undefined ? { resta: itens[resta]!.feito.exId } : d?.resta ? d : null));
     setPainel('trocar');
   };
   /** Fecha a troca deste exercício (`entrou`: a alternativa ocupou um lugar novo na lista) e abre a do outro, se falta. */
@@ -357,7 +370,7 @@ export function Treino() {
   };
   const perguntarEmQual = (qual: number | Sinal, par: number[]) => {
     setSintoma({ qual, antes: sessao });
-    if (sintomaEncerra(qual)) descanso.parar();
+    if (sintomaEncerra(qual)) cortarDescanso();
     atualizar((s) => gravarSintoma(s, qual, par));
     setPainel('qual');
   };
@@ -724,7 +737,7 @@ export function Treino() {
             }}
             aoApagar={() => {
               atualizar((e) => apagarSerie(e, { exIndex: i, n: corrigindo }));
-              saiuSerieDe(feito.exId);
+              saiuSerieDe(feito.exId, feito.series.length - 1 - corrigindo);
               setCorrigindo(null);
             }}
             aoFechar={() => setCorrigindo(null)}
@@ -761,6 +774,8 @@ export function Treino() {
                 onClick={() => {
                   atualizar((s) => desfazerSerie(s, ultimaSerieEm));
                   saiuSerieDe(itens[ultimaSerieEm]!.feito.exId);
+                  setDevido(null);
+                  setDoisEncerrados(null);
                   setSalva(null);
                   setIndice(ultimaSerieEm);
                   setPainel('nenhum');

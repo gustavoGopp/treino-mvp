@@ -134,7 +134,12 @@ test('fora da ordem, "Desfazer a última série" tira a que foi mesmo a última,
   await serie(page);
   await agora(page, GOBLET);
   await page.reload();
-  for (const nome of [SUPINO, GOBLET, SUPINO]) await (await maisOpcoes(page)).getByRole('button', { name: `Desfazer a última série: ${nome.toLowerCase()}` }).click();
+  // apagar uma do meio (a 1ª do supino) não muda qual foi a última
+  await page.getByRole('button', { name: `Terminou ${SUPINO}` }).click();
+  await page.getByRole('button', { name: 'Corrigir a 1ª série' }).click();
+  await page.getByRole('button', { name: 'Apagar esta série' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /^Apagar/ }).click();
+  for (const nome of [SUPINO, GOBLET]) await (await maisOpcoes(page)).getByRole('button', { name: `Desfazer a última série: ${nome.toLowerCase()}` }).click();
   await expect((await maisOpcoes(page)).getByRole('button', { name: /^Desfazer/ })).toHaveCount(0);
 });
 
@@ -149,11 +154,20 @@ test('largar a dupla no meio da rodada volta ao que já começou, com o descanso
   await page.getByRole('button', { name: 'Fazer em dupla' }).click();
   await page.getByRole('button', { name: `Depois ${SUPINO}` }).click();
   await proximoExercicio(page);
-  await expect(descansando(page).getByText('série 2 de 4')).toBeVisible();
-  await page.getByRole('button', { name: 'Pular' }).click();
+  // o descanso já foi feito: não volta
+  await agora(page, GOBLET);
+  await expect(descansando(page)).toHaveCount(0);
   await page.reload();
   await agora(page, GOBLET);
   await expect(page.getByText('Série 2 de 4')).toBeVisible();
+});
+
+test('pular o 2º na vez dele: o 1º descansa antes da próxima série', async ({ page }) => {
+  await comecar(page, semanas(0));
+  await serie(page);
+  await agora(page, SUPINO);
+  await proximoExercicio(page);
+  await expect(descansando(page).getByText('série 2 de 4')).toBeVisible();
 });
 
 test('quem larga a dupla depois da própria série também descansa', async ({ page }) => {
@@ -163,6 +177,23 @@ test('quem larga a dupla depois da própria série também descansa', async ({ p
   await page.getByRole('button', { name: `Feito ${GOBLET}` }).click();
   await page.getByRole('button', { name: 'Fazer separado' }).click();
   await expect(descansando(page).getByText('série 2 de 4')).toBeVisible();
+  // a carga já escolhida continua valendo: a série sai com um toque
+  await page.getByRole('button', { name: 'Série 2 feita' }).click();
+  await expect(descansando(page).getByText('série 3 de 4')).toBeVisible();
+});
+
+test('quem já descansou não ganha outro descanso ao olhar o exercício pulado', async ({ page }) => {
+  await comecar(page, semanas(0));
+  await proximoExercicio(page);
+  await agora(page, SUPINO);
+  await serie(page);
+  await page.getByRole('button', { name: 'Série 2 feita' }).click();
+  await page.getByRole('button', { name: 'Pular' }).click();
+  await (await maisOpcoes(page)).getByRole('button', { name: 'Anterior' }).click();
+  await agora(page, GOBLET);
+  await proximoExercicio(page);
+  await agora(page, 'Ponte de glúteo com halter');
+  await expect(descansando(page)).toHaveCount(0);
 });
 
 test('trocar o exercício tira o "Desfazer" da série salva, que apontaria para outro', async ({ page }) => {
@@ -323,6 +354,20 @@ test.describe('"Senti algo" na dupla', () => {
     await page.mouse.click(caixa.x + caixa.width / 2, caixa.y + caixa.height / 2);
     await expect(qual(page).getByRole('button', { name: GOBLET })).toBeEnabled();
     await expect(qual(page)).toBeVisible();
+  });
+
+  test('dor num dos dois durante o descanso: o outro continua com o descanso que faltava', async ({ page }) => {
+    await comecar(page, semanas(0));
+    await serie(page);
+    await agora(page, SUPINO);
+    await serie(page);
+    await sentir(page, 'Estalo com dor');
+    await qual(page).getByRole('button', { name: SUPINO }).click();
+    await page.keyboard.press('Escape');
+    await agora(page, SUPINO);
+    await expect(descansando(page)).toHaveCount(0);
+    await page.getByRole('button', { name: 'Próximo exercício' }).click();
+    await expect(descansando(page).getByText('série 2 de 4')).toBeVisible();
   });
 
   test('sair com a pergunta aberta no meio do descanso para o relógio, e a tela diz que encerrou', async ({ page }) => {
