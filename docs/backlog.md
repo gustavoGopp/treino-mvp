@@ -746,7 +746,7 @@ O que foi feito está no devlog e em `revisoes/melhorias/d3-conferencia/README.m
 - ~~`tempo.superserie`, a metade do iniciante~~: sem supersérie nas semanas 1 e 2 de uma volta de pausa.
 
 **Continuam abertos, com a medida** (cada um foi tentado e piorava algum defeito em algum grupo; a regra registra o número)
-- `tempo.superserie`, a outra metade: a tela do treino não conduz a dupla (cada série ganha o descanso inteiro). É tela e decisão de produto: conduzir a dupla, ou o tempo estimado deixar de contar a economia.
+- `tempo.superserie`, a outra metade: a tela do treino não conduz a dupla (cada série ganha o descanso inteiro). O Gustavo escolheu conduzir a dupla (28/12/2026); a proposta está em `docs/revisoes/dupla-conduzida/README.md`.
 - `selecao.dia-sem-principal`: o aviso ainda culpa a dor por um dia fraco que já existia sem ela em 39 de 39.600 programas com dor 7 (eram 81). Um texto novo pede gerar o programa sem a dor em cada troca (cerca de 1/3 a mais de conta nesses casos); a outra saída é mudar a condição da troca. Decisão.
 - `selecao.triceps-acima-cabeca` (30 min): garantir 1 por semana punha o dia acima de 110% em 208 programas. Pede tirar uma vaga-base de um dia de 4 exercícios: decisão de produto.
 - `selecao.estabilidade`: a polia como estável subia dois cuidados do retrato (+10 e +6), por exercícios de polia de um lado só. A tentar: só a polia de dois lados conta como estável.
