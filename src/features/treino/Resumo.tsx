@@ -74,8 +74,8 @@ function baixar(blob: Blob, nome: string): void {
 export function Resumo() {
   const { estado, atualizar } = useApp();
   const navigate = useNavigate();
-  // o exercício que o sinal de alerta encerrou, para "Toquei sem querer" reabrir
-  const marcado = (useLocation().state as { marcado?: number } | null)?.marcado;
+  // os exercícios que o sinal de alerta encerrou, para "Toquei sem querer" reabrir
+  const marcados = (useLocation().state as { marcados?: number[] } | null)?.marcados;
   // "Apagar este treino" (registro.treino-feito; R5a): o mínimo funcional, com confirmação; a tela é pedido ao design.
   const [apagar, setApagar] = useState(false);
   // lote M5: o cartão da semana e o compromisso do próximo treino
@@ -156,7 +156,7 @@ export function Resumo() {
             type="button"
             className="link-botao"
             onClick={() => {
-              atualizar((e) => voltarDoAlerta(e, s.id, agoraIso(), marcado));
+              atualizar((e) => voltarDoAlerta(e, s.id, agoraIso(), marcados));
               navigate('/treino', { replace: true });
             }}
           >

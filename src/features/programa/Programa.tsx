@@ -626,7 +626,10 @@ function LinhaExercicio({
   // a resposta do "Prefiro" aparece dentro da folha (a mensagem da página fica atrás do véu)
   const [preferiu, setPreferiu] = useState(false);
   const ex = POR_ID[x.exId];
-  const par = x.supersetCom ? dia.find((y) => y.exId === x.supersetCom) : undefined;
+  const n = dia.indexOf(x);
+  // tempo.superserie: só é dupla quando os dois estão um depois do outro (num programa antigo podiam estar longe)
+  const par = x.supersetCom ? [dia[n + 1], dia[n - 1]].find((y) => y?.exId === x.supersetCom) : undefined;
+  const abreDupla = !!par && dia[n + 1] === par;
   const prescricao = (
     <>
       {seriesPorExtenso(x.series, x.reps)}
@@ -634,7 +637,8 @@ function LinhaExercicio({
     </>
   );
   return (
-    <li className="cartao-ex">
+    <li className={par ? `cartao-ex em-dupla${abreDupla ? ' abre' : ''}` : 'cartao-ex'}>
+      {abreDupla && <p className="rotulo-dupla">Dupla · faça os dois e descanse</p>}
       <button type="button" className="cartao-ex-corpo" aria-haspopup="dialog" onClick={() => setAberta(true)}>
         <Miniatura animacaoId={x.animacaoId} temTexto={temCartao(x.exId)} />
         <span className="ex-texto">
@@ -653,7 +657,7 @@ function LinhaExercicio({
               <p className="series">{prescricao}</p>
               <p className="sub-rx">
                 <span className="nw">{reservaPorExtenso(x.rir)}</span> <span className="nw">· descanso {tempo(x.descansoSeg)}</span>
-                {par && <span className="nw"> · bi-set</span>}
+                {par && <span className="nw"> · em dupla</span>}
                 {x.dropSet && <span className="nw"> · última série em drop set</span>}
               </p>
             </div>
@@ -663,7 +667,7 @@ function LinhaExercicio({
               Ver como fazer
             </Link>
           )}
-          {par && <p>Bi-set com {par.nome.toLowerCase()}: alterne os dois e descanse depois da dupla.</p>}
+          {par && <p>Dupla com {par.nome.toLowerCase()}: faça um, faça o outro e só então descanse.</p>}
           {!x.animacaoId && ex && !temCartao(x.exId) && (
             <p>
               Sem guia ainda. Trabalha {musculos(ex.musculos.primarios)}

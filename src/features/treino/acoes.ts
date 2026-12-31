@@ -204,15 +204,15 @@ export function podeVoltarDoAlerta(e: Estado, sessaoId: string, agora: string): 
   const minutos = (Date.parse(agora) - Date.parse(ult.fim)) / 60000;
   return minutos >= 0 && minutos <= MINUTOS_PARA_VOLTAR_DO_ALERTA;
 }
-/** `marcado`: o exercício que o sinal tocado sem querer tinha encerrado (só o de dormência entre as pernas marca um); ele reabre. */
-export function voltarDoAlerta(e: Estado, sessaoId: string, agora: string, marcado?: number): Estado {
+/** `marcados`: os exercícios que o sinal tocado sem querer tinha encerrado (só o de dormência entre as pernas marca: o aberto ou, na dupla, os dois); eles reabrem. */
+export function voltarDoAlerta(e: Estado, sessaoId: string, agora: string, marcados: number | number[] = []): Estado {
   if (!podeVoltarDoAlerta(e, sessaoId, agora)) return e;
   const { fim, encerradaPorAlerta, alerta, ...aberta } = e.historico.at(-1)!;
   void fim;
   void encerradaPorAlerta;
   void alerta;
   const exercicios = aberta.exercicios.map((x, i) => {
-    if (i !== marcado) return x;
+    if (![marcados].flat().includes(i)) return x;
     const { interrompido, ...reaberto } = x;
     void interrompido;
     return reaberto;
