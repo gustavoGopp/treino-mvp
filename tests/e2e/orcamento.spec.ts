@@ -44,6 +44,9 @@ async function jsDaTela(page: Page, abrir: () => Promise<unknown>) {
 // No mesmo pacote, o guia passou a baixar só o texto do exercício aberto (src/conteudo/guia.ts), e o pacote inicial
 // deixou de levar a lista dos 171 arquivos de texto que o guia pedia: de 161,4 para 158,4 kB, e o total, 237,5. Os
 // limites descem para 163 (o pacote inicial, que era 175) e 242 (o total).
+// 31/12/2026 (entrega de segurança): as regras novas levaram o pacote inicial a 163,9 kB, acima do limite. Em vez de subir o
+// limite, o cartão de texto dos exercícios sem animação, que nenhum dos 171 usa hoje, foi para um arquivo à parte
+// (features/programa/SemAnimacao.tsx): 159,3 kB o inicial, 238,4 o total, 275,4 o programa e 256,5 o guia.
 test('a boas-vindas espera só o pacote inicial, de menos de 163 kB comprimidos; o motor do Boneco chega depois, e o total fica abaixo de 242 kB', async ({ page }) => {
   const { kB, arquivos } = await jsDaTela(page, () => page.goto('/'));
   const inicial = arquivos.filter((f) => /^assets\/index-/.test(f));
@@ -93,8 +96,9 @@ test('quem volta: o programa baixa o pacote inicial e o motor das miniaturas, me
 test('o guia baixa só o texto do exercício aberto: menos de 260 kB comprimidos, em até 30 arquivos', async ({ page }) => {
   const { kB, arquivos } = await jsDaTela(page, () => page.goto('/guia/goblet'));
   await expect(page.getByRole('heading', { name: 'Agachamento goblet com calcanhar elevado' })).toBeVisible();
-  // dos arquivos de texto (os que trazem "onde sentir"), só o do exercício aberto
-  const textos = arquivos.filter((f) => !/^assets\/(index|Guia)-/.test(f) && /\bfeel:/.test(readFileSync(`dist/${f}`, 'utf8')));
+  // dos arquivos de texto (os que trazem "onde sentir"), só o do exercício aberto. O "schema" cita o campo para conferir o
+  // formato e não traz texto; é um arquivo à parte (menos de 1 kB) desde que o cartão de texto saiu do pacote inicial.
+  const textos = arquivos.filter((f) => !/^assets\/(index|Guia|schema)-/.test(f) && /\bfeel:/.test(readFileSync(`dist/${f}`, 'utf8')));
   expect(textos, textos.join(', ')).toHaveLength(1);
   expect(textos[0]).toMatch(/^assets\/goblet-/);
   expect(arquivos.length, arquivos.join(', ')).toBeLessThanOrEqual(30);

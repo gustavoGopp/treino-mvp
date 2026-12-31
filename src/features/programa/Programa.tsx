@@ -1,7 +1,7 @@
 import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { POR_ID, type Musculo } from '../../domain/biblioteca';
-import { NOME_MUSCULO, ehAvisoDeMeta, type DiaPrograma, type ExercicioPrescrito } from '../../domain/gerador';
+import { POR_ID } from '../../domain/biblioteca';
+import { ehAvisoDeMeta, type DiaPrograma, type ExercicioPrescrito } from '../../domain/gerador';
 import { mensagemDeVolta, recepcaoCurta, type MensagemDeVolta } from '../../domain/acompanhamento/volta';
 import { opcoesDeAjuste, type Opcao } from '../../domain/gerador/opcoes';
 import { diaEMes as dataCurta, faixaPorExtenso, reservaPorExtenso, seriesPorExtenso, tempoNoRelogio as tempo } from '../../domain/numero';
@@ -23,9 +23,10 @@ import { Miniatura } from './Miniatura';
 import { FaixaSemana } from '../acompanhamento/Semana';
 import { SemanaLeve } from '../acompanhamento/SemanaLeve';
 import { aceitarMargemTempo, recusarMargemTempo, semanaDoEstado, semanaLeveDoEstado, tempoDoEstado } from '../acompanhamento/acoes';
-import { CartaoTexto, temCartao } from './CartaoTexto';
 
 // A nota de montagem só baixa quando uma folha de exercício a pede: fora do pacote da tela do programa (limite de peso).
+const QuadroSemAnimacao = lazy(() => import('./SemAnimacao').then((m) => ({ default: m.QuadroSemAnimacao })));
+const GuiaSemAnimacao = lazy(() => import('./SemAnimacao').then((m) => ({ default: m.GuiaSemAnimacao })));
 const NotaDoExercicio = lazy(() => import('../guia/NotaDoGuia').then((m) => ({ default: m.NotaDoExercicio })));
 
 // Tela do treino: vai direto ao que importa (o treino de cada dia, com a imagem de cada exercício e
@@ -34,7 +35,6 @@ const NotaDoExercicio = lazy(() => import('../guia/NotaDoGuia').then((m) => ({ d
 /** O lugar de cada kit típico, para a linha "Montado para um kit típico de…" (o texto é decisão do Gustavo). */
 const NOME_DO_KIT: Record<string, string> = { casa: 'casa', condominio: 'condomínio', academia: 'academia' };
 
-const musculos = (ms: readonly Musculo[]) => ms.map((m) => NOME_MUSCULO[m]).join(', ');
 
 export function Programa() {
   const { estado, atualizar, substituir } = useApp();
@@ -641,11 +641,18 @@ function LinhaExercicio({
       {x.unilateral && <small> cada lado</small>}
     </>
   );
+  const desenho = x.animacaoId ? (
+    <Miniatura animacaoId={x.animacaoId} />
+  ) : (
+    <Suspense fallback={<div className="miniatura" aria-hidden="true" />}>
+      <QuadroSemAnimacao exId={x.exId} />
+    </Suspense>
+  );
   return (
     <li className={par ? `cartao-ex em-dupla${abreDupla ? ' abre' : ''}` : 'cartao-ex'}>
       {abreDupla && <p className="rotulo-dupla">Dupla · faça os dois e descanse</p>}
       <button type="button" className="cartao-ex-corpo" aria-haspopup="dialog" onClick={() => setAberta(true)}>
-        <Miniatura animacaoId={x.animacaoId} temTexto={temCartao(x.exId)} />
+        {desenho}
         <span className="ex-texto">
           <b className="ex-nome">{x.nome}</b>
           <span className="series">{prescricao}</span>
@@ -657,7 +664,7 @@ function LinhaExercicio({
       {aberta && (
         <Folha titulo={x.nome} aoFechar={() => setAberta(false)}>
           <div className="ex-folha-topo">
-            <Miniatura animacaoId={x.animacaoId} temTexto={temCartao(x.exId)} />
+            {desenho}
             <div>
               <p className="series">{prescricao}</p>
               <p className="sub-rx">
@@ -673,14 +680,11 @@ function LinhaExercicio({
             </Link>
           )}
           {par && <p>Dupla com {par.nome.toLowerCase()}: faça um, faça o outro e só então descanse.</p>}
-          {!x.animacaoId && ex && !temCartao(x.exId) && (
-            <p>
-              Sem guia ainda. Trabalha {musculos(ex.musculos.primarios)}
-              {ex.musculos.secundarios.length ? `; também ${musculos(ex.musculos.secundarios)}` : ''}. Se não conhece o exercício, prefira uma
-              alternativa com guia.
-            </p>
+          {!x.animacaoId && (
+            <Suspense fallback={null}>
+              <GuiaSemAnimacao exId={x.exId} ex={ex} />
+            </Suspense>
           )}
-          {!x.animacaoId && <CartaoTexto exId={x.exId} />}
           {/* a montagem segura dos exercícios com travas ou ancoragem fica à vista também aqui (seguranca.montagem) */}
           {x.animacaoId && ex?.tags.includes('montagem') && (
             <Suspense fallback={null}>
