@@ -762,3 +762,9 @@ O que foi feito está no devlog e em `revisoes/melhorias/d3-conferencia/README.m
 
 **Da verificação desta rodada**
 - O teste de tela novo do item da rotina (`tests/e2e/onboarding.spec.ts`, "divisão sem nada para puxar") está escrito e não rodou; `npm run verificar` também não (combinado).
+
+## Pontas da dupla conduzida (31/12/2026, revisão independente; todas leves)
+
+- Dor num dos dois, troca pela alternativa e "Próximo" sem fazer a alternativa: o outro começa com um descanso à toa. Sai com um toque em "Pular".
+- O tempo na folha de troca não é descontado do descanso que o sintoma cortou.
+- Já existia antes: depois de um tempo sem relógio, o descanso abre por menos de meio segundo com um número errado (`agora`, em `Temporizador.tsx`, só anda com o descanso ativo).
