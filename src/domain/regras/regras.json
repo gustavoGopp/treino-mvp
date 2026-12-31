@@ -2244,7 +2244,7 @@
   },
   {
     "id": "seguranca.dor.dupla",
-    "regra": "Numa dupla conduzida, quem dá nota de dor ou marca um sinal que encerra só o exercício responde \"Em qual dos dois?\": a dor de um pode ser sentida já no outro e ficaria anotada no exercício errado. Escolha do projeto; o texto e a regra foram aprovados pelo Gustavo em 31/12/2026 (`docs/revisoes/dupla-conduzida`)",
+    "regra": "Numa dupla conduzida, quem dá nota de dor ou marca um sinal que encerra só o exercício responde \"Em qual dos dois?\": a dor de um pode ser sentida já no outro e ficaria anotada no exercício errado. O sintoma é guardado nos dois já no toque, e a resposta tira do outro: quem sai sem responder não perde a dor. Escolha do projeto; o texto e a regra foram aprovados pelo Gustavo em 31/12/2026 (`docs/revisoes/dupla-conduzida`)",
     "valores": {
       "iniciante": "a pergunta vem depois do sintoma; o exercício escolhido segue `seguranca.dor.escala` ou `seguranca.alerta.musculoesqueletico`, e o outro continua; sem resposta, vale para os dois; sinal que encerra o treino: sem pergunta",
       "intermediario": "a pergunta vem depois do sintoma; o exercício escolhido segue `seguranca.dor.escala` ou `seguranca.alerta.musculoesqueletico`, e o outro continua; sem resposta, vale para os dois; sinal que encerra o treino: sem pergunta",

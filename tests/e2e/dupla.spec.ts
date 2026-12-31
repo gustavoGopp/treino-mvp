@@ -20,6 +20,20 @@ async function serie(page: Page) {
   await page.getByRole('radio', { name: '2', exact: true }).check();
   await page.getByRole('button', { name: 'Série feita' }).click();
 }
+/** Os exercícios que o último treino guardado tem como encerrados por segurança (o aberto, se há um). */
+const encerrados = (page: Page) =>
+  page.evaluate(async () => {
+    type S = { exercicios: { exId: string; interrompido?: boolean }[] };
+    const db = await new Promise<IDBDatabase>((ok) => {
+      const r = indexedDB.open('keyval-store');
+      r.onsuccess = () => ok(r.result);
+    });
+    const e = await new Promise<{ sessaoAtual?: S; historico: S[] }>((ok) => {
+      const r = db.transaction('keyval').objectStore('keyval').get('estado');
+      r.onsuccess = () => ok(r.result);
+    });
+    return (e.sessaoAtual ?? e.historico.at(-1)!).exercicios.filter((x) => x.interrompido).map((x) => x.exId);
+  });
 async function comecar(page: Page, historico: SessaoFeita[]) {
   await page.clock.setFixedTime(new Date('2026-11-05T15:00:00.000Z'));
   await ana(page);
@@ -104,6 +118,38 @@ test('pular um: o outro segue sozinho; voltar ao pulado refaz a dupla', async ({
   await (await maisOpcoes(page)).getByRole('button', { name: 'Anterior' }).click();
   await agora(page, GOBLET);
   await expect(page.getByText('Rodada 1 de 2')).toBeVisible();
+});
+
+// Achados da revisão independente (31/12/2026)
+test('fora da ordem, "Desfazer a última série" tira a que foi mesmo a última, e diz de qual é', async ({ page }) => {
+  await comecar(page, semanas(0));
+  await page.getByRole('button', { name: `Depois ${SUPINO}` }).click();
+  await agora(page, SUPINO);
+  await serie(page);
+  await agora(page, GOBLET);
+  await serie(page);
+  await (await maisOpcoes(page)).getByRole('button', { name: `Desfazer a última série: ${GOBLET.toLowerCase()}` }).click();
+  await page.getByRole('button', { name: 'Pular' }).click();
+  await agora(page, GOBLET);
+  await expect(page.getByRole('button', { name: `Feito ${SUPINO}` })).toBeVisible();
+});
+
+test('largar a dupla no meio da rodada volta ao que já começou, com o descanso dele; e o pulado vale depois de recarregar', async ({ page }) => {
+  await comecar(page, semanas(0));
+  await serie(page);
+  await agora(page, SUPINO);
+  await page.getByRole('button', { name: 'Fazer separado' }).click();
+  await expect(descansando(page).getByText('série 2 de 4')).toBeVisible();
+  await page.getByRole('button', { name: 'Pular' }).click();
+  await agora(page, GOBLET);
+  await page.getByRole('button', { name: 'Fazer em dupla' }).click();
+  await page.getByRole('button', { name: `Depois ${SUPINO}` }).click();
+  await proximoExercicio(page);
+  await expect(descansando(page).getByText('série 2 de 4')).toBeVisible();
+  await page.getByRole('button', { name: 'Pular' }).click();
+  await page.reload();
+  await agora(page, GOBLET);
+  await expect(page.getByText('Série 2 de 4')).toBeVisible();
 });
 
 test('na 1ª vez num dos dois, um de cada vez', async ({ page }) => {
@@ -194,12 +240,71 @@ test.describe('"Senti algo" na dupla', () => {
     await sentir(page, '7');
     await expect(qual(page)).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(page.getByRole('dialog', { name: 'Trocar só neste treino por:' }).getByRole('alert')).toContainText(`${SUPINO}: `);
+    // com os dois encerrados, a alternativa é oferecida para um e depois para o outro
+    const doSupino = page.getByRole('dialog', { name: `Trocar ${SUPINO.toLowerCase()} por:` });
+    await expect(doSupino.getByRole('alert')).toContainText(`${SUPINO}: `);
+    await expect(doSupino.getByRole('alert')).toContainText(`${GOBLET}: `);
+    await doSupino.getByRole('button', { name: /Flexão/ }).first().click();
+    const doGoblet = page.getByRole('dialog', { name: `Trocar ${GOBLET.toLowerCase()} por:` });
+    await expect(doGoblet.getByRole('alert')).toContainText(`${GOBLET}: `);
     await page.keyboard.press('Escape');
-    await expect(page.getByText('Exercício encerrado.')).toBeVisible();
-    await (await maisOpcoes(page)).getByRole('button', { name: 'Anterior' }).click();
     await agora(page, GOBLET);
     await expect(page.getByText('Exercício encerrado.')).toBeVisible();
+    // a alternativa do supino é o que vem a seguir, e não o exercício depois da dupla
+    await page.getByRole('button', { name: 'Próximo exercício' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: /Flexão/ })).toBeVisible();
+  });
+
+  // Achado grave da revisão independente (31/12/2026): a dor só era guardada na resposta.
+  for (const [oQue, sair] of [
+    ['voltar do aparelho', (page: Page) => page.goBack()],
+    ['recarregar', (page: Page) => page.reload()],
+  ] as const)
+    test(`quem sai com a pergunta aberta (${oQue}) não perde o sintoma: ele fica nos dois`, async ({ page }) => {
+      await comecar(page, semanas(0));
+      await serie(page);
+      await sentir(page, 'Estalo com dor');
+      await expect(qual(page)).toBeVisible();
+      await sair(page);
+      await page.goto('/treino');
+      await agora(page, SUPINO);
+      await expect(page.getByText('Exercício encerrado.')).toBeVisible();
+      await (await maisOpcoes(page)).getByRole('button', { name: 'Anterior' }).click();
+      await agora(page, GOBLET);
+      await expect(page.getByText('Exercício encerrado.')).toBeVisible();
+    });
+
+  test('sinal que encerra só o exercício também pergunta, e a resposta poupa o outro', async ({ page }) => {
+    await comecar(page, semanas(0));
+    await serie(page);
+    await sentir(page, 'Estalo com dor');
+    await qual(page).getByRole('button', { name: SUPINO }).click();
+    await page.keyboard.press('Escape');
+    await agora(page, SUPINO);
+    await expect(page.getByText('Exercício encerrado.')).toBeVisible();
+    await page.getByRole('button', { name: 'Próximo exercício' }).click();
+    await agora(page, GOBLET);
+    await expect(page.getByText('Série 2 de 4')).toBeVisible();
+  });
+
+  test('com a pergunta aberta, "Senti algo" continua ao alcance, e a dor no peito encerra o treino', async ({ page }) => {
+    await comecar(page, semanas(0));
+    await sentir(page, '7');
+    await expect(qual(page)).toBeVisible();
+    await sentir(page, 'Dor, pressão ou aperto no peito');
+    await expect(page).toHaveURL(/\/treino\/fim/);
+  });
+
+  test('dormência entre as pernas encerra os dois, e "Toquei sem querer" reabre os dois', async ({ page }) => {
+    await comecar(page, semanas(0));
+    await serie(page);
+    await sentir(page, 'Dormência entre as pernas ou descontrole da urina ou das fezes');
+    await expect(page).toHaveURL(/\/treino\/fim/);
+    expect(await encerrados(page)).toEqual(['goblet', 'supino-reto']);
+    await page.getByRole('button', { name: 'Toquei sem querer. Voltar ao treino' }).click();
+    await agora(page, SUPINO);
+    await expect(page.getByText('Rodada 1 de 2')).toBeVisible();
+    expect(await encerrados(page)).toEqual([]);
   });
 
   test('o que encerra o treino encerra com um toque, sem pergunta', async ({ page }) => {

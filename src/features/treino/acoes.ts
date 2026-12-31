@@ -3,6 +3,7 @@ import type { SerieRegistrada } from '../../domain/progressao';
 import { DOR } from '../../domain/regras';
 import { alertaPendente, hojeDaSessao, hojeNoPrograma, opcoesDeHoje, proximoDia, type Hoje, type OpcoesSugestao, type Sessao } from '../../domain/sessao';
 import { comHalterMaisPesado, type Inventario } from '../../domain/taxonomia/equipamentos';
+import { avaliarDor, type Sinal } from '../../domain/triagem';
 import { comInventario, localDoPrograma, localDoTreino, localPorId, perfilDe, type Estado } from '../../storage/esquema';
 
 // Ações sobre o treino em andamento (estado → estado). Puras: quem chama passa a data de agora e o fuso do aparelho.
@@ -98,13 +99,8 @@ const mudarExercicio = (e: Estado, i: number, f: (x: Sessao['exercicios'][number
 /** Registra a série. A nota de dor dada antes da 1ª série (`dorSemSerie`) passa para ela. */
 export const registrarSerie = (e: Estado, i: number, s: SerieRegistrada) =>
   mudarExercicio(e, i, ({ dorSemSerie, ...x }) => ({ ...x, series: [...x.series, comDor(s, dorSemSerie)] }));
-/** Desfaz a última série. Se era a única e levava a nota de dor, a nota volta para o exercício: ela não se perde. */
-export const desfazerSerie = (e: Estado, i: number) =>
-  mudarExercicio(e, i, (x) => {
-    const tirada = x.series.at(-1);
-    const series = x.series.slice(0, -1);
-    return { ...x, series, ...(!series.length && tirada?.dor ? { dorSemSerie: tirada.dor } : {}) };
-  });
+/** Desfaz a última série. A nota de dor dela não se perde: fica na série anterior ou, sem nenhuma, no exercício. */
+export const desfazerSerie = (e: Estado, i: number): Estado => apagarSerie(e, { exIndex: i, n: (e.sessaoAtual?.exercicios[i]?.series.length ?? 0) - 1 });
 /**
  * A nota de dor do "Senti algo" (seguranca.dor.escala; R5a): fica na última série feita do exercício, com a maior nota
  * se já havia uma. Sem série feita, fica no próprio exercício (`dorSemSerie`) e passa para a 1ª série que for
@@ -158,6 +154,20 @@ export const apagarSerie = (e: Estado, onde: OndeSerie) =>
     if (!series.length) return { ...x, series, dorSemSerie: Math.max(x.dorSemSerie ?? 0, tirada.dor) };
     return { ...x, series: series.map((s, k) => (k === series.length - 1 ? comDor(s, tirada.dor) : s)) };
   });
+
+/**
+ * O que "Senti algo" grava em cada exercício de `alvos` (um; ou os dois da dupla): a nota de dor e, se a nota ou o sinal
+ * encerra o exercício, a parada. Com `antes`, parte do treino como estava antes da pergunta "Em qual dos dois?": o
+ * sintoma é gravado nos dois já no toque, e a resposta deixa só no exercício certo (seguranca.dor.dupla).
+ */
+export function gravarSintoma(e: Estado, sintoma: number | Sinal, alvos: number[], antes?: Sessao): Estado {
+  const base = antes && e.sessaoAtual?.id === antes.id ? { ...e, sessaoAtual: antes } : e;
+  const encerra = typeof sintoma !== 'number' || avaliarDor(sintoma).acao === 'encerrar-exercicio';
+  return alvos.reduce((s, k) => {
+    const comNota = typeof sintoma === 'number' ? anotarDor(s, k, sintoma).estado : s;
+    return encerra ? interromperExercicio(comNota, k) : comNota;
+  }, base);
+}
 
 export const interromperExercicio = (e: Estado, i: number) => mudarExercicio(e, i, (x) => ({ ...x, interrompido: true }));
 

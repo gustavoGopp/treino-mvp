@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { gerarPrograma } from '../../src/domain/gerador';
-import { anotarDor, apagarUltimoTreino, comDor, corrigirSerie, descartarSessao, desfazerSerie, iniciarSessao, interromperExercicio, registrarSerie, semSerie, terminarSessao, trocarExercicio } from '../../src/features/treino/acoes';
+import { gravarSintoma, anotarDor, apagarUltimoTreino, comDor, corrigirSerie, descartarSessao, desfazerSerie, iniciarSessao, interromperExercicio, registrarSerie, semSerie, terminarSessao, trocarExercicio } from '../../src/features/treino/acoes';
 import { sugestaoDoExercicio } from '../../src/domain/sessao';
 import { estadoSchema, VERSAO_ESTADO, type Estado } from '../../src/storage/esquema';
 import { PERSONAS } from '../personas';
@@ -100,6 +100,9 @@ describe('o registro que não engana (R5a; seguranca.dor.escala, registro.treino
     expect(comSerie.sessaoAtual!.exercicios[0]).not.toHaveProperty('dorSemSerie');
     // desfazer a única série devolve a nota ao exercício: ela não some com a série
     expect(desfazerSerie(comSerie, 0).sessaoAtual!.exercicios[0]).toMatchObject({ series: [], dorSemSerie: 4 });
+    // com outra série no exercício, a nota passa para ela (31/12/2026: ela sumia com a série desfeita)
+    const duas = anotarDor(registrarSerie(registrarSerie(e, 0, serie), 0, serie), 0, 4).estado;
+    expect(desfazerSerie(duas, 0).sessaoAtual!.exercicios[0]!.series).toEqual([{ ...serie, dor: 4 }]);
     expect(comDor(serie, 4)).toEqual({ ...serie, dor: 4 });
     expect(comDor({ ...serie, dor: 5 }, 4).dor).toBe(5);
     expect(comDor(serie, 0)).toEqual(serie);
@@ -156,5 +159,23 @@ describe('o registro que não engana (R5a; seguranca.dor.escala, registro.treino
     expect(e.historico[0]!.exercicios[0]!.series[0]).toEqual(certa);
     expect(corrigirSerie(e, { sessaoId: id, exIndex: 0, n: 5 }, serie)).toBe(e);
     expect(estadoSchema.parse(e)).toEqual(e);
+  });
+
+  // seguranca.dor.dupla (revisão de 31/12/2026): o sintoma é gravado nos dois no toque, e a resposta deixa só no certo
+  it('gravarSintoma: nos dois enquanto não há resposta, e só no escolhido depois dela', () => {
+    const e = registrarSerie(iniciarSessao(estadoAna(), T0), 0, serie);
+    const antes = e.sessaoAtual!;
+    for (const [sintoma, encerra] of [[7, true], [4, false], ['formigamento', true]] as const) {
+      const nosDois = gravarSintoma(e, sintoma, [0, 1]);
+      expect(nosDois.sessaoAtual!.exercicios.slice(0, 2).map((x) => !!x.interrompido)).toEqual([encerra, encerra]);
+      if (typeof sintoma === 'number') {
+        expect(nosDois.sessaoAtual!.exercicios[0]!.series[0]!.dor).toBe(sintoma);
+        expect(nosDois.sessaoAtual!.exercicios[1]!.dorSemSerie).toBe(sintoma);
+      }
+      const so2 = gravarSintoma(nosDois, sintoma, [1], antes);
+      expect(so2.sessaoAtual!.exercicios[0]).toEqual(antes.exercicios[0]);
+      expect(so2.sessaoAtual!.exercicios[1]).toEqual(nosDois.sessaoAtual!.exercicios[1]);
+      expect(estadoSchema.parse(nosDois)).toEqual(nosDois);
+    }
   });
 });
