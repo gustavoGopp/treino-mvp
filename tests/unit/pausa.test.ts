@@ -13,6 +13,8 @@ import {
 } from '../../src/domain/sessao';
 import type { Inventario } from '../../src/domain/taxonomia/equipamentos';
 import type { Estado } from '../../src/storage/esquema';
+import { fasesDeReadaptacao } from '../../src/domain/gerador';
+import { calibrar } from '../../src/domain/progressao/calibracao';
 import { diaDoTreino, hojeDoEstado, inventarioDoTreino, opcoesDaCarga } from '../../src/features/treino/acoes';
 import { ana, bruno, carla, LOCAIS_DO_BRUNO } from '../personas';
 import { dia, estadoDe, serieTipica, treinar } from './apoio-treino';
@@ -111,12 +113,16 @@ describe('os casos P1 a P9 do T6', () => {
     // Semana 1 da volta: a calibração só desce.
     expect(opcoesDaCarga(e, { id: dia(n), inicio: dia(n) }).soDesce).toBe(true);
 
-    // A volta cai num sábado (dia 33): a semana 1 do bloco é este fim de semana. Depois, semana 2 a partir da segunda.
+    // A volta cai num sábado (dia 33). Desde 31/12/2026, a semana 1 dura 7 dias e uma vez cada treino: não vira na segunda.
     let v = e;
     const supino9 = (exId: string) => (exId === 'supino-reto' ? { carga: { tipo: 'kg' as const, kg: 9 }, reps: 10, rir: 3 } : serieTipica(exId));
     v = treinar(v, n, SUP, 'local-1', supino9);
     v = treinar(v, n + 1, 'inferior-a');
-    const seg = n + 2;
+    expect(hojeDoEstado(v, dia(n + 2))!.semana).toBe(1);
+    v = treinar(v, n + 3, 'superior-b');
+    v = treinar(v, n + 4, 'inferior-b');
+    expect(hojeDoEstado(v, dia(n + 6))!.semana).toBe(1);
+    const seg = n + 7;
     const h2 = hojeDoEstado(v, dia(seg))!;
     expect(h2.semana).toBe(2);
     expect(h2.fase?.regraId).toBe('readaptacao.semana2');
@@ -124,7 +130,7 @@ describe('os casos P1 a P9 do T6', () => {
     expect(h2.dias.find((d) => d.id === SUP)!.exercicios[0]!.rir).toEqual([2, 3]);
     // Depois da 1ª vez no bloco, a carga segue a dupla progressão do bloco (9 kg), e não volta aos 10 kg de antes.
     expect(cargaDeHoje(v, seg, SUP, 'supino-reto').carga).toEqual({ tipo: 'kg', kg: 9 });
-    [0, 1, 3, 4].forEach((k, i) => (v = treinar(v, seg + k, DIAS_BRUNO[(i + 2) % 4]!)));
+    [0, 1, 3, 4].forEach((k, i) => (v = treinar(v, seg + k, DIAS_BRUNO[i]!)));
     const h3 = hojeDoEstado(v, dia(seg + 7))!;
     expect(h3.semana).toBe(3);
     expect(totalSeries(v, seg + 7, SUP)).toBe(28);
@@ -188,6 +194,59 @@ describe('os casos P1 a P9 do T6', () => {
   it('P9: polia na placa 8, 30 dias → 8 × 0,9 = 7,2 → placa 7', () => {
     const n = ULTIMO + 30;
     expect(cargaDeHoje(e, n, SUP, 'puxada-barra-reta').carga).toEqual({ tipo: 'placa', placa: 7 });
+  });
+});
+
+describe('a semana da volta de uma pausa (31/12/2026)', () => {
+  const n = ULTIMO + 22;
+  const voltar = (dias: [number, string][]) => dias.reduce((e, [k, d]) => treinar(e, n + k, d), brunoDuasSemanas());
+  const semana = (e: Estado, k: number) => hojeDoEstado(e, dia(n + k))!.semana;
+
+  it('com um treino por fazer, só passa depois de 14 dias; antes, virava na segunda-feira', () => {
+    const e = voltar([[0, 'superior-a'], [1, 'inferior-a'], [4, 'superior-b']]);
+    expect([1, 7, 13, 14].map((k) => semana(e, k))).toEqual([1, 1, 1, 2]);
+  });
+  it('quem faz o último treino depois do 7º dia passa no dia seguinte', () => {
+    const e = voltar([[0, 'superior-a'], [2, 'inferior-a'], [5, 'superior-b'], [9, 'inferior-b']]);
+    expect([8, 9, 10].map((k) => semana(e, k))).toEqual([1, 1, 2]);
+  });
+  it('a semana 2 conta do 1º treino dela: ficar parado não a gasta', () => {
+    const e = voltar([[0, 'superior-a'], [1, 'inferior-a'], [3, 'superior-b'], [4, 'inferior-b']]);
+    expect([7, 20].map((k) => semana(e, k))).toEqual([2, 2]);
+  });
+  it('vale também para a pausa dita no cadastro, e não para quem começa sem pausa', () => {
+    const { programa } = estadoDe(bruno).programa!;
+    const deVolta = { ...programa, fases: fasesDeReadaptacao({ reducao: 0.1, calibrar: false }) };
+    const h = treinar(estadoDe(bruno), 6, 'superior-a').historico; // um domingo
+    expect(hojeNoPrograma(deVolta, h, dia(7)).semana).toBe(1);
+    expect(hojeNoPrograma(programa, h, dia(7)).semana).toBe(2);
+  });
+});
+
+describe('na volta de uma pausa, parar antes (31/12/2026)', () => {
+  const alvo = { reps: [8, 12] as [number, number], rir: [3, 4] as [number, number] };
+  const op = opcoesCarga('supino-reto', bruno.inventario);
+  const kg10 = { tipo: 'kg' as const, kg: 10 };
+
+  it('15 repetições sem sobrar nenhuma: pede para parar antes, e a carga fica', () => {
+    expect(calibrar({ carga: kg10, reps: 15, rir: 0 }, alvo, op, { voltaDePausa: true })).toMatchObject({ acao: 'manter', proxima: kg10, motivo: 'Pare antes na próxima: deixe 3 a 4 sobrando.' });
+    expect(calibrar({ carga: kg10, reps: 15, rir: 0 }, alvo, op).motivo).toMatch(/^Carga certa/);
+  });
+  it('a pesada demais continua descendo, e quem deixou o pedido segue como antes', () => {
+    expect(calibrar({ carga: kg10, reps: 4, rir: 0 }, alvo, op, { voltaDePausa: true }).acao).toBe('descer');
+    expect(calibrar({ carga: kg10, reps: 10, rir: 3 }, alvo, op, { voltaDePausa: true }).motivo).toMatch(/^Carga certa/);
+  });
+  it('o treino feito até o fim na volta não conta para subir; o feito com a reserva pedida conta', () => {
+    const n = ULTIMO + 22;
+    const nove = { tipo: 'kg' as const, kg: 9 };
+    const depois = (rir: number) => {
+      let v = brunoDuasSemanas();
+      const serie = (reps: number, sobra: number) => (exId: string) => (exId === 'supino-reto' ? { carga: nove, reps, rir: sobra } : serieTipica(exId));
+      [0, 1, 3, 4, 7, 8, 10, 11].forEach((k, i) => (v = treinar(v, n + k, DIAS_BRUNO[i % 4]!, 'local-1', serie(15, i < 4 ? rir + 1 : rir))));
+      return cargaDeHoje(v, n + 14, 'superior-a', 'supino-reto').sug.acao;
+    };
+    expect(depois(2)).toBe('subir');
+    expect(depois(0)).toBe('manter');
   });
 });
 
@@ -268,7 +327,7 @@ describe('propriedades das pausas', () => {
         const hoje = hojeNoPrograma(prog, h, dia(n));
         if (hoje.bloco.inicio === antes.inicio) expect(hoje.semana).toBeGreaterThanOrEqual(antes.semana);
         else expect(hoje.semana).toBe(1);
-        expect(hoje.semana).toBe(semanaDoPrograma(h, dia(n)));
+        expect(hoje.semana).toBe(semanaDoPrograma(h, dia(n), 0, prog));
         h.push(sessaoEm(n));
         antes = { inicio: blocoAtual(h, dia(n, 12)).inicio, semana: hoje.semana };
       }

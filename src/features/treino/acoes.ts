@@ -4,19 +4,22 @@ import { DOR } from '../../domain/regras';
 import { alertaPendente, hojeDaSessao, hojeNoPrograma, opcoesDeHoje, parouPorSeguranca, proximoDia, type Hoje, type OpcoesSugestao, type Sessao } from '../../domain/sessao';
 import { comHalterMaisPesado, type Inventario } from '../../domain/taxonomia/equipamentos';
 import { avaliarDor, type Sinal } from '../../domain/triagem';
-import { comInventario, localDoPrograma, localDoTreino, localPorId, perfilDe, type Estado } from '../../storage/esquema';
+import { comInventario, localDoPrograma, localDoTreino, localPorId, perfilDe, programaDe, type Estado } from '../../storage/esquema';
 
 // Ações sobre o treino em andamento (estado → estado). Puras: quem chama passa a data de agora e o fuso do aparelho.
 
 /** A prescrição de hoje no programa salvo (bloco, semana, volta de pausa, semana leve). */
 export function hojeDoEstado(e: Estado, agora: string, fusoMin = 0): Hoje | null {
-  if (!e.programa) return null;
-  return hojeNoPrograma(e.programa.programa, e.historico, agora, { fusoMin, ...(e.semanaLeve ? { semanaLeve: e.semanaLeve } : {}) });
+  const programa = programaDe(e);
+  if (!programa) return null;
+  return hojeNoPrograma(programa, e.historico, agora, { fusoMin, ...(e.semanaLeve ? { semanaLeve: e.semanaLeve } : {}) });
 }
 
 /** A prescrição de uma sessão, refeita com o histórico de antes dela. */
-export const hojeDoTreino = (e: Estado, s: Pick<Sessao, 'id' | 'inicio' | 'semanaLeve'>, fusoMin = 0): Hoje | null =>
-  e.programa ? hojeDaSessao(e.programa.programa, e.historico, s, fusoMin) : null;
+export const hojeDoTreino = (e: Estado, s: Pick<Sessao, 'id' | 'inicio' | 'semanaLeve'>, fusoMin = 0): Hoje | null => {
+  const programa = programaDe(e);
+  return programa ? hojeDaSessao(programa, e.historico, s, fusoMin) : null;
+};
 
 /**
  * O dia de um treino no local escolhido (local.treino-do-dia): no local do programa, o dia do programa; em outro
@@ -170,6 +173,50 @@ export function gravarSintoma(e: Estado, sintoma: number | Sinal, alvos: number[
     const comNota = typeof sintoma === 'number' ? anotarDor(s, k, sintoma).estado : s;
     return encerra ? interromperExercicio(comNota, k) : comNota;
   }, base);
+}
+
+/** A dor de um exercício antes da 1ª nota de agora, e as notas dadas desde então: é o que "Errei a nota" desfaz. */
+export type NotasDeAgora = { exId: string; dores: (number | undefined)[]; dorSemSerie?: number; interrompido?: true; notas: number[]; ate: number };
+
+/** Por quanto tempo "Errei a nota" fica na tela ([opinião] do projeto; aprovado pelo Gustavo em 31/12/2026). */
+export const MINUTOS_PARA_CORRIGIR_A_NOTA = 15;
+
+/** Junta uma nota às de agora. `x`: o exercício como estava antes dela; `agora`: em milissegundos. */
+export const juntarNota = (antes: NotasDeAgora | undefined, x: ExercicioDaSessao, nota: number, agora: number): NotasDeAgora =>
+  antes && antes.ate > agora && antes.exId === x.exId && antes.dores.length === x.series.length
+    ? { ...antes, notas: [...antes.notas, nota] }
+    : {
+        exId: x.exId,
+        dores: x.series.map((s) => s.dor),
+        ...(x.dorSemSerie !== undefined ? { dorSemSerie: x.dorSemSerie } : {}),
+        ...(x.interrompido ? { interrompido: true as const } : {}),
+        notas: [nota],
+        ate: agora + MINUTOS_PARA_CORRIGIR_A_NOTA * 60_000,
+      };
+
+/**
+ * "Errei a nota": tira a maior das notas de agora (a que vale) e deixa as outras. O exercício encerrado por ela reabre,
+ * a não ser que outra nota ou uma parada de antes ainda o encerre. O que não é dor (as séries, a carga) não muda.
+ */
+export function desfazerNota(e: Estado, i: number, n: NotasDeAgora): { estado: Estado; restam: number[] } {
+  const maior = Math.max(...n.notas);
+  const restam = n.notas.filter((x) => x !== maior);
+  const x = e.sessaoAtual?.exercicios[i];
+  if (!x || x.exId !== n.exId || x.series.length !== n.dores.length) return { estado: e, restam: n.notas };
+  const limpo = mudarExercicio(e, i, ({ dorSemSerie: _d, interrompido: _i, ...y }) => {
+    void _d;
+    void _i;
+    return {
+      ...y,
+      series: y.series.map(({ dor: _, ...s }, k) => {
+        void _;
+        return n.dores[k] === undefined ? s : { ...s, dor: n.dores[k] };
+      }),
+      ...(n.dorSemSerie !== undefined ? { dorSemSerie: n.dorSemSerie } : {}),
+      ...(n.interrompido ? { interrompido: true as const } : {}),
+    };
+  });
+  return { estado: restam.length ? gravarSintoma(limpo, Math.max(...restam), [i]) : limpo, restam };
 }
 
 export const interromperExercicio = (e: Estado, i: number) => mudarExercicio(e, i, (x) => ({ ...x, interrompido: true }));

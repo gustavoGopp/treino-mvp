@@ -126,7 +126,7 @@ test('no guia aberto pelo treino, "Senti algo" volta ao treino com a folha de se
   await page.getByRole('button', { name: 'Senti algo' }).click();
   await expect(page).toHaveURL(/\/treino$/);
   await expect(page.getByRole('dialog', { name: 'O que você sentiu?' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Senti algo' }).getByRole('button', { name: 'Dor, pressão ou aperto no peito' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Senti algo' }).getByRole('button', { name: 'Tontura, dor no peito, falta de ar ou coração irregular' })).toBeVisible();
 });
 
 // Pacote D4 (23/11/2026): o guia baixa só o texto do exercício aberto, não os de todos. Se esse arquivo não baixa (sem

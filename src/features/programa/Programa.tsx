@@ -9,7 +9,7 @@ import { avaliarTriagem, CUIDADOS_PRESSAO, efeitoDaDor } from '../../domain/tria
 import { EFEITO_DA_DOR, NOME_ARTICULACAO } from '../onboarding/articulacoes';
 import { proximoDia, treinoFeito } from '../../domain/sessao';
 import { linkDoGuia } from '../guia/link';
-import { inventarioPrincipal, localDoPrograma, localDoTreino, perfilDe, primeiroPassoPendente, type Estado } from '../../storage/esquema';
+import { inventarioPrincipal, localDoPrograma, localDoTreino, perfilDe, primeiroPassoPendente, programaDe, type Estado } from '../../storage/esquema';
 import { kitTipicoDe } from '../../domain/taxonomia/atalhos';
 import { alternarPreferencia, confirmarAvaliacaoDoAlerta, diaDoTreino, hojeDoEstado, iniciarSessao } from '../treino/acoes';
 import { alertaPendente } from '../../domain/sessao';
@@ -296,7 +296,7 @@ export function Programa() {
     : faseDeHoje.regraId === 'iniciante.fase-aprendizado'
       ? 'Começo leve: menos séries nas 2 primeiras semanas.'
       : faseDeHoje.fatorSeries <= 0.6
-        ? 'Volta leve: cerca de metade das séries nesta semana.'
+        ? 'Volta leve: cerca de metade das séries nesta semana, para o corpo se readaptar.'
         : 'Volta leve: menos séries nesta semana.';
 
   return (
@@ -349,8 +349,9 @@ export function Programa() {
           {mostrarVolta ? (
             <Volta
               m={volta}
+              porQueLeve={comecoLeve}
               dia={diaDoPrograma}
-              normal={salvo.dias.find((d) => d.id === diaDoPrograma.id) ?? diaDoPrograma}
+              normal={programaDe(estado)!.dias.find((d) => d.id === diaDoPrograma.id) ?? diaDoPrograma}
               respondida={respondeuDepoisDoUltimoTreino(estado.respostas?.voltaLongaEm, estado.historico)}
               refazer={() => {
                 atualizar((s) => ({ ...s, respostas: { ...s.respostas, voltaLongaEm: agoraIso() } }));
@@ -528,6 +529,7 @@ const respondeuDepoisDoUltimoTreino = (em: string | undefined, historico: Estado
  */
 function Volta({
   m,
+  porQueLeve,
   dia,
   normal,
   respondida,
@@ -535,6 +537,8 @@ function Volta({
   agoraNao,
 }: {
   m: MensagemDeVolta;
+  /** A linha da semana leve da volta, com o motivo; ausente na pausa de 14 a 20 dias. */
+  porQueLeve: string | null;
   dia: DiaPrograma;
   normal: DiaPrograma;
   respondida: boolean;
@@ -566,6 +570,7 @@ function Volta({
           <dd>{faixaPorExtenso(rir)} repetições</dd>
         </div>
       </dl>
+      {porQueLeve && <p className="ajuda comeco-leve">{porQueLeve}</p>}
       {m.refazerNivel && !respondida && (
         <div className="opcoes linha">
           <button type="button" className="btn sec pequeno" onClick={refazer}>

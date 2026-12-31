@@ -421,7 +421,7 @@ test.describe('"Senti algo" na dupla', () => {
     await page.keyboard.press('Escape');
     await expect(page.getByText('Exercício encerrado.')).toBeVisible();
     expect(await encerrados(page)).toEqual(['goblet', 'supino-reto']);
-    await sentir(page, 'Dor, pressão ou aperto no peito');
+    await sentir(page, 'Tontura, dor no peito, falta de ar ou coração irregular');
     await expect(page).toHaveURL(/\/treino\/fim/);
   });
 
@@ -440,7 +440,7 @@ test.describe('"Senti algo" na dupla', () => {
   test('o que encerra o treino encerra com um toque, sem pergunta', async ({ page }) => {
     await comecar(page, semanas(0));
     await serie(page);
-    await sentir(page, 'Dor, pressão ou aperto no peito');
+    await sentir(page, 'Tontura, dor no peito, falta de ar ou coração irregular');
     await expect(page).toHaveURL(/\/treino\/fim/);
     await expect(qual(page)).toHaveCount(0);
   });

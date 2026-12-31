@@ -772,7 +772,6 @@ O que foi feito está no devlog e em `revisoes/melhorias/d3-conferencia/README.m
 ## Pontas da cópia segura (31/12/2026)
 
 - **Do lado do Gustavo:** mandar uma cópia e trazê-la de volta num iPhone e num Android de verdade (os testes usam um compartilhar de mentira).
-- **Do lado do Gustavo:** o sim para a frase nova dos termos: "A cópia só sai do aparelho quando você a manda, para onde você escolher. Quem mantém o app não a recebe."
 
 ## Da entrega de segurança (31/12/2026)
 

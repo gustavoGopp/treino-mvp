@@ -2839,3 +2839,15 @@ A nota de dor, as quedas do drop set e a marca de "acertando o peso" ficam na s�
 **A revisão independente** não achou nada grave; os quatro achados médios foram consertados. Falta testar num iPhone e num Android de verdade.
 
 **Rascunho de post.** "Meu app de treino não tem login nem nuvem. Aí veio a pergunta: e se o celular sumir? A resposta foi usar o que a pessoa já tem: no fim do treino, um toque manda a cópia para o Drive ou o WhatsApp dela. Nenhum servidor meu vê o arquivo."
+
+## A segurança do treino (31/12/2026)
+
+**De onde veio.** As avaliações de 31/12 acharam cinco lugares em que o app dizia uma coisa e fazia outra: pedia esforço moderado a quem tem pressão alta e prescrevia série até a falha; dizia que a nota de dor corrigida valia, e não valia. O Gustavo aprovou as nove mudanças com antes e depois (`revisoes/seguranca-do-treino`).
+
+**O que mudou para quem usa.** Com dor de 3 a 5, a próxima série já vem mais leve. A nota errada se desfaz. Os sinais do coração são um botão só, no topo de "Senti algo". Quem volta de uma pausa não pula mais a semana leve. Com pressão alta controlada, o treino nunca pede menos de 2 sobrando.
+
+![A segurança no celular](revisoes/seguranca-do-treino/feito-celular.png)
+
+**Decisões.** O cuidado da pressão alta vale na leitura do programa, sem mudar o que está guardado. As regras novas são consenso, e nenhum profissional de saúde revisou os textos.
+
+**Rascunho de post.** "Meu app de treino pedia para anotar a dor e, na série seguinte, sugeria a mesma carga. Agora ele já abre com menos peso. Regra de segurança que mora só num aviso não é regra."

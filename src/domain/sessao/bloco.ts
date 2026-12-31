@@ -85,12 +85,32 @@ export function blocoAtual(historico: Sessao[], hojeIso: string, fusoMin = 0): B
 /**
  * Semana do programa (readaptacao.durante-uso; decisão 3 do T6): as semanas de segunda a domingo com treino desde o
  * início do bloco, contando a de hoje. Uma semana sem treino não avança o programa.
+ *
+ * Na volta de uma pausa de 21 dias ou mais (com o `programa`), as semanas 1 e 2 não seguem a segunda-feira (31/12/2026):
+ * cada uma dura 7 dias e uma vez cada treino do programa, ou 14 dias, o que vier primeiro, contados do 1º treino dela.
+ * Antes, quem voltava num domingo pulava a semana mais leve no dia seguinte.
  */
-export function semanaNoBloco(bloco: Bloco, hojeIso: string, fusoMin = 0): number {
-  const hoje = semanaLocal(diaLocal(hojeIso, fusoMin));
-  const antes = new Set(bloco.treinos.map((s) => semanaLocal(diaLocal(s.inicio, fusoMin))).filter((w) => w < hoje));
-  return antes.size + 1;
+export function semanaNoBloco(bloco: Bloco, hojeIso: string, fusoMin = 0, programa?: Pick<Programa, 'dias' | 'fases'>): number {
+  const hoje = diaLocal(hojeIso, fusoMin);
+  let treinos = bloco.treinos.map((s) => ({ dia: diaLocal(s.inicio, fusoMin), diaId: s.diaId }));
+  let volta = 0;
+  if (programa && voltaDePausa(programa, bloco)) {
+    const { diasMin, diasMax, semanas } = READAPTACAO.passoDaVolta;
+    for (; volta < semanas; volta++) {
+      const inicio = treinos[0]?.dia;
+      if (inicio === undefined) return volta + 1;
+      const feitos = programa.dias.map((d) => treinos.find((t) => t.diaId === d.id)?.dia ?? Infinity);
+      const fim = Math.min(inicio + diasMax, Math.max(inicio + diasMin, Math.max(...feitos) + 1));
+      if (hoje < fim) return volta + 1;
+      treinos = treinos.filter((t) => t.dia >= fim);
+    }
+  }
+  const antes = new Set(treinos.map((t) => semanaLocal(t.dia)).filter((w) => w < semanaLocal(hoje)));
+  return volta + antes.size + 1;
 }
+
+/** O bloco é a volta de uma pausa de 21 dias ou mais: a detectada no uso ou, no 1º bloco, a dita no cadastro. */
+const voltaDePausa = (programa: Pick<Programa, 'fases'>, bloco: Bloco) => bloco.pausaDias !== undefined || programa.fases.some((f) => f.regraId === 'readaptacao.semana1');
 
 /** As fases do bloco: no 1º, as do programa (a pausa dita no cadastro); num bloco aberto por pausa, a volta gradual. */
 export const fasesDoBloco = (programa: Programa, bloco: Bloco): Fase[] =>
@@ -156,6 +176,8 @@ export type Hoje = {
   dias: DiaPrograma[];
   /** Quantas semanas do começo do bloco pedem mais reserva (aprendizado, volta de pausa). */
   semanasDeReserva?: number;
+  /** Na volta de uma pausa de 21 dias ou mais: a menor reserva pedida em cada semana leve (readaptacao.semana1 e semana2). */
+  reservaDaVolta?: number[];
   /** Quem disse no cadastro que vinha de 2 semanas paradas: o número de dias do programa (readaptacao.gatilho). */
   voltaDoCadastro?: number;
   /** O nível do programa (progressao.estagnacao: a janela do aviso de "sem melhora"); ausente no programa antigo. */
@@ -174,7 +196,7 @@ export function hojeNoPrograma(
 ): Hoje {
   const fuso = opcoes.fusoMin ?? 0;
   const bloco = blocoAtual(historico, hojeIso, fuso);
-  const semana = semanaNoBloco(bloco, hojeIso, fuso);
+  const semana = semanaNoBloco(bloco, hojeIso, fuso, programa);
   const fases = fasesDoBloco(programa, bloco);
   const daSemana = faseNaSemana(fases, semana);
   // as semanas do começo em que uma fase muda a reserva; as fases vêm em ordem, da semana 1 em diante
@@ -195,6 +217,7 @@ export function hojeNoPrograma(
     rirMais1,
     dias,
     ...(semanasDeReserva ? { semanasDeReserva } : {}),
+    ...(voltaDePausa(programa, bloco) ? { reservaDaVolta: fases.flatMap((f) => (f.rir ? [f.rir[0]] : [])) } : {}),
     ...(bloco.pausaDias === undefined && programa.fases.some((f) => f.regraId === 'readaptacao.gatilho') ? { voltaDoCadastro: programa.dias.length } : {}),
     ...(programa.nivel ? { nivel: programa.nivel } : {}),
   };

@@ -49,16 +49,24 @@ const texto = (c: Carga) => textoDaCargaSimples(c) ?? 'o próximo degrau';
 export const CARGA_NAO_SOBE = 'Hoje a carga não sobe. Mantenha.';
 
 /**
+ * Na volta de uma pausa, a série parou com menos sobrando do que o pedido (readaptacao.semana1). TEXTO DE SEGURANÇA,
+ * aprovado pelo Gustavo em 31/12/2026: só muda com a revisão dele.
+ */
+export const pareAntes = ([a, b]: Alvo['rir']) => `Pare antes na próxima: deixe ${a} a ${b} sobrando.`;
+
+/**
  * Próxima carga a partir de uma série de calibração. `soDesce`: semana 1 da volta de uma pausa, em que a calibração
  * não sobe (a volta existe para evitar dano). A dor (seguranca.dor.escala) é tratada antes, por quem chama.
  */
-export function calibrar(s: Pick<SerieRegistrada, 'carga' | 'reps' | 'rir'>, alvo: Alvo, o: OpcoesCarga, opcoes: { soDesce?: boolean | 'parada' } = {}): ResultadoCalibracao {
+export function calibrar(s: Pick<SerieRegistrada, 'carga' | 'reps' | 'rir'>, alvo: Alvo, o: OpcoesCarga, opcoes: { soDesce?: boolean | 'parada'; voltaDePausa?: boolean } = {}): ResultadoCalibracao {
   const regraId = r('progressao.calibracao');
   const c = s.carga;
   const rr = s.reps + s.rir;
   const a = alvoDaCalibracao(alvo);
   const manter = (motivo: string, perto: boolean): ResultadoCalibracao => ({ acao: 'manter', proxima: c, perto, motivo, regraId });
 
+  // na volta de uma pausa, quem passou da reserva pedida não ouve "carga certa" nem sobe; a pesada demais ainda desce
+  if (opcoes.voltaDePausa && s.rir < alvo.rir[0] && (noPerto(rr, alvo) || rr >= a)) return manter(pareAntes(alvo.rir), noPerto(rr, alvo));
   if (noPerto(rr, alvo)) return manter('Carga certa para a faixa: mantenha nas próximas séries.', true);
 
   if (rr < a) {

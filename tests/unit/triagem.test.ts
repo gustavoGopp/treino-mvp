@@ -58,7 +58,7 @@ describe('dor e sinais de alerta', () => {
     expect(avaliarDor(4, false, false).acao).toBe('ajustar');
   });
   it('sinais cardiovasculares encerram a sessão e citam o SAMU', () => {
-    const s = avaliarSinal('peito');
+    const s = avaliarSinal('coracao');
     expect(s.acao).toBe('encerrar-sessao');
     expect(s.mensagem).toContain('192');
     expect(avaliarSinal('formigamento').acao).toBe('encerrar-exercicio');
