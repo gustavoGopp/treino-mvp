@@ -1,6 +1,26 @@
-# A dupla conduzida: regras e telas antes do código
+# A dupla conduzida
 
-31/12/2026. É a 2ª entrega da ordem escolhida na sessão de ideias (`docs/revisoes/ideias-2026-12`). **Falta o sim do Gustavo.** Nada está construído: as telas são desenhos sobre o app real, com pessoa e números fictícios.
+31/12/2026. É a 2ª entrega da ordem escolhida na sessão de ideias (`docs/revisoes/ideias-2026-12`). **Aprovada pelo Gustavo em 31/12/2026 ("Construir tudo"): as telas, as regras A e B e o texto "Em qual dos dois?".** Construída no mesmo dia; o que saiu diferente do desenho está em "Como ficou".
+
+## Como ficou
+
+![A rodada, o descanso, a pergunta e a lista, no celular](feito-celular.png)
+
+![No computador](feito-computador.png)
+
+As fotos são do app, com uma pessoa fictícia.
+
+| Diferente do desenho | Por quê |
+|---|---|
+| O descanso mantém "Série 2 feita" e "Mudar", em vez de "Começar a rodada 2" | o botão novo pediria um toque a mais por rodada; dar trabalho para registrar é uma das queixas do dono |
+| Existe "Fazer em dupla" | desfaz um "Fazer separado" tocado sem querer |
+| Na dupla, as séries feitas mostram só carga × repetições (o "sobrando" continua ao abrir a série) | cabem numa linha, e "Série feita" fica à vista até o fim |
+| Em tela de até 700 px de altura, a linha "Última vez" some na dupla | o mesmo motivo; medido em quatro tamanhos de celular |
+| Por 1 segundo depois de salvar, "Série feita" não responde | os dois botões ficam no mesmo lugar, e um toque duplo registraria o outro exercício |
+
+Também consertado, porque a dupla passava por ali: a última série do treino, salva pela tela do descanso, deixava um descanso correndo sem nada a seguir.
+
+O resto deste documento é a proposta aprovada, com os desenhos de antes do código.
 
 ## O problema
 

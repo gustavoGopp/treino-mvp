@@ -2798,3 +2798,28 @@ A nota de dor, as quedas do drop set e a marca de "acertando o peso" ficam na s�
 **A revisão independente achou três defeitos graves**, consertados com um teste cada: a meta sumia para sempre depois de uma pausa, a tela pedia mais repetições com dor anotada no mesmo treino, e a regra B contava treinos que não podia (dor, semana leve, alerta, volta de pausa). Também veio dela o teste que faz o que a tela promete, em 6.000 históricos sorteados, e confere se a carga sobe mesmo. Na segunda rodada, ela achou um quarto, que já existia antes: a dor anotada na semana leve era esquecida no fim dela, e a carga subia. A lista inteira está em `revisoes/carga-com-motivo`.
 
 **Peso do app.** O código da meta e da notícia fica fora do pacote inicial: a primeira versão passava do limite por 0,6 kB (`tests/e2e/orcamento.spec.ts`), e os limites não mudaram.
+
+## A dupla conduzida (31/12/2026)
+
+**De onde veio.** Quando o treino não cabe no tempo, o programa junta dois exercícios: faz um, faz o outro, descansa. A tela não conduzia isso e mandava descansar depois de cada série. Entre 14.482 programas de pessoas fictícias, 39% das pessoas têm dupla em algum dia, e 32% desses dias passavam mais de 10% do tempo pedido. O Gustavo aprovou as telas, os exemplos e as duas regras antes do código (`revisoes/dupla-conduzida`).
+
+**O que mudou para quem usa**
+
+| | Antes | Depois |
+|---|---|---|
+| Salvou a 1ª série do 1º | descanso inteiro | o 2º exercício já na tela, sem descanso |
+| Fechou a rodada | — | um descanso, e "rodada 2 de 3" |
+| Um tem mais séries | — | as que sobram vão sozinhas |
+| Aparelho ocupado | — | "Fazer separado", só neste treino |
+| Nunca fez um dos dois | — | hoje, um de cada vez |
+| Dor no meio da dupla | anotada no exercício aberto | "Em qual dos dois?" |
+| Lista do programa | "bi-set", escondido na folha | os dois juntos: "Dupla · faça os dois e descanse" |
+
+![A dupla no celular](revisoes/dupla-conduzida/feito-celular.png)
+
+**Decisões**
+- Regras `tempo.superserie.primeira-vez` e `seguranca.dor.dupla`: consenso, escolhas do projeto, sem estudo que as teste. `tempo.superserie` continua com o selo moderada.
+- A pergunta "Em qual dos dois?" vem depois do sintoma. O que encerra o treino encerra com um toque.
+- Quem fecha a pergunta sem responder tem a dor anotada nos dois.
+- O programa gerado e o formato dos dados guardados não mudam. O que foi separado ou pulado vale só enquanto a aba do treino está aberta.
+- O tempo a menos é estimado pelo modelo do app, e não cronometrado. O preço da dupla é mais cansaço (`zhang2025`).
