@@ -2820,6 +2820,8 @@ A nota de dor, as quedas do drop set e a marca de "acertando o peso" ficam na s�
 **Decisões**
 - Regras `tempo.superserie.primeira-vez` e `seguranca.dor.dupla`: consenso, escolhas do projeto, sem estudo que as teste. `tempo.superserie` continua com o selo moderada.
 - A pergunta "Em qual dos dois?" vem depois do sintoma. O que encerra o treino encerra com um toque.
-- Quem fecha a pergunta sem responder tem a dor anotada nos dois.
+- Quem fecha a pergunta sem responder, ou sai do app, tem a dor anotada nos dois: ela é guardada no toque, e a resposta tira do outro.
 - O programa gerado e o formato dos dados guardados não mudam. O que foi separado ou pulado vale só enquanto a aba do treino está aberta.
 - O tempo a menos é estimado pelo modelo do app, e não cronometrado. O preço da dupla é mais cansaço (`zhang2025`).
+
+**A revisão independente achou um defeito grave:** quem saía da tela com a pergunta "Em qual dos dois?" aberta perdia a dor, e o treino seguinte pedia mais repetições. Achou também que "Desfazer a última série" podia tirar a série errada e que, com os dois encerrados, só um ganhava a oferta de alternativa. Todos foram consertados com um teste cada. Em 60.000 treinos sorteados, ela não achou laço, queda nem exercício escondido.

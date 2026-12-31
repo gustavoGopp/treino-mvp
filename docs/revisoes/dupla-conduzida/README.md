@@ -18,7 +18,17 @@ As fotos são do app, com uma pessoa fictícia.
 | Em tela de até 700 px de altura, a linha "Última vez" some na dupla | o mesmo motivo; medido em quatro tamanhos de celular |
 | Por 1 segundo depois de salvar, "Série feita" não responde | os dois botões ficam no mesmo lugar, e um toque duplo registraria o outro exercício |
 
-Também consertado, porque a dupla passava por ali: a última série do treino, salva pela tela do descanso, deixava um descanso correndo sem nada a seguir.
+**A revisão independente** (quem revisou não escreveu o código) achou estes defeitos na primeira versão. Cada um virou teste:
+
+| O que falhava | Agora |
+|---|---|
+| **Grave:** quem saía da tela com "Em qual dos dois?" aberta perdia a dor, e o treino seguinte pedia mais | a dor é guardada nos dois já no toque; a resposta tira do outro |
+| "Desfazer a última série" tirava a série errada quando a pessoa invertia a ordem | tira a última de verdade, e o botão diz de qual exercício |
+| Com os dois encerrados, só um ganhava a oferta de alternativa | as duas, uma depois da outra |
+| Pular ou separar no meio da rodada tirava o descanso | volta ao exercício que já começou, com o descanso dele |
+| "Senti algo" ficava fora de alcance durante a pergunta | continua ao alcance |
+
+Também consertados, porque a dupla passava por ali: "Desfazer" uma série com dor apagava a nota, se havia outra série no exercício; e a última série do treino, salva pela tela do descanso, deixava um descanso correndo sem nada a seguir.
 
 O resto deste documento é a proposta aprovada, com os desenhos de antes do código.
 
