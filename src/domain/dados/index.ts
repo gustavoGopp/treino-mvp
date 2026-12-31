@@ -39,6 +39,14 @@ export type EntradaLembrete = {
   agora: string;
 };
 
+/** dados.copia: quantos treinos terminados a última cópia não tem (todos, se nunca houve cópia). */
+export function treinosSemCopia(fins: (string | undefined)[], ultimaCopia: string | undefined, agora: string): number {
+  const t = ultimaCopia ? Date.parse(ultimaCopia) : NaN;
+  // data ilegível ou no futuro (relógio adiantado) não prova nada: conta todos
+  const corte = Number.isNaN(t) || t > Date.parse(agora) ? Number.NEGATIVE_INFINITY : t;
+  return fins.filter((f) => f && Date.parse(f) > corte).length;
+}
+
 /**
  * dados.copia: lembrar de exportar quando há 3 ou mais treinos terminados depois da última cópia (ou desde o começo) e
  * a cópia tem mais de 7 dias (ou nunca houve). "Agora não" esconde por 7 dias.
@@ -46,11 +54,10 @@ export type EntradaLembrete = {
 export function lembrarCopia({ ultimaCopia, adiadoEm, fins, agora }: EntradaLembrete): boolean {
   const adiado = diasDesde(adiadoEm, agora);
   if (adiado !== null && adiado < DIAS_PARA_LEMBRAR) return false;
-  const copia = diasDesde(ultimaCopia, agora);
+  const futura = !!ultimaCopia && Date.parse(ultimaCopia) > Date.parse(agora);
+  const copia = futura ? null : diasDesde(ultimaCopia, agora);
   if (copia !== null && copia < DIAS_PARA_LEMBRAR) return false;
-  const corte = ultimaCopia ? Date.parse(ultimaCopia) : Number.NEGATIVE_INFINITY;
-  const depois = fins.filter((f) => f && Date.parse(f) > corte).length;
-  return depois >= TREINOS_PARA_LEMBRAR;
+  return treinosSemCopia(fins, ultimaCopia, agora) >= TREINOS_PARA_LEMBRAR;
 }
 
 export type Navegador = {

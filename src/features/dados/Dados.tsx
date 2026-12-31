@@ -1,12 +1,14 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { textoUltimaCopia } from '../../domain/dados';
-import { importarJson } from '../../storage/arquivo';
+import type { Estado } from '../../storage/esquema';
+import { lerCopia, type CopiaLida } from '../../storage/arquivo';
 import { consultarPersistencia, lerBruto, lerIlegivel } from '../../storage/idb';
 import { AvisoSalvar } from '../app/avisos';
 import { baixarCopia } from '../app/copia';
+import { AVISO_DA_COPIA, guardarCopia, podeMandarCopia, RESPOSTA_DA_COPIA } from '../app/mandarCopia';
 import { agoraIso, useApp } from '../app/estado';
-import { apagarLocal, apagarTodosLocais, dataCurta, lerLocal, LOCAL } from '../app/local';
+import { apagarLocal, apagarTodosLocais, dataCurta, gravarLocal, lerLocal, LOCAL } from '../app/local';
 import { AvisarProblema, TextoAvisoCurto, TextoFotoCurto } from '../app/privacidade';
 import { AVISO_CHAVE, avisoDisponivel, desligarAviso, estadoDoAviso, ligarAviso } from '../treino/aviso';
 import { Icone } from '../app/icones';
@@ -32,6 +34,8 @@ export function Dados() {
   const [folha, setFolha] = useState<'estilo' | 'guardar' | 'trazer' | 'foto' | 'aviso' | 'apagar' | null>(null);
   const [aviso, setAviso] = useState(estadoDoAviso);
   const [nomeArquivo, setNomeArquivo] = useState('');
+  const [copiaLida, setCopiaLida] = useState<CopiaLida | null>(null);
+  const [mandar] = useState(podeMandarCopia);
   const [ultimaCopia, setUltimaCopia] = useState(() => lerLocal(LOCAL.ultimaCopia));
   const [fotoEm, setFotoEm] = useState(() => lerLocal(LOCAL.fotoConsentimento));
   const [consultada, setConsultada] = useState<boolean | null>(null);
@@ -69,7 +73,18 @@ export function Dados() {
     baixarCopia(estado);
     setUltimaCopia(lerLocal(LOCAL.ultimaCopia));
     setErro('');
-    setMsg('Arquivo exportado. Guarde-o num lugar seguro: ele tem seus dados de saúde.');
+    setMsg(RESPOSTA_DA_COPIA.baixada);
+  };
+
+  /** Pelo compartilhar do celular. Quem desiste no meio continua na folha. */
+  const mandarCopia = async () => {
+    const d = await guardarCopia(estado);
+    if (d === 'cancelada') setMsg('A cópia não foi mandada.');
+    if (d === 'cancelada' || d === 'aberta') return;
+    setUltimaCopia(lerLocal(LOCAL.ultimaCopia));
+    setErro('');
+    setMsg(RESPOSTA_DA_COPIA[d]);
+    setFolha(null);
   };
 
   const exportarNaoLido = async () => {
@@ -80,7 +95,7 @@ export function Dados() {
         setErro('Não há dados antigos guardados neste aparelho.');
         return;
       }
-      baixarCopia(bruto);
+      baixarCopia(bruto, new Date(), false);
       setErro('');
       setMsg('Arquivo exportado com os dados que o app não conseguiu ler. Guarde-o: ele tem seus dados de saúde.');
     } catch {
@@ -88,25 +103,40 @@ export function Dados() {
     }
   };
 
-  /** Devolve true quando importou (a folha fecha e a mensagem aparece na página). */
-  const importar = async () => {
-    const f = arquivo.current?.files?.[0];
-    if (!f) {
-      setErro('Escolha um arquivo exportado pelo treino-mvp.');
-      return false;
-    }
-    const r = importarJson(await f.text());
-    if (!r.ok) {
-      setMsg('');
-      setErro(`Não foi possível importar. ${r.erro} Seus dados atuais não foram alterados.`);
-      return false;
-    }
-    substituir(r.estado);
+  /** Lê o arquivo escolhido e mostra o que ele traz, sem trocar nada ainda. */
+  const escolher = async (f: File | undefined) => {
+    setNomeArquivo(f?.name ?? '');
+    setCopiaLida(null);
     setErro('');
+    if (!f) return;
+    let r: ReturnType<typeof lerCopia>;
+    try {
+      r = lerCopia(await f.text());
+    } catch {
+      r = { ok: false, erro: 'Não deu para ler o arquivo.' };
+    }
+    if (arquivo.current?.files?.[0] !== f) return; // a pessoa já escolheu outro, ou fechou a folha
+    if (r.ok) setCopiaLida(r);
+    else setErro(`Não foi possível importar. ${r.erro} Seus dados atuais não foram alterados.`);
+  };
+
+  /** Troca os dados pelos da cópia que a tela acabou de mostrar. */
+  const importar = (c: CopiaLida) => {
+    substituir(c.estado);
+    // o que está no aparelho agora é o que está nesta cópia: a data dela é a da última cópia (data no futuro não vale)
+    if (c.feitaEm && Date.parse(c.feitaEm) <= Date.now()) gravarLocal(LOCAL.ultimaCopia, c.feitaEm);
+    else apagarLocal(LOCAL.ultimaCopia);
+    setUltimaCopia(lerLocal(LOCAL.ultimaCopia));
+    fecharTrazer();
     setMsg('Dados importados.');
-    if (arquivo.current) arquivo.current.value = '';
+  };
+
+  /** Fechar sem importar esquece o arquivo: a folha reabre vazia, e o erro dele não fica na página. */
+  const fecharTrazer = () => {
     setNomeArquivo('');
-    return true;
+    setCopiaLida(null);
+    setErro('');
+    setFolha(null);
   };
 
   const apagar = async () => {
@@ -252,12 +282,25 @@ export function Dados() {
             </p>
             <p>
               <b>Última cópia: {textoUltimaCopia(ultimaCopia || undefined, agoraIso())}</b>
-              {ultimaCopia ? ` (${dataCurta(ultimaCopia)}, neste aparelho).` : '.'}
+              {ultimaCopia ? ` (${dataCurta(ultimaCopia)}).` : '.'}
             </p>
             {guardaPermanente === true && <p>Este navegador aceitou guardar seus dados de forma permanente.</p>}
+            {mandar && (
+              <>
+                <button type="button" className="btn" onClick={() => void mandarCopia()} disabled={!temDados}>
+                  Guardar uma cópia
+                </button>
+                <p className="ajuda">{AVISO_DA_COPIA}</p>
+                {msg && (
+                  <p className="status" role="status">
+                    {msg}
+                  </p>
+                )}
+              </>
+            )}
             <button
               type="button"
-              className="btn"
+              className={mandar ? 'btn sec' : 'btn'}
               onClick={() => {
                 exportar();
                 setFolha(null);
@@ -269,7 +312,7 @@ export function Dados() {
           </Folha>
         )}
         {folha === 'trazer' && (
-          <Folha titulo="Trazer uma cópia" aoFechar={() => setFolha(null)}>
+          <Folha titulo="Trazer uma cópia" aoFechar={fecharTrazer}>
             <p>Importar substitui os dados deste aparelho pelos do arquivo.</p>
             {/* pacote D2 (22/11/2026): o que está no aparelho vai ser substituído; antes de escolher o arquivo, a tela
                 oferece guardar o que há hoje */}
@@ -293,24 +336,30 @@ export function Dados() {
                 id="arquivo"
                 ref={arquivo}
                 type="file"
-                accept="application/json,.json"
+                accept="application/json,.json,text/plain,.txt"
                 className="sr"
                 aria-label="Arquivo exportado pelo treino-mvp"
-                onChange={(e) => setNomeArquivo(e.target.files?.[0]?.name ?? '')}
+                onChange={(e) => void escolher(e.target.files?.[0])}
               />
               <label htmlFor="arquivo" className="btn sec">
                 Escolher o arquivo
               </label>
               <span className="arquivo-nome">{nomeArquivo ? `Escolhido: ${nomeArquivo}` : 'Nenhum arquivo escolhido.'}</span>
             </div>
+            {copiaLida && (
+              <p role="status">
+                <b>
+                  {copiaLida.feitaEm ? `Cópia de ${dataCurta(copiaLida.feitaEm)}` : 'Cópia sem data'}, com {emTreinos(copiaLida.estado)}.
+                </b>{' '}
+                Neste aparelho: {emTreinos(estado)}.
+              </p>
+            )}
             <button
               type="button"
               className="btn"
-              disabled={!nomeArquivo}
+              disabled={!copiaLida}
               aria-describedby={nomeArquivo ? undefined : 'falta-arquivo'}
-              onClick={async () => {
-                if (await importar()) setFolha(null);
-              }}
+              onClick={() => copiaLida && importar(copiaLida)}
             >
               Importar dados
             </button>
@@ -385,6 +434,12 @@ export function Dados() {
       {estado.programa && <NavInferior atual="dados" />}
     </div>
   );
+}
+
+/** "3 treinos", "nenhum treino e 1 em andamento": o que se perde ou se ganha na troca. */
+function emTreinos(e: Estado): string {
+  const n = e.historico.length;
+  return `${n === 0 ? 'nenhum treino' : n === 1 ? '1 treino' : `${n} treinos`}${e.sessaoAtual ? ' e 1 em andamento' : ''}`;
 }
 
 /** Um grupo de linhas com rótulo (lote 5 do redesign; agente 4, seção 4.11): linhas de 56 px, a 2ª linha explica. */

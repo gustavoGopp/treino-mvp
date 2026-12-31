@@ -15,6 +15,7 @@ import { Icone } from '../app/icones';
 import { SemanaLeve } from '../acompanhamento/SemanaLeve';
 import { mandarCartao } from '../acompanhamento/cartao';
 import { Titulo } from '../app/ui';
+import { CopiaNoFim } from './CopiaNoFim';
 import type { Sugestao } from '../../domain/progressao';
 import type { Meta } from '../../domain/progressao/meta';
 
@@ -259,6 +260,8 @@ export function Resumo() {
         <p role="status" className="status">
           {aviso}
         </p>
+        {/* a tela de um treino encerrado por alerta fica só com a orientação de segurança */}
+        {!s.encerradaPorAlerta && <CopiaNoFim estado={estado} />}
         <SemanaLeve />
         {apagar ? (
           <div className="warnbox" role="group" aria-label="Apagar este treino?">
