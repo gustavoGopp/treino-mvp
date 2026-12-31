@@ -294,6 +294,26 @@ test.describe('"Senti algo" na dupla', () => {
     await expect(page.getByText('Série 1 de 2')).toBeVisible();
   });
 
+  // Achados da revisão independente da entrega de segurança (31/12/2026).
+  test('a dor antes da 1ª série baixa a carga uma vez só, e a resposta do outro não esconde a orientação', async ({ page }) => {
+    await comecar(page, semanas(0));
+    const carga = page.getByLabel('Carga', { exact: true });
+    await expect(carga).toHaveValue('10');
+    await sentir(page, '4');
+    await folhaPronta(page);
+    await qual(page).getByRole('button', { name: GOBLET }).click();
+    await expect(carga).toHaveValue('8');
+    await serie(page);
+    await agora(page, SUPINO);
+    await sentir(page, '0');
+    await expect(page.getByRole('alert')).toContainText([`${SUPINO}: Pode seguir.`]);
+    await serie(page);
+    await page.getByRole('button', { name: 'Pular' }).click();
+    await agora(page, GOBLET);
+    await expect(carga).toHaveValue('8');
+    await expect(page.getByRole('alert').filter({ hasText: `${GOBLET}: Reduza a carga` })).toBeVisible();
+  });
+
   test('dor leve do outro: a orientação diz de qual é e continua à vista ao trocar de lado', async ({ page }) => {
     await comecar(page, semanas(0));
     await serie(page);

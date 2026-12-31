@@ -280,10 +280,6 @@ export const inventarioDeTodos = (e: Estado): Local['inventario'] =>
 export const NOME_LOCAL_PADRAO = 'Meu local';
 
 /**
- * Perfil completo para o gerador, ou null se ainda falta algum passo do onboarding. "Algo a evitar" é opcional (pedido 5
- * do redesign, lote 3): sem `restricoes`, as duas listas valem vazias; ele mudou para Meus dados.
- */
-/**
  * O programa a mostrar e a conduzir: o guardado ou, com a pressão alta controlada, ele com os cuidados aplicados
  * (seguranca.triagem.pressao). Quem compara com um programa novo ou grava usa o guardado, sem passar por aqui.
  */
@@ -292,6 +288,10 @@ export function programaDe(e: Pick<Estado, 'programa' | 'triagem'>): Programa | 
   return guardado && e.triagem && avaliarTriagem(e.triagem).cuidadosPressao ? comCuidadosDaPressao(guardado) : guardado;
 }
 
+/**
+ * Perfil completo para o gerador, ou null se ainda falta algum passo do onboarding. "Algo a evitar" é opcional (pedido 5
+ * do redesign, lote 3): sem `restricoes`, as duas listas valem vazias; ele mudou para Meus dados.
+ */
 export function perfilDe(e: Estado): Perfil | null {
   if (!e.triagem || !e.nivel || !e.rotina) return null;
   return {

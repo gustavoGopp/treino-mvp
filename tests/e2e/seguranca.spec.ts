@@ -158,3 +158,40 @@ test('pressão alta controlada: todo exercício pede pelo menos 2 sobrando, no p
   await expect(page.getByText(/drop set/i)).toHaveCount(0);
   await expect(page.getByText('2 ou 3', { exact: false }).first()).toBeVisible();
 });
+
+// Achados da revisão independente (31/12/2026).
+test('a nota de dor nunca sobe a carga que a pessoa já tinha baixado, e "Errei a nota" devolve a de antes', async ({ page }) => {
+  await ana(page);
+  await irAoSupino(page);
+  await serie(page, '10');
+  await page.getByRole('button', { name: 'Pular' }).click();
+  const carga = page.getByLabel('Carga', { exact: true });
+  await page.getByRole('radio', { name: '4 ou mais' }).check();
+  await nota(page, 4);
+  await expect(carga).toHaveValue('8');
+  await expect(page.getByRole('radio', { name: '4 ou mais' })).toBeChecked();
+  await page.getByRole('button', { name: 'Errei a nota' }).click();
+  await page.keyboard.press('Escape');
+  await expect(carga).toHaveValue('10');
+  await carga.selectOption('6');
+  for (const n of [2, 4]) {
+    await nota(page, n);
+    await expect(carga).toHaveValue('6');
+  }
+});
+
+test('parada por formigamento depois de uma nota 4: na volta ao exercício, a tela manda parar, e não reduzir', async ({ page }) => {
+  await ana(page);
+  await irAoSupino(page);
+  await serie(page, '10');
+  await nota(page, 4);
+  await page.getByRole('button', { name: 'Senti algo' }).click();
+  await page.getByRole('button', { name: 'Formigamento ou dormência', exact: true }).click();
+  await page.keyboard.press('Escape');
+  await proximoExercicio(page);
+  await page.getByRole('button', { name: /^Mais opções/ }).click();
+  await page.getByRole('button', { name: 'Anterior', exact: true }).click();
+  const alerta = page.getByRole('alert');
+  await expect(alerta).toContainText('Pare este exercício e use a alternativa. Se o sintoma continuar, procure avaliação profissional.');
+  await expect(alerta).not.toContainText('Reduza');
+});

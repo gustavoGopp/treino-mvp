@@ -80,7 +80,7 @@ function gravarAberto(sessaoId: string, aberto: Aberto): void {
 // "Errei a nota" (seguranca.dor.escala): as notas de agora de cada exercício (pelo lugar na lista), com a dor como estava
 // antes delas. Ficam só na memória da página, e não no armazenamento da aba, porque são dado de saúde: sobrevivem à ida
 // ao guia e somem ao recarregar.
-let notasGuardadas: { sessaoId?: string; notas: Record<number, NotasDeAgora> } = { notas: {} };
+let notasGuardadas: { sessaoId?: string; notas: Record<number, NotasDeAgora>; /** Ver `jaBaixou`. */ jaBaixou: string[] } = { notas: {}, jaBaixou: [] };
 
 export function Treino() {
   const { estado, atualizar, erroAoSalvar } = useApp();
@@ -131,19 +131,19 @@ export function Treino() {
     if (params.has('sentir')) setParams({}, { replace: true });
   }, [params, setParams]);
   const [aviso, setAviso] = useState<{ texto: string; regraId: string; /** De quais exercícios fala. */ alvos: number[] } | null>(null);
+  // os exercícios em que a dor dita antes da 1ª série já baixou a carga dela: a nota passa para essa série, e a 2ª não baixa de novo
+  const [jaBaixou, setJaBaixou] = useState(() => (notasGuardadas.sessaoId === sessao?.id ? notasGuardadas.jaBaixou : []));
   const [notasDeAgora, setNotasDeAgora] = useState(() => (notasGuardadas.sessaoId === sessao?.id ? notasGuardadas.notas : {}));
   useEffect(() => {
-    notasGuardadas = { ...(sessaoId ? { sessaoId } : {}), notas: notasDeAgora };
+    notasGuardadas = { ...(sessaoId ? { sessaoId } : {}), notas: notasDeAgora, jaBaixou };
     // o botão some sozinho quando o prazo da nota acaba
     const prazos = Object.values(notasDeAgora).map((n) => n.ate);
     if (!prazos.length) return;
     const t = setTimeout(() => setNotasDeAgora((l) => Object.fromEntries(Object.entries(l).filter(([, n]) => n.ate > Date.now()))), Math.max(0, Math.min(...prazos) - Date.now()) + 50);
     return () => clearTimeout(t);
-  }, [notasDeAgora, sessaoId]);
+  }, [notasDeAgora, jaBaixou, sessaoId]);
   /** A série seguinte, a troca, uma correção ou um sinal de alerta fecham a janela do "Errei a nota" destes exercícios. */
   const esquecerNotas = (alvos: number[]) => setNotasDeAgora((l) => Object.fromEntries(Object.entries(l).filter(([k]) => !alvos.includes(Number(k)))));
-  // a dor dita antes da 1ª série já baixou a carga dela: a nota passa para essa série, e a 2ª não baixa de novo
-  const [jaBaixou, setJaBaixou] = useState<string | null>(null);
   // os dois da dupla encerrados: a troca é oferecida para um e depois para o outro (`resta`)
   const [doisEncerrados, setDoisEncerrados] = useState<{ resta: string | null } | null>(null);
   // "Desfazer" por 5 s depois de salvar a série (redesign, lote 2): o toque errado em "Série feita" se corrige na hora.
@@ -199,7 +199,7 @@ export function Treino() {
   // com dor de 3 ou mais anotada hoje, o aviso manda reduzir: a tela não pede a carga nem as repetições de antes (seguranca.dor.escala)
   const doeuHoje = dorDoExercicio(feito) >= DOR.ajustarDe;
   // a dor dita desde a última série (ou nela): a próxima já abre com a carga menor; a dita antes da 1ª, que já a baixou, não conta de novo
-  const dorDaVez = jaBaixou === feito.exId && feito.series.length === 1 ? 0 : feito.series.length ? (feito.series.at(-1)!.dor ?? 0) : (feito.dorSemSerie ?? 0);
+  const dorDaVez = jaBaixou.includes(feito.exId) && feito.series.length === 1 ? 0 : feito.series.length ? (feito.series.at(-1)!.dor ?? 0) : (feito.dorSemSerie ?? 0);
   // Na última vez, este exercício parou por dor acima de 5 ou por um sinal de alerta (seguranca.dor.escala): antes do
   // registro, a tela oferece a alternativa; quem diz que está sem sintoma volta mais leve, e a calibração só desce.
   const parouAntes = !!paradaAnterior(estado.historico, x.exId);
@@ -331,7 +331,7 @@ export function Treino() {
     atualizar((s) => registrarSerie(s, i, acerto ? { ...serie, calibracao: true } : serie));
     esquecerNotas([i]);
     const baixada = feito.series.length ? undefined : cargaDepoisDaDor(feito.dorSemSerie ?? 0, ultimaSerie(estado.historico, x.exId, opcoesCargaHoje.local)?.carga, opcoesDaCargaEm(i));
-    setJaBaixou(baixada && baixada.tipo === serie.carga.tipo && valorDaCarga(serie.carga) <= valorDaCarga(baixada) ? feito.exId : null);
+    if (baixada && baixada.tipo === serie.carga.tipo && valorDaCarga(serie.carga) <= valorDaCarga(baixada)) setJaBaixou((l) => [...l, feito.exId]);
     setSalva({ indice: i, numero: feito.series.length + 1 });
     setRecemSalva(true);
     setOrdem((l) => [...l, feito.exId]);
@@ -389,7 +389,7 @@ export function Treino() {
       for (const k of alvos) if (nota > 0 || l[k]) novas[k] = juntarNota(l[k], itens[k]!.feito, nota, agora);
       return novas;
     });
-    if (nota >= DOR.ajustarDe) setJaBaixou(null);
+    if (nota >= DOR.ajustarDe) setJaBaixou((l) => l.filter((id) => !alvos.some((k) => itens[k]!.feito.exId === id)));
     if (encerra) encerrou(alvos);
     else setPainel('nenhum');
   };
@@ -464,21 +464,23 @@ export function Treino() {
     setPainel(painel === 'sentir' ? 'nenhum' : 'sentir');
   };
 
-  // A orientação da dor de 3 ou mais fica à vista enquanto a pessoa está no exercício (31/12/2026): antes, sair dele e voltar
-  // a apagava, e a tela seguia como se nada tivesse doído. Com a dupla, o aviso de agora pode ser do outro.
+  // A orientação da dor de 3 ou mais, ou da parada por um sinal, fica à vista enquanto a pessoa está no exercício
+  // (31/12/2026): antes, sair dele e voltar a apagava. Na dupla, o aviso de agora pode ser do outro: aparecem os dois.
   const daDor = dorDoExercicio(feito);
-  const avisoAtual = aviso ?? (daDor >= DOR.ajustarDe ? { texto: `${dupla ? `${x.nome}: ` : ''}${orientacaoDaDor(i, daDor).mensagem}`, alvos: [i] } : null);
-  const podeCorrigir = !!avisoAtual?.alvos.some((k) => notasDeAgora[k]);
-  const conteudoDoAviso = avisoAtual && (
-    <>
-      <p>{avisoAtual.texto}</p>
-      {podeCorrigir && (
-        <button type="button" className="link-botao" onClick={() => erreiANota(avisoAtual.alvos)}>
-          Errei a nota
-        </button>
-      )}
-    </>
-  );
+  const deste =
+    feito.interrompido && daDor <= DOR.ajustarAte ? avaliarSinal('formigamento').mensagem : daDor >= DOR.ajustarDe ? orientacaoDaDor(i, daDor).mensagem : null;
+  const avisos = [...(aviso ? [aviso] : []), ...(deste && !aviso?.alvos.includes(i) ? [{ texto: `${dupla ? `${x.nome}: ` : ''}${deste}`, alvos: [i] }] : [])];
+  const caixasDeAviso = (classe: string) =>
+    avisos.map((a) => (
+      <div key={a.alvos.join()} className={classe} role="alert">
+        <p>{a.texto}</p>
+        {a.alvos.some((k) => notasDeAgora[k]) && (
+          <button type="button" className="link-botao" onClick={() => erreiANota(a.alvos)}>
+            Errei a nota
+          </button>
+        )}
+      </div>
+    ));
   const dicaDaReserva = (k: number | null) => passouEm(k) && <p className="dica" role="status">{pareAntes(itens[k!]!.x.rir)}</p>;
 
   return (
@@ -517,11 +519,7 @@ export function Treino() {
       <main className="conteudo sessao">
         <AvisoSalvar />
         {/* a orientação de segurança (dor, sinal de alerta) fica sempre à vista, na série e no descanso */}
-        {avisoAtual && painel === 'nenhum' && (
-          <div className="warnbox aviso-seguranca" role="alert">
-            {conteudoDoAviso}
-          </div>
-        )}
+        {painel === 'nenhum' && caixasDeAviso('warnbox aviso-seguranca')}
         {noRelogio && (
           <PainelDescanso
             d={descanso}
@@ -729,7 +727,7 @@ export function Treino() {
                 dicaDaReserva(i)
               )}
               <RegistroSerie
-                key={`${i}-${feito.exId}-${feito.series.length}-${correcoes}-${dorDaVez}`}
+                key={`${i}-${feito.exId}-${feito.series.length}-${correcoes}`}
                 x={x}
                 numero={feito.series.length + 1}
                 anteriores={feito.series}
@@ -769,11 +767,7 @@ export function Treino() {
 
         {painel === 'trocar' && (
           <Folha key={x.exId} titulo={doisEncerrados ? `Trocar ${x.nome.toLowerCase()} por:` : 'Trocar só neste treino por:'} aoFechar={() => fecharTroca()} livre={() => document.querySelector<HTMLElement>('.alerta-topo')} fecharAoTocarLivre={false}>
-            {avisoAtual && (
-              <div className="warnbox" role="alert">
-                {conteudoDoAviso}
-              </div>
-            )}
+            {caixasDeAviso('warnbox')}
             <Trocar
               atual={feito.exId}
               funcao={vaga?.funcao}
@@ -1169,16 +1163,34 @@ function RegistroSerie({
   const ultima = anteriores.at(-1) ?? ultimaSerie(estado.historico, x.exId, opcoes.local);
   const hoje = anteriores.length === 0 ? sugestaoDoExercicio(estado.historico, x, inventario, opcoes) : undefined;
   const sugerida = hoje ? (hoje.proxima ?? hoje.maisLeve) : cal.ultima?.proxima;
-  // seguranca.dor.escala: a carga menor já vem preenchida; se a sugestão de hoje for ainda mais leve, vale ela
+  // seguranca.dor.escala: com dor de 3 a 5, a carga menor já vem preenchida; se a de agora já é mais leve, ela fica
   const menor = cargaDepoisDaDor(dorDaVez, ultima?.carga, op);
-  const comDorHoje = menor && sugerida?.tipo === menor.tipo && valorDaCarga(sugerida) < valorDaCarga(menor) ? sugerida : menor;
-  const cargaInicial: Carga | undefined =
-    (comDorHoje && comDorHoje.tipo === op.registro ? comDorHoje : undefined) ??
+  const comDor = (c: Carga | undefined) => (menor && menor.tipo === op.registro && !(c?.tipo === menor.tipo && valorDaCarga(c) <= valorDaCarga(menor)) ? menor : c);
+  const cargaSemDor: Carga | undefined =
     (sugerida && sugerida.tipo === op.registro ? sugerida : undefined) ??
     (ultima && ultima.carga.tipo === op.registro ? ultima.carga : undefined) ??
     // progressao.degrau-inicial (R5d): na 1ª vez, o degrau de partida segue o nível.
     (op.registro === 'degrau' ? { tipo: 'degrau', degrau: degrauInicial(x.exId, estado.nivel?.escolhido ?? 'iniciante', inventario) } : undefined);
+  const cargaInicial = comDor(cargaSemDor);
   const [carga, setCarga] = useState<Carga | undefined>(cargaInicial);
+  // A nota dada com a série já preenchida só baixa a carga, nunca sobe a que a pessoa escolheu, e não mexe no resto. Se a
+  // nota sai ("Errei a nota"), volta a carga de antes dela, a não ser que a pessoa tenha mudado o número depois.
+  const antesDaDor = useRef(cargaInicial === cargaSemDor ? undefined : cargaSemDor);
+  const dorVista = useRef(dorDaVez);
+  useEffect(() => {
+    if (dorVista.current === dorDaVez) return;
+    dorVista.current = dorDaVez;
+    const base = antesDaDor.current ?? carga;
+    const nova = comDor(base);
+    antesDaDor.current = nova === base ? undefined : base;
+    setCarga(nova);
+    // só a nota de dor dispara a mudança
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dorDaVez]);
+  const mudarCarga = (c: Carga) => {
+    antesDaDor.current = undefined;
+    setCarga(c);
+  };
   const [reps, setReps] = useState<number>(() => (cal.calibrando ? (ultima?.reps ?? x.reps[0]) : repsIniciais(estado.historico, x, inventario, opcoes, cargaInicial, anteriores)));
   const [rir, setRir] = useState<number | undefined>(anteriores.at(-1)?.rir);
   const pronto = !!carga && rir !== undefined && reps >= 0;
@@ -1236,7 +1248,7 @@ function RegistroSerie({
         )}
       </div>
       <div className="colunas">
-        <ControleCarga registro={op.registro} cargas={op.lista} placasMax={op.placasMax} menorAnilhaKg={op.menorAnilhaKg} passoKg={op.passoKg} baseKg={op.baseKg} degraus={op.degraus} valor={carga} aoMudar={setCarga} pesosOutros={pesosOutros} />
+        <ControleCarga registro={op.registro} cargas={op.lista} placasMax={op.placasMax} menorAnilhaKg={op.menorAnilhaKg} passoKg={op.passoKg} baseKg={op.baseKg} degraus={op.degraus} valor={carga} aoMudar={mudarCarga} pesosOutros={pesosOutros} />
         <div className="coluna" role="group" aria-labelledby={`${uid}-reps`}>
           <span className="rotulo-curto" id={`${uid}-reps`}>
             Repetições

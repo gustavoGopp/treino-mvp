@@ -25,13 +25,29 @@ Antes das nove, dois consertos: a troca do mesmo treino não oferece mais o exer
 ## Decisões técnicas
 
 - **A pressão alta vale na leitura do programa** (`src/domain/gerador/pressao.ts`, `programaDe` em `src/storage/esquema.ts`). Quem já tem programa recebe o cuidado na hora, e os dados guardados não mudam. A série do drop set volta a ser duas normais, então as séries da semana são as mesmas; os minutos são estimados de novo.
-- **A semana da volta conta do 1º treino dela.** Ficar parado não gasta a semana 2. Vale para a pausa detectada no uso e para a dita no cadastro.
+- **A semana da volta conta do 1º treino dela.** Quem demora a começar a semana 2 não a perde; depois do 1º treino dela, o teto é de 14 dias. Vale para a pausa detectada no uso e para a dita no cadastro.
 - **A volta de 14 a 20 dias** (1 repetição a mais de reserva) não ganhou o aviso "Pare antes": o exemplo aprovado é o das semanas leves, de 21 dias em diante.
 - **"Errei a nota" tira a maior das notas dadas desde a última série** e deixa as outras: em 8 e depois 2, fica a 2; em 4 e depois 8, fica a 4. A janela mora só na memória da página, porque nota de dor é dado de saúde; recarregar a página a fecha.
 - **A dor dita antes da 1ª série** passa para essa série. Como a carga dela já veio menor, a 2ª não cai de novo.
 - **Com dor hoje, o acerto da carga não sobe** no mesmo exercício.
 
+## A revisão independente
+
+Quem revisou não escreveu o código. Nada grave. Consertados, cada um com um teste ou conferência na tela:
+
+| O que falhava | Agora |
+|---|---|
+| Dar uma nota refazia a série e devolvia uma carga maior que a escolhida à mão | a nota só baixa a carga; o resto do que está preenchido fica |
+| Parada por formigamento depois de uma nota 4: na volta ao exercício, a tela dizia "Reduza a carga" | continua mandando parar e procurar avaliação |
+| Na dupla, a resposta de um exercício escondia a orientação do outro | aparecem as duas |
+| Na dupla, a dor dita antes da 1ª série baixava a carga duas vezes | uma vez só |
+
+Trocar o programa no meio da volta pode levar da semana 2 de volta à 1; é o lado mais leve e se resolve em 14 dias.
+
 ## O que ficou de fora
+
+- Com pressão alta, quem para com 0 sobrando ainda lê "Carga certa", e o treino conta para subir: só a volta de pausa ganhou o "Pare antes". Estender pede o sim do Gustavo (`docs/backlog.md`).
+- No contrapeso (barra fixa e mergulho com ajuda), a dor muda uma placa só, que pode ser menos de 10%.
 
 - O quilo anotado onde o app espera placa: muda os dados guardados e pede o próprio sim (`docs/backlog.md`).
 - Testar num celular de verdade.
