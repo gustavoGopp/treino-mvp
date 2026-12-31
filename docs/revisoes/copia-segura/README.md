@@ -53,4 +53,4 @@ O teste antigo do arquivo inválido mudou num passo: o erro agora aparece ao esc
 ## O que falta
 
 - **Testar num iPhone e num Android de verdade.** Os testes usam um compartilhar de mentira.
-- **Os termos** ainda falam só em exportar o arquivo. A frase proposta, à espera do sim do Gustavo: "A cópia só sai do aparelho quando você a manda, para onde você escolher. Quem mantém o app não a recebe."
+- **Os termos** (feito em 31/12/2026, com o sim do Gustavo, na entrega de segurança; versão 2) ganharam a frase: "A cópia só sai do aparelho quando você a manda, para onde você escolher. Quem mantém o app não a recebe."
