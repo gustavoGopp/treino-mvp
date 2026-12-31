@@ -27,6 +27,7 @@ As fotos são do app, com uma pessoa fictícia.
 | Com os dois encerrados, só um ganhava a oferta de alternativa | as duas, uma depois da outra |
 | Pular ou separar no meio da rodada tirava o descanso | volta ao exercício que já começou, com o descanso dele |
 | "Senti algo" ficava fora de alcance durante a pergunta | continua ao alcance |
+| Um toque duplo no sintoma respondia a pergunta sem a pessoa ver (2ª rodada da revisão) | por 1 segundo, os dois botões não respondem |
 
 Também consertados, porque a dupla passava por ali: "Desfazer" uma série com dor apagava a nota, se havia outra série no exercício; e a última série do treino, salva pela tela do descanso, deixava um descanso correndo sem nada a seguir.
 
