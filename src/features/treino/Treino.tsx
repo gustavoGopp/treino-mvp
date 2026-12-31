@@ -37,7 +37,7 @@ import { Titulo } from '../app/ui';
 import { Miniatura } from '../programa/Miniatura';
 import { BotaoPrefiro } from '../programa/Prefiro';
 import { CorrigirSerie } from './CorrigirSerie';
-import { alternarPreferencia, apagarSerie, corrigirSerie, descartarSessao, desfazerSerie, diaDoTreino, ficaNaTroca, gravarSintoma, sintomaEncerra, interromperExercicio, corrigirHalterMaisPesado, inventarioDoTreino, opcoesDaCarga, registrarSerie, semSerie, terminarSessao, trocarExercicio } from './acoes';
+import { alternarPreferencia, alternativasDeHoje, apagarSerie, corrigirSerie, descartarSessao, desfazerSerie, diaDoTreino, ficaNaTroca, gravarSintoma, sintomaEncerra, interromperExercicio, corrigirHalterMaisPesado, inventarioDoTreino, opcoesDaCarga, registrarSerie, semSerie, terminarSessao, trocarExercicio } from './acoes';
 import { PalcoTreino } from './PalcoTreino';
 import { PainelDescanso, useDescanso, useTelaAcesa } from './Temporizador';
 
@@ -189,6 +189,7 @@ export function Treino() {
   const aSeguir = !completo ? x : proximo === null ? undefined : itens[proximo]!.x;
   const duplaASeguir = completo && proximo !== null ? duplaDe(itens, proximo, { jaFez, soltos }) : null;
   const vaga = vagaDe(feito.noLugarDe ?? feito.exId);
+  const opcoesDeTroca = alternativasDeHoje(sessao, vaga?.alternativas ?? []);
   const trocaDoLocal = doTreino.trocas.find((t) => t.vaga === feito.noLugarDe && t.entrou === feito.exId);
   const ultimo = proximo === null;
   // a calibração da série que vem (progressao.calibracao), mostrada acima do painel
@@ -604,7 +605,7 @@ export function Treino() {
             </div>
           ) : pausado ? (
             <ParadaAnterior
-              temAlternativa={!!vaga?.alternativas.some((a) => a !== x.exId && !paradaAnterior(estado.historico, a))}
+              temAlternativa={opcoesDeTroca.some((a) => a !== x.exId && !paradaAnterior(estado.historico, a))}
               aoVerAlternativas={() => setPainel('trocar')}
               aoSeguir={() => (ultimo ? pedirTerminar() : pular())}
               ultimo={ultimo}
@@ -683,7 +684,8 @@ export function Treino() {
               funcao={vaga?.funcao}
               preferidos={estado.preferidos}
               aoPreferir={(funcao, id) => atualizar((s) => alternarPreferencia(s, funcao, id))}
-              alternativas={vaga?.alternativas ?? []}
+              alternativas={opcoesDeTroca}
+              semAsDeHoje={!!vaga?.alternativas.length}
               aoTrocar={(alt) => {
                 atualizar((s) => trocarExercicio(s, i, alt));
                 if (!doisEncerrados?.resta) setAviso(null);
@@ -1488,6 +1490,7 @@ function ControleCarga({
 
 function Trocar({
   alternativas,
+  semAsDeHoje,
   aoTrocar,
   atual,
   funcao,
@@ -1495,13 +1498,15 @@ function Trocar({
   aoPreferir,
 }: {
   alternativas: string[];
+  /** Havia alternativas, e todas foram encerradas hoje por segurança. */
+  semAsDeHoje?: boolean;
   aoTrocar: (id: string) => void;
   atual: string;
   funcao?: string;
   preferidos?: Record<string, string>;
   aoPreferir: (funcao: string, id: string) => void;
 }) {
-  if (!alternativas.length) return <p className="ajuda">Este exercício não tem alternativa com o seu equipamento.</p>;
+  if (!alternativas.length) return <p className="ajuda">{semAsDeHoje ? 'Não sobrou alternativa para hoje. Siga para o próximo.' : 'Este exercício não tem alternativa com o seu equipamento.'}</p>;
   const botao = (id: string) => (
     <div key={id} className="alternativa">
       <button type="button" className="opcao-ajuste" onClick={() => aoTrocar(id)}>

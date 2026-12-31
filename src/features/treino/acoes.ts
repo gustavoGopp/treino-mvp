@@ -1,7 +1,7 @@
 import { diaNoLocal, type DiaNoLocal } from '../../domain/locais';
 import type { SerieRegistrada } from '../../domain/progressao';
 import { DOR } from '../../domain/regras';
-import { alertaPendente, hojeDaSessao, hojeNoPrograma, opcoesDeHoje, proximoDia, type Hoje, type OpcoesSugestao, type Sessao } from '../../domain/sessao';
+import { alertaPendente, hojeDaSessao, hojeNoPrograma, opcoesDeHoje, parouPorSeguranca, proximoDia, type Hoje, type OpcoesSugestao, type Sessao } from '../../domain/sessao';
 import { comHalterMaisPesado, type Inventario } from '../../domain/taxonomia/equipamentos';
 import { avaliarDor, type Sinal } from '../../domain/triagem';
 import { comInventario, localDoPrograma, localDoTreino, localPorId, perfilDe, type Estado } from '../../storage/esquema';
@@ -179,6 +179,13 @@ export const interromperExercicio = (e: Estado, i: number) => mudarExercicio(e, 
  * (28/12/2026): ao trocar pela alternativa, a parada se perdia, e o treino seguinte não avisava.
  */
 export const ficaNaTroca = (x: Sessao['exercicios'][number]) => x.series.length > 0 || !!x.interrompido || (x.dorSemSerie ?? 0) >= DOR.ajustarDe;
+
+/**
+ * As opções da troca neste treino: o exercício encerrado hoje por dor acima de 5 ou por um sinal de alerta não volta
+ * à lista (seguranca.dor.escala, seguranca.alerta.musculoesqueletico). Antes, ao trocar de novo, a tela o oferecia.
+ */
+export const alternativasDeHoje = (s: Pick<Sessao, 'exercicios'>, alternativas: string[]): string[] =>
+  alternativas.filter((id) => !s.exercicios.some((x) => x.exId === id && parouPorSeguranca(x)));
 
 /** Troca pela alternativa só nesta sessão (decisão 7). Se há o que guardar do original, ele fica registrado e a alternativa entra depois dele. */
 export function trocarExercicio(e: Estado, i: number, alternativa: string): Estado {

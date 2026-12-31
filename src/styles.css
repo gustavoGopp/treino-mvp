@@ -664,7 +664,8 @@ a.cartao-ex-corpo:focus-visible,button.cartao-ex-corpo:focus-visible{outline:3px
 .invertida{--fundo:var(--inv-fundo);--superficie-2:var(--inv-superficie-2);--linha:var(--inv-linha);--texto:var(--inv-texto);--texto-2:var(--inv-texto-2);--acao:var(--inv-texto);--sobre-acao:var(--inv-fundo);--foco:var(--inv-texto);--feito:var(--inv-texto);--atencao:var(--inv-texto);--feito-suave:var(--inv-superficie-2);--atencao-suave:var(--inv-superficie-2)}
 body:has(.invertida){background:var(--inv-fundo)}
 .sessao{flex:1;display:flex;flex-direction:column;gap:0;min-height:0}
-.cab-treino{gap:var(--s4)}
+/* sem largura para tudo (letra do sistema grande), "Senti algo" desce inteiro para a linha de baixo, em vez de ser cortado */
+.cab-treino{gap:var(--s4);flex-wrap:wrap}
 .app .cab-treino > .onde-treino{flex:1;font-size:var(--t-corpo);font-weight:600;color:var(--texto);white-space:nowrap}
 .app .cab-treino > a.volta-inicio{width:var(--h48);min-height:var(--h48);display:inline-grid;place-items:center start;margin-left:calc(-1 * var(--s4));padding:0;color:var(--texto)}
 /* com uma folha aberta, o que não responde ao toque no cabeçalho fica apagado (só o "Senti algo" segue vivo) */
