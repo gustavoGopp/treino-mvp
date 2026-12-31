@@ -49,20 +49,23 @@ const RIRS = [0, 1, 2, 3, 4] as const;
 // O exercício aberto no treino em andamento e o que a pessoa soltou da dupla ("Fazer separado", "Próximo"), lembrados só
 // nesta aba (sessionStorage): não é dado de treino nem de saúde.
 const CHAVE_ABERTO = 'treino-mvp:exercicio-aberto';
-type Aberto = { indice: number | null; soltos: SoltosDaDupla; /** Os exercícios das séries salvas, na ordem, para o "Desfazer" da dupla. */ ordem: string[] };
+type Aberto = { indice: number | null; soltos: SoltosDaDupla; /** Os exercícios das séries salvas, na ordem, para o "Desfazer" da dupla. */ ordem: string[]; devido: Devido | null };
+/** O descanso que a dupla adiou (a série salva passou a vez) ou que um sintoma cortou, e de qual exercício ele é. */
+type Devido = { segundos: number; de: string };
 const NADA_SOLTO: SoltosDaDupla = { separados: [], pulados: [] };
 function lerAberto(sessaoId: string | undefined): Aberto {
   try {
-    const v = JSON.parse(sessionStorage.getItem(CHAVE_ABERTO) ?? 'null') as { sessaoId?: unknown; indice?: unknown; soltos?: Partial<SoltosDaDupla>; ordem?: unknown } | null;
-    if (!v || !sessaoId || v.sessaoId !== sessaoId) return { indice: null, soltos: NADA_SOLTO, ordem: [] };
+    const v = JSON.parse(sessionStorage.getItem(CHAVE_ABERTO) ?? 'null') as { sessaoId?: unknown; indice?: unknown; soltos?: Partial<SoltosDaDupla>; ordem?: unknown; devido?: Partial<Devido> | null } | null;
+    if (!v || !sessaoId || v.sessaoId !== sessaoId) return { indice: null, soltos: NADA_SOLTO, ordem: [], devido: null };
     const lista = (x: unknown) => (Array.isArray(x) ? x.filter((y): y is string => typeof y === 'string') : []);
     return {
       indice: typeof v.indice === 'number' && Number.isInteger(v.indice) && v.indice >= 0 ? v.indice : null,
       soltos: { separados: lista(v.soltos?.separados), pulados: lista(v.soltos?.pulados) },
       ordem: lista(v.ordem),
+      devido: typeof v.devido?.segundos === 'number' && v.devido.segundos > 0 && typeof v.devido.de === 'string' ? { segundos: v.devido.segundos, de: v.devido.de } : null,
     };
   } catch {
-    return { indice: null, soltos: NADA_SOLTO, ordem: [] };
+    return { indice: null, soltos: NADA_SOLTO, ordem: [], devido: null };
   }
 }
 function gravarAberto(sessaoId: string, aberto: Aberto): void {
@@ -109,13 +112,12 @@ export function Treino() {
       const dele = l.flatMap((id, k) => (id === exId ? [k] : []));
       return l.filter((_, k) => k !== dele[dele.length - 1 - depois]);
     });
-  // tempo.superserie: os segundos de descanso que a dupla adiou (a série salva passou a vez) ou que um sintoma cortou. Quem
-  // larga a dupla no meio da rodada descansa isso antes de seguir.
-  const [devido, setDevido] = useState<{ segundos: number; de: string } | null>(null);
+  // tempo.superserie: quem larga a dupla no meio da rodada descansa antes de seguir o que ela adiou
+  const [devido, setDevido] = useState(() => lerAberto(sessao?.id).devido);
   const sessaoId = sessao?.id;
   useEffect(() => {
-    if (sessaoId) gravarAberto(sessaoId, { indice, soltos, ordem });
-  }, [sessaoId, indice, soltos, ordem]);
+    if (sessaoId) gravarAberto(sessaoId, { indice, soltos, ordem, devido });
+  }, [sessaoId, indice, soltos, ordem, devido]);
   // "Senti algo" tocado no guia aberto pelo treino volta aqui com a folha aberta (?sentir=1): uma lógica de segurança só.
   const [params, setParams] = useSearchParams();
   const [painel, setPainel] = useState<'nenhum' | 'trocar' | 'sentir' | 'qual' | 'mais' | 'terminar'>(() => (params.get('sentir') === '1' ? 'sentir' : 'nenhum'));
@@ -275,7 +277,10 @@ export function Treino() {
     descanso.parar();
     setSalva(null);
     saiuSerieDe(itens[salva.indice]!.feito.exId);
-    setDevido(null);
+    // desfeita a série que fechou a rodada, o descanso volta a ser o do outro, que já fez a dele
+    const par = dupla ? parDe(itens, salva.indice) : null;
+    const doPar = par === null ? undefined : itens[par]!;
+    setDevido(doPar && !acabou(doPar) && doPar.feito.series.length >= itens[salva.indice]!.feito.series.length ? { segundos: doPar.x.descansoSeg, de: doPar.feito.exId } : null);
     setDoisEncerrados(null);
     setIndice(salva.indice);
   };
@@ -738,6 +743,7 @@ export function Treino() {
             aoApagar={() => {
               atualizar((e) => apagarSerie(e, { exIndex: i, n: corrigindo }));
               saiuSerieDe(feito.exId, feito.series.length - 1 - corrigindo);
+              setDevido((d) => (d?.de === feito.exId ? null : d));
               setCorrigindo(null);
             }}
             aoFechar={() => setCorrigindo(null)}

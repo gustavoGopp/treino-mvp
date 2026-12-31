@@ -166,8 +166,27 @@ test('pular o 2º na vez dele: o 1º descansa antes da próxima série', async (
   await comecar(page, semanas(0));
   await serie(page);
   await agora(page, SUPINO);
+  // vale também depois de "Desfazer" a série que fechou a rodada e de recarregar
+  await serie(page);
+  await page.getByRole('button', { name: 'Desfazer', exact: true }).click();
+  await agora(page, SUPINO);
+  await page.reload();
+  await agora(page, SUPINO);
   await proximoExercicio(page);
   await expect(descansando(page).getByText('série 2 de 4')).toBeVisible();
+});
+
+test('apagar a série tira também o descanso dela', async ({ page }) => {
+  await comecar(page, semanas(0));
+  await serie(page);
+  await agora(page, SUPINO);
+  await page.getByRole('button', { name: `Feito ${GOBLET}` }).click();
+  await page.getByRole('button', { name: 'Corrigir a 1ª série' }).click();
+  await page.getByRole('button', { name: 'Apagar esta série' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /^Apagar/ }).click();
+  await page.getByRole('button', { name: 'Fazer separado' }).click();
+  await expect(page.getByText('Série 1 de 4')).toBeVisible();
+  await expect(descansando(page)).toHaveCount(0);
 });
 
 test('quem larga a dupla depois da própria série também descansa', async ({ page }) => {
