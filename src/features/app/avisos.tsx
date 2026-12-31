@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { lazy, Suspense, useId, useState } from 'react';
 import { avisarInstalar, lembrarCopia } from '../../domain/dados';
 import type { Estado } from '../../storage/esquema';
 import { baixarCopia } from './copia';
@@ -66,52 +66,28 @@ export function AvisoInstalar() {
   );
 }
 
-/** dados.copia: lembrete discreto de exportar, abaixo de "Começar o treino". Exporta ali mesmo ou espera 7 dias. */
+// Se o arquivo do cartão não vier (sem rede, ou o app foi atualizado com a tela aberta), o início segue sem o lembrete.
+const Lembrete = lazy(() =>
+  import('./LembreteCopia').then(
+    (m) => ({ default: m.LembreteCopia }),
+    () => ({ default: () => null }),
+  ),
+);
+
+/** dados.copia: lembrete discreto de guardar uma cópia, no início. O cartão só é baixado quando há o que lembrar. */
 export function LembreteCopia({ estado }: { estado: Estado }) {
-  const id = useId();
-  const [ultima, setUltima] = useState(() => lerLocal(LOCAL.ultimaCopia));
-  const [adiado, setAdiado] = useState(() => lerLocal(LOCAL.copiaAdiada));
-  const [feito, setFeito] = useState('');
-  const fins = estado.historico.map((s) => s.fim);
-  if (feito)
-    return (
-      <p role="status" className="status">
-        {feito}
-      </p>
-    );
-  if (!lembrarCopia({ ultimaCopia: ultima || undefined, adiadoEm: adiado || undefined, fins, agora: agoraIso() })) return null;
-  return (
-    <section className="aviso-instalar" aria-labelledby={id}>
-      <h2 id={id} className="secao">
-        Guarde uma cópia dos seus treinos
-      </h2>
-      <p>
-        {ultima ? 'Há treinos novos desde a última cópia.' : 'Os dados ficam só neste aparelho, e o navegador pode apagá-los.'}
-      </p>
-      <div className="opcoes linha">
-        <button
-          type="button"
-          className="btn sec pequeno"
-          onClick={() => {
-            baixarCopia(estado);
-            setUltima(lerLocal(LOCAL.ultimaCopia));
-            setFeito('Arquivo exportado. Guarde-o num lugar seguro: ele tem seus dados de saúde.');
-          }}
-        >
-          Exportar
-        </button>
-        <button
-          type="button"
-          className="btn sec pequeno"
-          onClick={() => {
-            const agora = agoraIso();
-            gravarLocal(LOCAL.copiaAdiada, agora);
-            setAdiado(agora);
-          }}
-        >
-          Agora não
-        </button>
-      </div>
-    </section>
+  // decidido ao abrir a tela: depois do toque, o cartão continua ali para responder
+  const [mostrar] = useState(() =>
+    lembrarCopia({
+      ultimaCopia: lerLocal(LOCAL.ultimaCopia) || undefined,
+      adiadoEm: lerLocal(LOCAL.copiaAdiada) || undefined,
+      fins: estado.historico.map((s) => s.fim),
+      agora: agoraIso(),
+    }),
   );
+  return mostrar ? (
+    <Suspense fallback={null}>
+      <Lembrete estado={estado} />
+    </Suspense>
+  ) : null;
 }

@@ -913,7 +913,7 @@ a.faixa-descanso{text-decoration:none}
 .termos section{display:flex;flex-direction:column;gap:var(--s8)}
 .termos p{margin:0;max-width:65ch}
 .aviso-instalar{display:flex;flex-direction:column;gap:var(--s8);padding:var(--s16) 0;border-top:1px solid var(--linha);border-bottom:1px solid var(--linha)}
-.aviso-instalar p{margin:0}
+.aviso-instalar p,.copia-no-fim p{margin:0}
 .aviso-instalar ol{margin:0;padding-left:var(--s24)}
 .como-ler dl{margin:0;display:flex;flex-direction:column;gap:var(--s8)}
 .como-ler dt{font-weight:600}
@@ -937,6 +937,7 @@ header.top:has(.cab-treino){container-type:inline-size;container-name:cab}
   /* o nome do treino já é o título da tela: no botão ele fica só para o leitor de tela */
   .so-largo{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   .opcoes.linha{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .aviso-instalar .opcoes.linha{grid-template-columns:repeat(2,minmax(0,1fr))}
   .opcoes.linha .opcao{position:relative;justify-content:center;min-width:0;text-align:center}
   .opcoes.linha .opcao input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
   /* sem o círculo, o contorno sozinho é pouco: aqui o escolhido continua um bloco */

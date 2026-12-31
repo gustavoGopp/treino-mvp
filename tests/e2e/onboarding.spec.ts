@@ -560,7 +560,8 @@ test('importar um arquivo inválido não altera os dados', async ({ page }) => {
   await page.getByRole('button', { name: 'Trazer uma cópia' }).click();
   await folhaPronta(page);
   await page.getByLabel('Arquivo exportado pelo treino-mvp').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"app":"outro"}') });
-  await page.getByRole('button', { name: 'Importar dados' }).click();
+  // desde a cópia segura (31/12/2026), o erro aparece ao escolher o arquivo, e o botão continua apagado
+  await expect(page.getByRole('button', { name: 'Importar dados' })).toBeDisabled();
   await expect(page.getByRole('alert')).toContainText('Seus dados atuais não foram alterados');
   await page.goto('/');
   await expect(page).toHaveURL(/\/programa$/);

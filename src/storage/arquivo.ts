@@ -20,4 +20,20 @@ export function importarJson(texto: string): ResultadoMigracao {
   return migrar((bruto as { estado?: unknown }).estado);
 }
 
-export const nomeDoArquivo = (data: Date) => `treino-mvp-${data.toISOString().slice(0, 10)}.json`;
+export type CopiaLida = Extract<ResultadoMigracao, { ok: true }> & {
+  /** Data em que a cópia foi feita; ausente se o arquivo não traz uma data legível. */
+  feitaEm?: string;
+  /** Treinos terminados que a cópia traz. */
+  treinos: number;
+};
+
+/** Lê uma cópia sem trocar nada: a tela mostra a data e quantos treinos ela tem antes de a pessoa decidir. */
+export function lerCopia(texto: string): CopiaLida | Extract<ResultadoMigracao, { ok: false }> {
+  const r = importarJson(texto);
+  if (!r.ok) return r;
+  const { exportadoEm } = JSON.parse(texto) as { exportadoEm?: unknown };
+  const feitaEm = typeof exportadoEm === 'string' && !Number.isNaN(Date.parse(exportadoEm)) ? exportadoEm : undefined;
+  return { ...r, ...(feitaEm ? { feitaEm } : {}), treinos: r.estado.historico.length };
+}
+
+export const nomeDoArquivo = (data: Date, tipo: 'json' | 'txt' = 'json') => `treino-mvp-${data.toISOString().slice(0, 10)}.${tipo}`;

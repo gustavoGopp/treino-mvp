@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { avisarInstalar, diasDesde, ehAppleMovel, lembrarCopia, linkDoProblema, MAX_MENSAGEM_ERRO, textoDoProblema, textoUltimaCopia } from '../../src/domain/dados';
+import { avisarInstalar, diasDesde, ehAppleMovel, lembrarCopia, linkDoProblema, MAX_MENSAGEM_ERRO, textoDoProblema, textoUltimaCopia, treinosSemCopia } from '../../src/domain/dados';
+import { textoFaltaNaCopia } from '../../src/domain/dados/falta';
+import { exportarJson, lerCopia } from '../../src/storage/arquivo';
+import { estadoVazio } from '../../src/storage/esquema';
 
 // R5c: a última cópia, o lembrete de exportar (dados.copia) e o aviso de instalar no iPhone (dados.instalar-iphone).
 const AGORA = '2026-11-20T12:00:00.000Z';
@@ -46,6 +49,44 @@ describe('lembrarCopia (dados.copia)', () => {
   it('"Agora não" esconde por 7 dias', () => {
     expect(lembrarCopia({ adiadoEm: dia(15), fins: tres, agora: AGORA })).toBe(false);
     expect(lembrarCopia({ adiadoEm: dia(13), fins: tres, agora: AGORA })).toBe(true);
+  });
+});
+
+describe('treinosSemCopia e textoFaltaNaCopia (o fim do treino)', () => {
+  const fins = [dia(5), dia(12), undefined, dia(14)];
+  it('conta os treinos terminados depois da última cópia; sem cópia ou com data ilegível, todos', () => {
+    expect(treinosSemCopia(fins, dia(10), AGORA)).toBe(2);
+    expect(treinosSemCopia(fins, dia(14), AGORA)).toBe(0);
+    expect(treinosSemCopia(fins, undefined, AGORA)).toBe(3);
+    expect(treinosSemCopia(fins, 'ontem', AGORA)).toBe(3);
+  });
+  it('cópia com data no futuro (relógio adiantado) não esconde treino nem cala o lembrete', () => {
+    expect(treinosSemCopia(fins, '2027-12-01T00:00:00.000Z', AGORA)).toBe(3);
+    expect(lembrarCopia({ ultimaCopia: '2027-12-01T00:00:00.000Z', fins, agora: AGORA })).toBe(true);
+  });
+  it('diz o que falta, no singular e no plural', () => {
+    expect(textoFaltaNaCopia(3, false)).toBe('Você ainda não tem uma cópia dos seus treinos.');
+    expect(textoFaltaNaCopia(1, true)).toBe('Falta 1 treino na sua última cópia.');
+    expect(textoFaltaNaCopia(12, true)).toBe('Faltam 12 treinos na sua última cópia.');
+    expect(textoFaltaNaCopia(0, true)).toBe('Sua última cópia tem todos os treinos.');
+  });
+});
+
+describe('lerCopia (ver o que a cópia traz antes de trocar)', () => {
+  const copia = (extra: object) => JSON.stringify({ app: 'treino-mvp', estado: estadoVazio(), ...extra });
+  it('devolve a data e o número de treinos', () => {
+    expect(lerCopia(exportarJson(estadoVazio(), AGORA))).toMatchObject({ ok: true, feitaEm: AGORA, treinos: 0 });
+  });
+  it('sem data legível, lê do mesmo jeito e não inventa data', () => {
+    for (const exportadoEm of [undefined, 'ontem', 5]) {
+      const r = lerCopia(copia({ exportadoEm }));
+      expect(r).toMatchObject({ ok: true, treinos: 0 });
+      expect(r).not.toHaveProperty('feitaEm');
+    }
+  });
+  it('recusa o que não é uma cópia do app', () => {
+    expect(lerCopia('oi').ok).toBe(false);
+    expect(lerCopia('{"app":"outro"}').ok).toBe(false);
   });
 });
 
