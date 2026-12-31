@@ -746,7 +746,7 @@ O que foi feito está no devlog e em `revisoes/melhorias/d3-conferencia/README.m
 - ~~`tempo.superserie`, a metade do iniciante~~: sem supersérie nas semanas 1 e 2 de uma volta de pausa.
 
 **Continuam abertos, com a medida** (cada um foi tentado e piorava algum defeito em algum grupo; a regra registra o número)
-- `tempo.superserie`, a outra metade: a tela do treino não conduz a dupla (cada série ganha o descanso inteiro). É tela e decisão de produto: conduzir a dupla, ou o tempo estimado deixar de contar a economia.
+- `tempo.superserie`, a outra metade: ~~a tela do treino não conduz a dupla~~ **Feito em 31/12/2026** (`docs/revisoes/dupla-conduzida/README.md`). Fica para depois: guardar "sempre separado", que muda o formato dos dados, se quem usa tocar em "Fazer separado" quase sempre.
 - `selecao.dia-sem-principal`: o aviso ainda culpa a dor por um dia fraco que já existia sem ela em 39 de 39.600 programas com dor 7 (eram 81). Um texto novo pede gerar o programa sem a dor em cada troca (cerca de 1/3 a mais de conta nesses casos); a outra saída é mudar a condição da troca. Decisão.
 - `selecao.triceps-acima-cabeca` (30 min): garantir 1 por semana punha o dia acima de 110% em 208 programas. Pede tirar uma vaga-base de um dia de 4 exercícios: decisão de produto.
 - `selecao.estabilidade`: a polia como estável subia dois cuidados do retrato (+10 e +6), por exercícios de polia de um lado só. A tentar: só a polia de dois lados conta como estável.
@@ -762,3 +762,9 @@ O que foi feito está no devlog e em `revisoes/melhorias/d3-conferencia/README.m
 
 **Da verificação desta rodada**
 - O teste de tela novo do item da rotina (`tests/e2e/onboarding.spec.ts`, "divisão sem nada para puxar") está escrito e não rodou; `npm run verificar` também não (combinado).
+
+## Pontas da dupla conduzida (31/12/2026, revisão independente; todas leves)
+
+- Dor num dos dois, troca pela alternativa e "Próximo" sem fazer a alternativa: o outro começa com um descanso à toa. Sai com um toque em "Pular".
+- O tempo na folha de troca não é descontado do descanso que o sintoma cortou.
+- Já existia antes: depois de um tempo sem relógio, o descanso abre por menos de meio segundo com um número errado (`agora`, em `Temporizador.tsx`, só anda com o descanso ativo).

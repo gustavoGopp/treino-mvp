@@ -16,14 +16,15 @@ import {
   calibracaoNaSessao,
   opcoesCarga,
   precisaAquecer,
-  prescricaoDaVaga,
   paradaAnterior,
   dorDoExercicio,
   sugestaoDoExercicio,
   textoCarga,
   ultimaSerie,
   type OpcoesSugestao,
+  type Sessao,
 } from '../../domain/sessao';
+import { acabou, aposSerie, duplaDe, itensDoTreino, motivoSeparado, parDe, proximoIndice, rodadaDe, ultimaFeita, vezDe, type SoltosDaDupla } from '../../domain/sessao/dupla';
 import { metaDoExercicio, metaEmPalavras, repsIniciais } from '../../domain/sessao/meta';
 import type { Inventario } from '../../domain/taxonomia/equipamentos';
 import { avaliarDor, avaliarSinal, type Sinal } from '../../domain/triagem';
@@ -36,7 +37,7 @@ import { Titulo } from '../app/ui';
 import { Miniatura } from '../programa/Miniatura';
 import { BotaoPrefiro } from '../programa/Prefiro';
 import { CorrigirSerie } from './CorrigirSerie';
-import { alternarPreferencia, anotarDor, apagarSerie, corrigirSerie, descartarSessao, desfazerSerie, diaDoTreino, ficaNaTroca, interromperExercicio, corrigirHalterMaisPesado, inventarioDoTreino, opcoesDaCarga, registrarSerie, semSerie, terminarSessao, trocarExercicio } from './acoes';
+import { alternarPreferencia, apagarSerie, corrigirSerie, descartarSessao, desfazerSerie, diaDoTreino, ficaNaTroca, gravarSintoma, sintomaEncerra, interromperExercicio, corrigirHalterMaisPesado, inventarioDoTreino, opcoesDaCarga, registrarSerie, semSerie, terminarSessao, trocarExercicio } from './acoes';
 import { PalcoTreino } from './PalcoTreino';
 import { PainelDescanso, useDescanso, useTelaAcesa } from './Temporizador';
 
@@ -45,33 +46,45 @@ import { PainelDescanso, useDescanso, useTelaAcesa } from './Temporizador';
 
 const RIRS = [0, 1, 2, 3, 4] as const;
 
-// O exercício aberto no treino em andamento, lembrado só nesta aba (sessionStorage): não é dado de treino nem de saúde.
+// O exercício aberto no treino em andamento e o que a pessoa soltou da dupla ("Fazer separado", "Próximo"), lembrados só
+// nesta aba (sessionStorage): não é dado de treino nem de saúde.
 const CHAVE_ABERTO = 'treino-mvp:exercicio-aberto';
-function lerExercicioAberto(sessaoId: string): number | null {
+type Aberto = { indice: number | null; soltos: SoltosDaDupla; /** Os exercícios das séries salvas, na ordem, para o "Desfazer" da dupla. */ ordem: string[]; devido: Devido | null };
+/** O descanso que a dupla adiou (a série salva passou a vez) ou que um sintoma cortou, e de qual exercício ele é. */
+type Devido = { segundos: number; de: string };
+const NADA_SOLTO: SoltosDaDupla = { separados: [], pulados: [] };
+function lerAberto(sessaoId: string | undefined): Aberto {
   try {
-    const v = JSON.parse(sessionStorage.getItem(CHAVE_ABERTO) ?? 'null') as { sessaoId?: unknown; indice?: unknown } | null;
-    return v && v.sessaoId === sessaoId && typeof v.indice === 'number' && Number.isInteger(v.indice) && v.indice >= 0 ? v.indice : null;
+    const v = JSON.parse(sessionStorage.getItem(CHAVE_ABERTO) ?? 'null') as { sessaoId?: unknown; indice?: unknown; soltos?: Partial<SoltosDaDupla>; ordem?: unknown; devido?: Partial<Devido> | null } | null;
+    if (!v || !sessaoId || v.sessaoId !== sessaoId) return { indice: null, soltos: NADA_SOLTO, ordem: [], devido: null };
+    const lista = (x: unknown) => (Array.isArray(x) ? x.filter((y): y is string => typeof y === 'string') : []);
+    return {
+      indice: typeof v.indice === 'number' && Number.isInteger(v.indice) && v.indice >= 0 ? v.indice : null,
+      soltos: { separados: lista(v.soltos?.separados), pulados: lista(v.soltos?.pulados) },
+      ordem: lista(v.ordem),
+      devido: typeof v.devido?.segundos === 'number' && v.devido.segundos > 0 && typeof v.devido.de === 'string' ? { segundos: v.devido.segundos, de: v.devido.de } : null,
+    };
   } catch {
-    return null;
+    return { indice: null, soltos: NADA_SOLTO, ordem: [], devido: null };
   }
 }
-function gravarExercicioAberto(sessaoId: string, indice: number): void {
+function gravarAberto(sessaoId: string, aberto: Aberto): void {
   try {
-    sessionStorage.setItem(CHAVE_ABERTO, JSON.stringify({ sessaoId, indice }));
+    sessionStorage.setItem(CHAVE_ABERTO, JSON.stringify({ sessaoId, ...aberto }));
   } catch {
     /* sem armazenamento: vale a regra do primeiro exercício incompleto */
   }
 }
-
-/** Prescrição de um item da sessão: a do programa, ou a da vaga que a alternativa ocupou. */
-type Item = { x: ExercicioPrescrito; feito: { exId: string; series: SerieRegistrada[]; interrompido?: boolean; noLugarDe?: string } };
 
 export function Treino() {
   const { estado, atualizar, erroAoSalvar } = useApp();
   const navigate = useNavigate();
   const descanso = useDescanso(estado.sessaoAtual?.id);
   useTelaAcesa();
-  const sessao = estado.sessaoAtual;
+  // seguranca.dor.dupla: o sintoma já dito, à espera de "Em qual dos dois?". Ele já está gravado nos dois (quem sai sem
+  // responder não perde a dor); `antes` é o treino sem ele, que a tela mostra até a resposta.
+  const [sintoma, setSintoma] = useState<{ qual: number | Sinal; antes: Sessao } | null>(null);
+  const sessao = estado.sessaoAtual && (sintoma?.antes ?? estado.sessaoAtual);
   const programa = estado.programa?.programa;
   // O dia no local do treino (local.treino-do-dia): as vagas que não são possíveis ali já vêm trocadas, com o motivo.
   const doTreino = useMemo(() => (sessao ? diaDoTreino(estado, sessao, fusoDoAparelho()) : null), [estado, sessao]);
@@ -80,24 +93,40 @@ export function Treino() {
   // Ao voltar para um treino em andamento, abre o primeiro exercício que ainda não terminou.
   // Na mesma aba (ida ao guia e volta), abre o exercício que estava aberto: antes, "Senti algo" tocado no guia do 4º
   // exercício voltava para o 1º ainda incompleto e interrompia o exercício errado.
+  const jaFez = (exId: string) => estado.historico.some((h) => h.exercicios.some((e) => e.exId === exId && e.series.length > 0));
+  // tempo.superserie: o que saiu da dupla só neste treino ("Fazer separado" ou "Próximo" sem terminar)
+  const [soltos, setSoltos] = useState(() => lerAberto(sessao?.id).soltos);
   const [indice, setIndice] = useState(() => {
-    const aberto = sessao ? lerExercicioAberto(sessao.id) : null;
-    if (sessao && aberto !== null && aberto < sessao.exercicios.length) return aberto;
-    const meta = (exId: string) => vagaDe(exId)?.series ?? 1;
-    const i = sessao?.exercicios.findIndex((e) => !e.interrompido && e.series.length < meta(e.noLugarDe ?? e.exId)) ?? 0;
-    return Math.max(0, i);
+    if (!sessao || !dia) return 0;
+    const aberto = lerAberto(sessao.id);
+    if (aberto.indice !== null && aberto.indice < sessao.exercicios.length) return aberto.indice;
+    const lista = itensDoTreino(sessao.exercicios, dia.exercicios);
+    const n = Math.max(0, lista.findIndex((t) => !acabou(t)));
+    const par = duplaDe(lista, n, { jaFez, soltos: aberto.soltos });
+    return par ? vezDe(lista, par) : n;
   });
+  const [ordem, setOrdem] = useState(() => lerAberto(sessao?.id).ordem);
+  /** Uma série deste exercício saiu (desfeita ou apagada). */
+  const saiuSerieDe = (exId: string, /** quantas séries dele vieram depois desta */ depois = 0) =>
+    setOrdem((l) => {
+      const dele = l.flatMap((id, k) => (id === exId ? [k] : []));
+      return l.filter((_, k) => k !== dele[dele.length - 1 - depois]);
+    });
+  // tempo.superserie: quem larga a dupla no meio da rodada descansa antes de seguir o que ela adiou
+  const [devido, setDevido] = useState(() => lerAberto(sessao?.id).devido);
   const sessaoId = sessao?.id;
   useEffect(() => {
-    if (sessaoId) gravarExercicioAberto(sessaoId, indice);
-  }, [sessaoId, indice]);
+    if (sessaoId) gravarAberto(sessaoId, { indice, soltos, ordem, devido });
+  }, [sessaoId, indice, soltos, ordem, devido]);
   // "Senti algo" tocado no guia aberto pelo treino volta aqui com a folha aberta (?sentir=1): uma lógica de segurança só.
   const [params, setParams] = useSearchParams();
-  const [painel, setPainel] = useState<'nenhum' | 'trocar' | 'sentir' | 'mais' | 'terminar'>(() => (params.get('sentir') === '1' ? 'sentir' : 'nenhum'));
+  const [painel, setPainel] = useState<'nenhum' | 'trocar' | 'sentir' | 'qual' | 'mais' | 'terminar'>(() => (params.get('sentir') === '1' ? 'sentir' : 'nenhum'));
   useEffect(() => {
     if (params.has('sentir')) setParams({}, { replace: true });
   }, [params, setParams]);
   const [aviso, setAviso] = useState<{ texto: string; regraId: string } | null>(null);
+  // os dois da dupla encerrados: a troca é oferecida para um e depois para o outro (`resta`)
+  const [doisEncerrados, setDoisEncerrados] = useState<{ resta: string | null } | null>(null);
   // "Desfazer" por 5 s depois de salvar a série (redesign, lote 2): o toque errado em "Série feita" se corrige na hora.
   const [salva, setSalva] = useState<{ indice: number; numero: number } | null>(null);
   // Frontend novo (12/11/2026): o descanso toma a tela, com o relógio grande; "Mudar" (ou a faixa do descanso) alterna
@@ -138,25 +167,30 @@ export function Treino() {
   const inventario = inventarioDoTreino(estado, sessao);
 
   // A vaga de cada item: a do dia no local; numa troca pela alternativa, a prescrição da vaga com a alternativa.
-  const itens: Item[] = sessao.exercicios.map((feito) => {
-    const vaga = vagaDe(feito.noLugarDe ?? feito.exId) ?? dia.exercicios[0]!;
-    return { x: feito.exId === vaga.exId ? vaga : prescricaoDaVaga(vaga, feito.exId), feito };
-  });
+  const itens = itensDoTreino(sessao.exercicios, dia.exercicios);
   const i = Math.min(indice, itens.length - 1);
   const { x, feito } = itens[i]!;
-  const completo = feito.series.length >= x.series || !!feito.interrompido;
+  const completo = acabou(itens[i]!);
+  // A dupla conduzida (tempo.superserie; docs/revisoes/dupla-conduzida): os dois exercícios da rodada, ou nenhum.
+  const dupla = duplaDe(itens, i, { jaFez, soltos });
+  const separado = motivoSeparado(itens, i, { jaFez, soltos });
+  const rodada = dupla && rodadaDe(itens, dupla);
+  const outro = dupla ? itens[dupla[0] === i ? dupla[1] : dupla[0]]! : undefined;
+  const proximo = proximoIndice(itens, i, soltos);
   // com dor de 3 ou mais anotada hoje, o aviso manda reduzir: a tela não pede a carga nem as repetições de antes (seguranca.dor.escala)
   const doeuHoje = dorDoExercicio(feito) >= DOR.ajustarDe;
   // Na última vez, este exercício parou por dor acima de 5 ou por um sinal de alerta (seguranca.dor.escala): antes do
   // registro, a tela oferece a alternativa; quem diz que está sem sintoma volta mais leve, e a calibração só desce.
   const parouAntes = !!paradaAnterior(estado.historico, x.exId);
   const pausado = parouAntes && !feito.series.length && !feito.interrompido && !semSintoma.includes(x.exId);
-  const opcoesCargaHoje: OpcoesSugestao = { ...opcoesDaCarga(estado, sessao, fusoDoAparelho()), ...(parouAntes ? { soDesce: 'parada' as const } : {}) };
+  const opcoesDe = (exId: string): OpcoesSugestao => ({ ...opcoesDaCarga(estado, sessao, fusoDoAparelho()), ...(paradaAnterior(estado.historico, exId) ? { soDesce: 'parada' as const } : {}) });
+  const opcoesCargaHoje = opcoesDe(x.exId);
   /** O que o descanso anuncia: a próxima série deste exercício ou, com ele completo, o próximo exercício. */
-  const aSeguir = completo ? itens[i + 1]?.x : x;
+  const aSeguir = !completo ? x : proximo === null ? undefined : itens[proximo]!.x;
+  const duplaASeguir = completo && proximo !== null ? duplaDe(itens, proximo, { jaFez, soltos }) : null;
   const vaga = vagaDe(feito.noLugarDe ?? feito.exId);
   const trocaDoLocal = doTreino.trocas.find((t) => t.vaga === feito.noLugarDe && t.entrou === feito.exId);
-  const ultimo = i === itens.length - 1;
+  const ultimo = proximo === null;
   // a calibração da série que vem (progressao.calibracao), mostrada acima do painel
   const calNaSessao = calibracaoNaSessao(estado.historico, x, inventario, feito.series, opcoesCargaHoje);
 
@@ -166,25 +200,59 @@ export function Treino() {
     setGuiaDaPrimeiraVez(false);
   };
   // A 1ª vez da pessoa neste exercício: nunca fez uma série dele, em nenhum treino guardado nem neste.
-  const nuncaFez = !feito.series.length && !estado.historico.some((s) => s.exercicios.some((e) => e.exId === x.exId && e.series.length > 0));
+  const nuncaFez = !feito.series.length && !jaFez(x.exId);
   const irPara = (n: number) => {
     fecharGuia();
     setCorrigindo(null);
     setIndice(n);
     setVerSerie(true);
-    setRascunho(null);
+    // no mesmo exercício, o registro não é refeito, e o que está preenchido continua valendo
+    if (n !== i) setRascunho(null);
     setSalva(null);
+    setDoisEncerrados(null);
     setPainel('nenhum');
-    setAviso(null);
+    // dentro da dupla, a orientação de segurança continua à vista: ela diz de qual dos dois é
+    if (!dupla?.includes(n)) setAviso(null);
+    // quem volta ao exercício que tinha pulado volta à dupla
+    const volta = itens[n]?.feito.exId;
+    setSoltos((s) => (volta && s.pulados.includes(volta) ? { ...s, pulados: s.pulados.filter((id) => id !== volta) } : s));
     window.scrollTo?.(0, 0);
+  };
+  /** Sai do meio da rodada para `k` (ou fica nele), com o descanso que ficou devendo: sem isso, a pessoa emendaria a série seguinte. */
+  const largar = (k: number) => {
+    irPara(k);
+    if (devido === null || descanso.ativo) return;
+    // o par que ainda não fez a série desta rodada vai direto, como na dupla
+    const par = parDe(itens, k);
+    if (par !== null && itens[par]!.feito.exId === devido.de && itens[k]!.feito.series.length < itens[par]!.feito.series.length) return;
+    descanso.iniciar(devido.segundos);
+    setDevido(null);
+    setVerSerie(false);
+  };
+  /** "Próximo": sem terminar, numa dupla, o outro segue sozinho. */
+  const pular = () => {
+    if (proximo === null) return;
+    if (!completo && parDe(itens, i) !== null) setSoltos((s) => ({ ...s, pulados: [...s.pulados, feito.exId] }));
+    largar(proximo);
+  };
+  const separar = () => {
+    const par = parDe(itens, i);
+    if (par === null) return;
+    const ids = [feito.exId, itens[par]!.feito.exId];
+    setSoltos((s) => ({ ...s, separados: separado === 'escolha' ? s.separados.filter((id) => !ids.includes(id)) : [...s.separados, ...ids] }));
+    if (!dupla) return;
+    // no meio da rodada, segue o que já começou: o aparelho ocupado costuma ser o do outro
+    const doOutro = !acabou(itens[par]!) && itens[par]!.feito.series.length > feito.series.length;
+    if (doOutro || devido !== null) largar(doOutro ? par : i);
   };
   const terminar = (porAlerta = false, alerta?: 'cauda-equina') => {
     descanso.parar();
     // o sinal de dormência entre as pernas também encerra o exercício aberto (seguranca.alerta.musculoesqueletico): sem a
     // marca, o treino seguinte podia subir a carga dele. "Toquei sem querer" desfaz a marca, pelo número que vai no endereço.
-    const marcar = !!alerta && !feito.interrompido;
-    atualizar((s) => terminarSessao(marcar ? interromperExercicio(s, i) : s, agoraIso(), porAlerta, alerta));
-    navigate('/treino/fim', { replace: true, ...(marcar ? { state: { marcado: i } } : {}) });
+    // Na dupla, a tela não sabe em qual dos dois foi, e não pergunta: encerra os dois.
+    const marcados = alerta ? (dupla ?? [i]).filter((k) => !itens[k]!.feito.interrompido) : [];
+    atualizar((s) => terminarSessao(marcados.reduce(interromperExercicio, s), agoraIso(), porAlerta, alerta));
+    navigate('/treino/fim', { replace: true, ...(marcados.length ? { state: { marcados } } : {}) });
   };
   // as séries já feitas neste exercício: à vista no registro e, durante o descanso, na tela do relógio. Desde 26/11/2026
   // (pedido do Gustavo; registro.treino-feito), cada uma é um botão que abre a correção.
@@ -193,7 +261,7 @@ export function Treino() {
       {feito.series.map((s, n) => (
         <li key={n}>
           <button type="button" className="serie-feita" aria-haspopup="dialog" aria-label={`Corrigir a ${n + 1}ª série`} onClick={() => setCorrigindo(n)}>
-            <span className="n">{n + 1}ª</span> {textoCarga(s.carga, feito.exId)} × {s.reps} · sobrando {textoDoRir(s.rir, RIR.registroMax)}
+            <span className="n">{n + 1}ª</span> {textoCarga(s.carga, feito.exId)} × {s.reps}<span className="sobrou"> · sobrando {textoDoRir(s.rir, RIR.registroMax)}</span>
             {s.calibracao ? ' · acertando o peso' : ''}
             {s.dor ? ` · dor ${s.dor}` : ''}
             {s.quedas?.length ? ` · quedas: ${s.quedas.map((q) => `${textoCarga(q.carga, feito.exId)} × ${q.reps}`).join(', ')}` : ''}
@@ -208,10 +276,16 @@ export function Treino() {
     atualizar((s) => desfazerSerie(s, salva.indice));
     descanso.parar();
     setSalva(null);
+    saiuSerieDe(itens[salva.indice]!.feito.exId);
+    // desfeita a série que fechou a rodada, o descanso volta a ser o do outro, que já fez a dele
+    const par = dupla ? parDe(itens, salva.indice) : null;
+    const doPar = par === null ? undefined : itens[par]!;
+    setDevido(doPar && !acabou(doPar) && doPar.feito.series.length >= itens[salva.indice]!.feito.series.length ? { segundos: doPar.x.descansoSeg, de: doPar.feito.exId } : null);
+    setDoisEncerrados(null);
     setIndice(salva.indice);
   };
   // Terminar pede confirmação, menos quando tudo já foi feito (redesign, lote 2). Os alertas de segurança encerram direto.
-  const pedirTerminar = () => (itens.every((t) => t.feito.series.length >= t.x.series || t.feito.interrompido) ? terminar() : setPainel('terminar'));
+  const pedirTerminar = () => (itens.every(acabou) ? terminar() : setPainel('terminar'));
   const feita = (serie: SerieRegistrada) => {
     // Série de acerto da calibração (progressao.calibracao): fica no histórico, fora da dupla progressão.
     const cal = calibracaoNaSessao(estado.historico, x, inventario, feito.series, opcoesCargaHoje);
@@ -220,10 +294,102 @@ export function Treino() {
     atualizar((s) => registrarSerie(s, i, acerto ? { ...serie, calibracao: true } : serie));
     setSalva({ indice: i, numero: feito.series.length + 1 });
     setRecemSalva(true);
+    setOrdem((l) => [...l, feito.exId]);
     setVerSerie(false);
-    if (feito.series.length + 1 < x.series) descanso.iniciar(x.descansoSeg);
-    else if (!ultimo) descanso.iniciar(x.descansoSeg);
+    const depois = itens.map((t, k) => (k === i ? { ...t, feito: { ...t.feito, series: [...t.feito.series, serie] } } : t));
+    // tempo.superserie: na dupla, só a rodada fechada descansa; a vez passa para o outro
+    const passo = dupla ? aposSerie(depois, dupla, i) : { indice: i, descanso: x.descansoSeg };
+    if (dupla) setIndice(passo.indice);
+    // a última série do treino não abre descanso, e fecha o que estava correndo (antes, ele ficava na tela, sem nada a seguir)
+    const acabouTudo = acabou(depois[passo.indice]!) && proximoIndice(depois, passo.indice, soltos) === null;
+    setDevido(passo.descanso === null && !acabouTudo ? { segundos: x.descansoSeg, de: feito.exId } : null);
+    if (passo.descanso === null || acabouTudo) descanso.parar();
+    else descanso.iniciar(passo.descanso);
     window.scrollTo?.(0, 0);
+  };
+
+  // na dupla, a última série feita pode ser a do outro exercício
+  const ultimaSerieEm = dupla ? ultimaFeita(itens, dupla, ordem) : feito.series.length ? i : null;
+  const nomesDe = (alvos: number[]) => alvos.map((k) => itens[k]!.x.nome).join(' e ');
+  // A dor e os sinais que encerram só o exercício, nos exercícios `alvos` (um; ou os dois da dupla, se a pessoa não disse
+  // em qual foi: seguranca.dor.dupla). Na dupla, a orientação começa com o nome, porque a tela pode estar no outro.
+  const sentiuDor = (nota: number, alvos: number[], antes?: Sessao) => {
+    const partes = alvos.map((k) => {
+      const t = itens[k]!;
+      const opcoes = opcoesDe(t.x.exId);
+      // A carga de agora: a da última série feita ou, antes da 1ª, a da última vez. Sem carga menor para
+      // usar (a placa 1, o halter mais leve), a orientação não manda reduzir.
+      const cargaAgora = t.feito.series.at(-1)?.carga ?? ultimaSerie(estado.historico, t.x.exId, opcoes.local)?.carga;
+      const r = avaliarDor(nota, false, cargaAgora ? haCargaMenor(cargaAgora, opcoesCarga(t.x.exId, inventario, { historico: estado.historico, ...(opcoes.local ? { local: opcoes.local } : {}), daSessao: t.feito.series.map((y) => y.carga) })) : true);
+      // A nota fica guardada (seguranca.dor.escala; R5a): na última série feita ou, sem série, no exercício
+      // (e passa para a próxima série; se a dor encerra o exercício antes dela, a nota fica nele).
+      const guardada =
+        nota === 0
+          ? ''
+          : t.feito.series.length
+            ? ` Nota ${nota} guardada na série ${t.feito.series.length}.`
+            : r.acao === 'encerrar-exercicio'
+              ? ` Nota ${nota} guardada neste exercício.`
+              : ` Nota ${nota} guardada na próxima série que você registrar.`;
+      return { r, texto: `${dupla ? `${t.x.nome}: ` : ''}${r.mensagem}${guardada}` };
+    });
+    const encerra = partes[0]!.r.acao === 'encerrar-exercicio';
+    setAviso({ texto: partes.map((y) => y.texto).join(' '), regraId: partes[0]!.r.regraId });
+    atualizar((s) => gravarSintoma(s, nota, alvos, antes));
+    if (encerra) encerrou(alvos);
+    else setPainel('nenhum');
+  };
+  const sentiuSinal = (sinal: Sinal, alvos: number[], antes?: Sessao) => {
+    const r = avaliarSinal(sinal);
+    setAviso({ texto: `${dupla ? `${nomesDe(alvos)}: ` : ''}${r.mensagem}`, regraId: r.regraId });
+    atualizar((s) => gravarSintoma(s, sinal, alvos, antes));
+    encerrou(alvos);
+  };
+  /** O sintoma para o relógio; na dupla, o outro exercício ainda tem direito ao resto do descanso. */
+  const cortarDescanso = () => {
+    if (dupla && descanso.ativo) setDevido(descanso.resta > 0 && ultimaSerieEm !== null ? { segundos: Math.ceil(descanso.resta), de: itens[ultimaSerieEm]!.feito.exId } : null);
+    descanso.parar();
+  };
+  /** Um exercício encerrado por segurança: a tela vai para ele e oferece a alternativa; com os dois encerrados, uma de cada vez. */
+  const encerrou = (alvos: number[]) => {
+    cortarDescanso();
+    if (alvos.length > 1) setDevido(null);
+    const primeiro = alvos.includes(i) ? i : alvos[0]!;
+    const resta = alvos.find((k) => k !== primeiro);
+    setIndice(primeiro);
+    // um 2º sintoma durante a 1ª troca não tira a oferta do outro
+    setDoisEncerrados((d) => (resta !== undefined ? { resta: itens[resta]!.feito.exId } : d?.resta ? d : null));
+    setPainel('trocar');
+  };
+  /** Fecha a troca deste exercício (`entrou`: a alternativa ocupou um lugar novo na lista) e abre a do outro, se falta. */
+  const fecharTroca = (entrou = false) => {
+    const k = doisEncerrados?.resta ? itens.findIndex((t) => t.feito.exId === doisEncerrados.resta) : -1;
+    if (k >= 0) {
+      setDoisEncerrados({ resta: null });
+      setIndice(entrou && k > i ? k + 1 : k);
+      return;
+    }
+    if (entrou) setIndice(i + 1);
+    setDoisEncerrados(null);
+    setPainel('nenhum');
+  };
+  const perguntarEmQual = (qual: number | Sinal, par: number[]) => {
+    setSintoma({ qual, antes: sessao });
+    if (sintomaEncerra(qual)) cortarDescanso();
+    atualizar((s) => gravarSintoma(s, qual, par));
+    setPainel('qual');
+  };
+  const sentiuEm = (alvos: number[]) => {
+    if (!sintoma) return;
+    const { qual, antes } = sintoma;
+    setSintoma(null);
+    if (typeof qual === 'number') sentiuDor(qual, alvos, antes);
+    else sentiuSinal(qual, alvos, antes);
+  };
+  // "Senti algo" continua ao alcance com qualquer folha aberta. Na pergunta, sem resposta: vale para os dois.
+  const tocarSentiAlgo = () => {
+    if (painel === 'qual' && dupla) sentiuEm(dupla);
+    setPainel(painel === 'sentir' ? 'nenhum' : 'sentir');
   };
 
   return (
@@ -236,8 +402,8 @@ export function Treino() {
           </Link>
           {/* menos texto (lote 2): só "1 de 6" à vista; o nome do treino fica para o leitor de tela */}
           <span className="onde-treino">
-            <span className="sr">{dia.nome}, exercício </span>
-            {i + 1} de {itens.length}
+            <span className="sr">{dia.nome}, {dupla ? 'exercícios' : 'exercício'} </span>
+            {dupla ? `${dupla[0] + 1} e ${dupla[1] + 1}` : i + 1} de {itens.length}
           </span>
           {x.animacaoId && (
             <Link className="iconbtn" aria-label="Ver como fazer" to={linkDoGuia(x.animacaoId, { de: 'treino', diaId: sessao.diaId, exId: x.exId, vaga: feito.noLugarDe })}>
@@ -247,7 +413,7 @@ export function Treino() {
           <button type="button" className="mais-op" aria-label="Mais opções: anterior, próximo, trocar, terminar" aria-haspopup="dialog" onClick={() => setPainel('mais')}>
             <Icone nome="ellipsis" />
           </button>
-          <button type="button" className="alerta-topo" aria-expanded={painel === 'sentir'} onClick={() => setPainel(painel === 'sentir' ? 'nenhum' : 'sentir')}>
+          <button type="button" className="alerta-topo" aria-expanded={painel === 'sentir'} onClick={tocarSentiAlgo}>
             <Icone nome="triangle-alert" />
             Senti algo
           </button>
@@ -255,7 +421,7 @@ export function Treino() {
         {/* onde a pessoa está no treino: um traço por exercício */}
         <ol className="prog-treino" aria-hidden="true">
           {itens.map((t, n) => (
-            <li key={n} className={t.feito.series.length >= t.x.series || t.feito.interrompido ? 'feito' : n === i ? 'atual' : undefined} />
+            <li key={n} className={acabou(t) ? 'feito' : n === i || dupla?.includes(n) ? 'atual' : undefined} />
           ))}
         </ol>
       </header>
@@ -272,7 +438,7 @@ export function Treino() {
             d={descanso}
             acao={
               completo ? (
-                <button type="button" className="btn" disabled={recemSalva} onClick={() => irPara(i + 1)}>
+                <button type="button" className="btn" disabled={recemSalva} onClick={pular}>
                   Próximo exercício
                 </button>
               ) : (
@@ -309,19 +475,23 @@ export function Treino() {
                 <div className="txt">
                   {completo ? (
                     <>
-                      <span className="rotulo">A seguir · exercício {i + 2} de {itens.length}</span>
-                      <b>{itens[i + 1]?.x.nome}</b>
+                      <span className="rotulo">
+                        A seguir · {duplaASeguir ? `exercícios ${duplaASeguir[0] + 1} e ${duplaASeguir[1] + 1}` : `exercício ${(proximo ?? i) + 1}`} de {itens.length}
+                      </span>
+                      <b>{aSeguir?.nome}</b>
+                      {duplaASeguir && <span className="apoio">Dupla com {itens[duplaASeguir[0] === proximo ? duplaASeguir[1] : duplaASeguir[0]]!.x.nome.toLowerCase()}</span>}
                     </>
                   ) : (
                     <>
                       <span className="rotulo">
-                        A seguir · <span className="nw">série {feito.series.length + 1} de {x.series}</span>
+                        A seguir · <span className="nw">{rodada ? `rodada ${rodada.n} de ${rodada.de}` : `série ${feito.series.length + 1} de ${x.series}`}</span>
                       </span>
                       <b>
                         {rascunho?.carga ? `${textoCarga(rascunho.carga, x.exId)} × ${rascunho.reps}` : 'Falta escolher a carga'}
                         {rascunho?.pronto && <small> · sobrando {textoDoRir(rascunho.serie().rir, RIR.registroMax)}</small>}
                       </b>
                       <span className="apoio">{x.nome}</span>
+                      {rodada && outro && !acabou(outro) && dupla[0] === i && <span className="apoio">Depois, {outro.x.nome.toLowerCase()}</span>}
                     </>
                   )}
                 </div>
@@ -338,6 +508,7 @@ export function Treino() {
                     <span>
                       <Icone nome="check" />
                       {erroAoSalvar ? `Série ${salva.numero} anotada, mas não salva` : `Série ${salva.numero} salva`}
+{salva.indice !== i && <span className="sr">: {itens[salva.indice]?.x.nome}</span>}
                     </span>
                     <button type="button" className="link-botao" onClick={desfazerSalva}>
                       Desfazer
@@ -358,7 +529,8 @@ export function Treino() {
           )}
           {salva && !descanso.ativo && (
             <div className="desfazer" role="status">
-              <span>{erroAoSalvar ? `Série ${salva.numero} anotada, mas não salva` : `Série ${salva.numero} salva`}</span>
+              <span>{erroAoSalvar ? `Série ${salva.numero} anotada, mas não salva` : `Série ${salva.numero} salva`}
+{salva.indice !== i && <span className="sr">: {itens[salva.indice]?.x.nome}</span>}</span>
               <button type="button" onClick={desfazerSalva}>
                 Desfazer
               </button>
@@ -393,7 +565,25 @@ export function Treino() {
         {/* o nome, as séries feitas, os números, a reserva e o botão: um bloco só, preso embaixo, perto do polegar */}
         <div ref={preso.ref} className={`registro-bloco${preso.solto ? ' solto' : ''}`} hidden={noRelogio}>
           <div className="ex-sessao">
-            <Titulo key={x.exId}>{x.nome}</Titulo>
+            {dupla && outro ? (
+              <div className="dupla">
+                {dupla.map((k) =>
+                  k === i ? (
+                    <div key={k} className="lado agora">
+                      <span className="rotulo-curto">Agora</span>
+                      <Titulo key={x.exId}>{x.nome}</Titulo>
+                    </div>
+                  ) : (
+                    <button key={k} type="button" className="lado" disabled={recemSalva} onClick={() => irPara(k)}>
+                      <span className="rotulo-curto">{acabou(outro) ? 'Terminou' : outro.feito.series.length > feito.series.length ? 'Feito' : 'Depois'}</span>
+                      <b>{outro.x.nome}</b>
+                    </button>
+                  ),
+                )}
+              </div>
+            ) : (
+              <Titulo key={x.exId}>{x.nome}</Titulo>
+            )}
             <p className={x.dropSet ? 'meta' : 'meta sr'}>
               {seriesPorExtenso(x.series, x.reps)}
               {x.unilateral ? ' cada lado' : ''}
@@ -416,7 +606,7 @@ export function Treino() {
             <ParadaAnterior
               temAlternativa={!!vaga?.alternativas.some((a) => a !== x.exId && !paradaAnterior(estado.historico, a))}
               aoVerAlternativas={() => setPainel('trocar')}
-              aoSeguir={() => (ultimo ? pedirTerminar() : irPara(i + 1))}
+              aoSeguir={() => (ultimo ? pedirTerminar() : pular())}
               ultimo={ultimo}
               aoVoltar={() => {
                 setSemSintoma((l) => [...l, x.exId]);
@@ -433,9 +623,11 @@ export function Treino() {
                       não em cada exercício que abre um grupo (tempo.aquecimento; a regra inteira está em "Entenda o treino") */}
                   {i === 0 && precisaAquecer(dia, dia.exercicios.findIndex((y) => y === vaga)) && (
                     <p className="dica">
-                      Aqueça antes: 1–2 séries leves, sem contar.
+                      Aqueça {outro && precisaAquecer(dia, dia.exercicios.findIndex((y) => y.exId === outro.vagaId)) ? 'os dois' : 'antes'}: 1–2 séries leves, sem contar.
                     </p>
                   )}
+                  {/* tempo.superserie.primeira-vez: a lista do programa diz "dupla", e a tela conduz um de cada vez */}
+                  {separado === 'primeira-vez' && !itens[parDe(itens, i)!]!.feito.series.length && <p className="dica">Hoje, um de cada vez. A dupla começa na próxima.</p>}
                 </div>
               )}
               {feito.series.length > 0 && !doeuHoje && <MetaDaSerie x={x} feitas={feito.series} estado={estado} inventario={inventario} opcoes={opcoesCargaHoje} naTela={rascunho?.carga} />}
@@ -450,6 +642,9 @@ export function Treino() {
                 numero={feito.series.length + 1}
                 anteriores={feito.series}
                 aoFazer={feita}
+                {...(rodada ? { rodada: `Rodada ${rodada.n} de ${rodada.de}` } : {})}
+                {...(rodada || (separado === 'escolha' && !acabou(itens[parDe(itens, i)!]!)) ? { aoSeparar: separar } : {})}
+                travado={!!dupla && recemSalva}
                 aoRascunho={setRascunho}
                 estado={estado}
                 inventario={inventario}
@@ -468,7 +663,7 @@ export function Treino() {
                   Terminar treino
                 </button>
               ) : (
-                <button type="button" className="btn" onClick={() => irPara(i + 1)}>
+                <button type="button" className="btn" onClick={pular}>
                   Próximo exercício
                 </button>
               )}
@@ -477,7 +672,7 @@ export function Treino() {
         </div>
 
         {painel === 'trocar' && (
-          <Folha titulo="Trocar só neste treino por:" aoFechar={() => setPainel('nenhum')} livre={() => document.querySelector<HTMLElement>('.alerta-topo')} fecharAoTocarLivre={false}>
+          <Folha key={x.exId} titulo={doisEncerrados ? `Trocar ${x.nome.toLowerCase()} por:` : 'Trocar só neste treino por:'} aoFechar={() => fecharTroca()} livre={() => document.querySelector<HTMLElement>('.alerta-topo')} fecharAoTocarLivre={false}>
             {aviso && (
               <div className="warnbox" role="alert">
                 {aviso.texto}
@@ -491,9 +686,10 @@ export function Treino() {
               alternativas={vaga?.alternativas ?? []}
               aoTrocar={(alt) => {
                 atualizar((s) => trocarExercicio(s, i, alt));
-                if (ficaNaTroca(feito)) setIndice(i + 1);
-                setPainel('nenhum');
-                setAviso(null);
+                if (!doisEncerrados?.resta) setAviso(null);
+                // a lista mudou de lugar: o "Desfazer" da série salva apontaria para outro exercício
+                setSalva(null);
+                fecharTroca(ficaNaTroca(feito));
               }}
             />
           </Folha>
@@ -502,40 +698,23 @@ export function Treino() {
           <Folha titulo="O que você sentiu?" aoFechar={() => setPainel('nenhum')} livre={() => document.querySelector<HTMLElement>('.alerta-topo')} fecharAoTocarLivre={false}>
             <Sentir
               aoDor={(nota) => {
-                // A carga de agora: a da última série feita ou, antes da 1ª, a da última vez. Sem carga menor para
-                // usar (a placa 1, o halter mais leve), a orientação não manda reduzir.
-                const cargaAgora = feito.series.at(-1)?.carga ?? ultimaSerie(estado.historico, x.exId, opcoesCargaHoje.local)?.carga;
-                const r = avaliarDor(nota, false, cargaAgora ? haCargaMenor(cargaAgora, opcoesCarga(x.exId, inventario, { historico: estado.historico, ...(opcoesCargaHoje.local ? { local: opcoesCargaHoje.local } : {}), daSessao: feito.series.map((y) => y.carga) })) : true);
-                // A nota fica guardada (seguranca.dor.escala; R5a): na última série feita ou, sem série, no exercício
-                // (e passa para a próxima série; se a dor encerra o exercício antes dela, a nota fica nele).
-                let guardada = '';
-                if (nota > 0) {
-                  atualizar((s) => anotarDor(s, i, nota).estado);
-                  guardada = feito.series.length
-                    ? ` Nota ${nota} guardada na série ${feito.series.length}.`
-                    : r.acao === 'encerrar-exercicio'
-                      ? ` Nota ${nota} guardada neste exercício.`
-                      : ` Nota ${nota} guardada na próxima série que você registrar.`;
-                }
-                setAviso({ texto: r.mensagem + guardada, regraId: r.regraId });
-                if (r.acao === 'encerrar-exercicio') {
-                  atualizar((s) => interromperExercicio(s, i));
-                  descanso.parar();
-                  setPainel('trocar');
-                } else setPainel('nenhum');
+                if (!dupla || nota === 0) return sentiuDor(nota, [i]);
+                perguntarEmQual(nota, dupla);
               }}
               aoSinal={(sinal) => {
-                const r = avaliarSinal(sinal);
-                if (r.acao === 'encerrar-sessao') {
-                  terminar(true, sinal === 'cauda-equina' ? sinal : undefined);
-                  return;
-                }
-                setAviso({ texto: r.mensagem, regraId: r.regraId });
-                atualizar((s) => interromperExercicio(s, i));
-                descanso.parar();
-                setPainel('trocar');
+                // o que encerra o treino encerra com um toque, sem pergunta nenhuma antes
+                if (avaliarSinal(sinal).acao === 'encerrar-sessao') return terminar(true, sinal === 'cauda-equina' ? sinal : undefined);
+                if (!dupla) return sentiuSinal(sinal, [i]);
+                perguntarEmQual(sinal, dupla);
               }}
             />
+          </Folha>
+        )}
+
+        {/* seguranca.dor.dupla: quem fecha sem responder tem a dor anotada nos dois */}
+        {painel === 'qual' && dupla && (
+          <Folha titulo="Em qual dos dois?" aoFechar={() => sentiuEm(dupla)} livre={() => document.querySelector<HTMLElement>('.alerta-topo')} fecharAoTocarLivre={false}>
+            <EmQual nomes={dupla.map((k) => itens[k]!.x.nome)} aoEscolher={(n) => sentiuEm([dupla[n]!])} />
           </Folha>
         )}
 
@@ -563,6 +742,8 @@ export function Treino() {
             }}
             aoApagar={() => {
               atualizar((e) => apagarSerie(e, { exIndex: i, n: corrigindo }));
+              saiuSerieDe(feito.exId, feito.series.length - 1 - corrigindo);
+              setDevido((d) => (d?.de === feito.exId ? null : d));
               setCorrigindo(null);
             }}
             aoFechar={() => setCorrigindo(null)}
@@ -584,7 +765,7 @@ export function Treino() {
                 <Icone nome="chevron-left" />
                 Anterior
               </button>
-              <button type="button" className="btn sec" disabled={ultimo} onClick={() => irPara(i + 1)}>
+              <button type="button" className="btn sec" disabled={ultimo} onClick={pular}>
                 Próximo
                 <Icone nome="chevron-right" />
               </button>
@@ -592,16 +773,21 @@ export function Treino() {
             <button type="button" className="btn sec" onClick={() => setPainel('trocar')}>
               Trocar exercício
             </button>
-            {feito.series.length > 0 && (
+            {ultimaSerieEm !== null && (
               <button
                 type="button"
                 className="btn sec"
                 onClick={() => {
-                  atualizar((s) => desfazerSerie(s, i));
+                  atualizar((s) => desfazerSerie(s, ultimaSerieEm));
+                  saiuSerieDe(itens[ultimaSerieEm]!.feito.exId);
+                  setDevido(null);
+                  setDoisEncerrados(null);
+                  setSalva(null);
+                  setIndice(ultimaSerieEm);
                   setPainel('nenhum');
                 }}
               >
-                Desfazer a última série
+                Desfazer a última série{dupla ? `: ${itens[ultimaSerieEm]!.x.nome.toLowerCase()}` : ''}
               </button>
             )}
             <button type="button" className="btn ter" onClick={() => setPainel('terminar')}>
@@ -618,7 +804,7 @@ export function Treino() {
               </p>
             ) : (
               <p>
-                {itens.filter((t) => t.feito.series.length >= t.x.series || t.feito.interrompido).length} de {itens.length} exercícios feitos. O que foi registrado fica salvo.
+                {itens.filter(acabou).length} de {itens.length} exercícios feitos. O que foi registrado fica salvo.
               </p>
             )}
             <button type="button" className="btn" onClick={() => setPainel('nenhum')}>
@@ -655,6 +841,27 @@ export function Treino() {
 
 }
 
+/**
+ * Os dois exercícios de "Em qual dos dois?". Por 1 s eles não respondem: a pergunta abre onde estava o sintoma, e um
+ * toque duplo escolheria um deles sem a pessoa ver (revisão de 31/12/2026).
+ */
+function EmQual({ nomes, aoEscolher }: { nomes: string[]; aoEscolher: (n: number) => void }) {
+  const [cedo, setCedo] = useState(true);
+  useEffect(() => {
+    const t = setTimeout(() => setCedo(false), 1000);
+    return () => clearTimeout(t);
+  }, []);
+  return (
+    <div className="pilha">
+      {nomes.map((nome, n) => (
+        <button key={nome} type="button" className="btn sec" disabled={cedo} onClick={() => aoEscolher(n)}>
+          {nome}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 type PropsDaMeta = { x: ExercicioPrescrito; estado: Estado; inventario: Inventario; opcoes: OpcoesSugestao; /** A carga escolhida na tela. */ naTela: Carga | undefined };
 
 // A meta do dia em números (28/12/2026; docs/revisoes/carga-com-motivo): a carga de hoje, o que buscar em cada série e o
@@ -669,7 +876,7 @@ function Sugestao({ x, estado, inventario, opcoes, naTela }: PropsDaMeta) {
         <p className="dica">
           <b>{t.hoje}</b>
         </p>
-        {t.apoio && <p className="dica">{t.apoio}</p>}
+        {t.apoio && <p className="dica apoio-da-meta">{t.apoio}</p>}
       </>
     );
   }
@@ -742,7 +949,7 @@ type Rascunho = { carga?: Carga; reps: number; pronto: boolean; serie: () => Ser
 
 /**
  * O bloco do registro (o nome, os números, a reserva e o botão) fica preso embaixo, perto do polegar. Quando ele passa
- * de 75% da altura da tela (zoom ou letra muito grande), volta para o fluxo da página, para não esconder o resto.
+ * de 75% da altura da tela (80% na dupla, que tem os dois nomes; zoom ou letra muito grande), volta para o fluxo da página, para não esconder o resto.
  * Enquanto está preso, a folga de rolagem do foco do teclado é a altura dele (WCAG 2.4.11).
  */
 function usePainelPreso(chave: string) {
@@ -753,7 +960,7 @@ function usePainelPreso(chave: string) {
     if (!el) return;
     const medir = () => {
       const h = el.getBoundingClientRect().height;
-      const soltar = h > window.innerHeight * 0.75;
+      const soltar = h > window.innerHeight * (el.querySelector('.dupla') ? 0.8 : 0.75);
       setSolto(soltar);
       document.documentElement.style.scrollPaddingBottom = soltar || !h ? '' : `${Math.ceil(h) + 16}px`;
     };
@@ -831,9 +1038,18 @@ function RegistroSerie({
   inventario,
   opcoes,
   aoPesosOutros,
+  rodada,
+  aoSeparar,
+  travado,
 }: {
   x: ExercicioPrescrito;
   numero: number;
+  /** "Rodada 1 de 3", numa dupla, no lugar de "Série 1 de 4". */
+  rodada?: string;
+  /** "Fazer separado" (ou, já separados pela pessoa, "Fazer em dupla"). */
+  aoSeparar?: () => void;
+  /** Por 1 s depois de salvar a série do outro da dupla: o botão fica no mesmo lugar, e um toque duplo registraria esta. */
+  travado?: boolean;
   anteriores: SerieRegistrada[];
   aoFazer: (s: SerieRegistrada) => void;
   aoRascunho?: (r: Rascunho | null) => void;
@@ -898,13 +1114,18 @@ function RegistroSerie({
     <section className="registro" aria-label={`Série ${numero}`}>
       <div className="serie-tit">
         <h2>
-          <span className="nw">Série {numero} de {x.series}</span> ·{' '}
+          <span className="nw">{rodada ?? `Série ${numero} de ${x.series}`}</span> ·{' '}
           <span className="nw">
             {faixaPorExtenso(x.reps)}
             {x.unilateral && <span> cada lado</span>}
           </span>
         </h2>
         {/* régua cara-humana, cortes aprovados pelo Gustavo em 22/11/2026: os quadradinhos repetiam "Série N de M", que está escrito ao lado */}
+        {aoSeparar && (
+          <button type="button" className="link-botao" onClick={aoSeparar}>
+            {rodada ? 'Fazer separado' : 'Fazer em dupla'}
+          </button>
+        )}
       </div>
       <div className="colunas">
         <ControleCarga registro={op.registro} cargas={op.lista} placasMax={op.placasMax} menorAnilhaKg={op.menorAnilhaKg} passoKg={op.passoKg} baseKg={op.baseKg} degraus={op.degraus} valor={carga} aoMudar={setCarga} pesosOutros={pesosOutros} />
@@ -987,7 +1208,7 @@ function RegistroSerie({
       )}
       {/* pacote D2 (22/11/2026): apagado por `aria-disabled`, não por `disabled`: o botão continua na ordem do foco, e o
           leitor de tela chega nele e ouve o que falta */}
-      <button type="button" className="btn salvar" aria-disabled={!pronto || undefined} aria-describedby={pronto ? undefined : `${uid}-falta`} onClick={() => pronto && aoFazer(montar.current())}>
+      <button type="button" className="btn salvar" aria-disabled={!pronto || travado || undefined} aria-describedby={pronto ? undefined : `${uid}-falta`} onClick={() => pronto && !travado && aoFazer(montar.current())}>
         {/* sessão de textos (16/11/2026): o tempo do descanso saiu do botão; o relógio o mostra logo depois do toque */}
         Série feita
       </button>
