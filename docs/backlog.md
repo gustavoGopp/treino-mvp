@@ -768,3 +768,8 @@ O que foi feito está no devlog e em `revisoes/melhorias/d3-conferencia/README.m
 - Dor num dos dois, troca pela alternativa e "Próximo" sem fazer a alternativa: o outro começa com um descanso à toa. Sai com um toque em "Pular".
 - O tempo na folha de troca não é descontado do descanso que o sintoma cortou.
 - Já existia antes: depois de um tempo sem relógio, o descanso abre por menos de meio segundo com um número errado (`agora`, em `Temporizador.tsx`, só anda com o descanso ativo).
+
+## Pontas da cópia segura (31/12/2026)
+
+- **Do lado do Gustavo:** mandar uma cópia e trazê-la de volta num iPhone e num Android de verdade (os testes usam um compartilhar de mentira).
+- **Do lado do Gustavo:** o sim para a frase nova dos termos: "A cópia só sai do aparelho quando você a manda, para onde você escolher. Quem mantém o app não a recebe."

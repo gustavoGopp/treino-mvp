@@ -2825,3 +2825,17 @@ A nota de dor, as quedas do drop set e a marca de "acertando o peso" ficam na s�
 - O tempo a menos é estimado pelo modelo do app, e não cronometrado. O preço da dupla é mais cansaço (`zhang2025`).
 
 **A revisão independente achou um defeito grave:** quem saía da tela com a pergunta "Em qual dos dois?" aberta perdia a dor, e o treino seguinte pedia mais repetições. Achou também que "Desfazer a última série" podia tirar a série errada e que, com os dois encerrados, só um ganhava a oferta de alternativa. Todos foram consertados com um teste cada. Em 60.000 treinos sorteados, ela não achou laço, queda nem exercício escondido. A segunda rodada, com outro revisor, não achou nada grave; o achado médio foi o toque duplo no sintoma, que respondia a pergunta sozinho.
+
+## A cópia segura (31/12/2026)
+
+**De onde veio.** Os treinos moram só no aparelho, e a cópia era um arquivo baixado no mesmo aparelho: perdeu o celular, perdeu os dois. O Gustavo escolheu o caminho sem conta e sem gasto (`revisoes/copia-segura`).
+
+**O que mudou para quem usa.** No fim do treino, em "Meus dados" e no lembrete do início, "Guardar uma cópia" abre o compartilhar do celular, e a pessoa manda o arquivo para o próprio Drive, iCloud ou WhatsApp. Ao trazer uma cópia, a tela mostra a data e quantos treinos ela tem antes de trocar os dados.
+
+![A cópia no celular](revisoes/copia-segura/feito-celular.png)
+
+**Decisões.** O arquivo mandado é um `.txt`, porque o navegador não compartilha `.json`. A data da última cópia só muda se a cópia saiu. O formato dos dados guardados não muda.
+
+**A revisão independente** não achou nada grave; os quatro achados médios foram consertados. Falta testar num iPhone e num Android de verdade.
+
+**Rascunho de post.** "Meu app de treino não tem login nem nuvem. Aí veio a pergunta: e se o celular sumir? A resposta foi usar o que a pessoa já tem: no fim do treino, um toque manda a cópia para o Drive ou o WhatsApp dela. Nenhum servidor meu vê o arquivo."
