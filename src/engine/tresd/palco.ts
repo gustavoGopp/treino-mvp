@@ -9,6 +9,7 @@ import { Aparelho } from './pecas';
 import type { Cabecalho3d, Modo3d, NomeDaCamera } from './tipos';
 import URL_GENTE from './corpo/gente.bin?url';
 import URL_MUSCULOS from './corpo/musculos.bin?url';
+import { medidorDeLentidao, pontosPorNivel } from './nitidez';
 
 // O palco 3D do app: um só, com uma tela (canvas) só, que muda de lugar conforme a parte do app que está mostrando o
 // movimento. Não sabe de React: quem o usa é src/features/guia/Palco3d.tsx.
@@ -94,8 +95,7 @@ export class Palco {
   /** A câmera: onde está e para onde vai. `mao`: a pessoa girou com o dedo. */
   private giro = { az: 0, el: 0, az1: 0, el1: 0, alvo: [0, 0, 0] as [number, number, number], mao: false, salta: true };
   private nivel = 0;
-  private lentos = 0;
-  private medidos = 0;
+  private readonly lentidao = medidorDeLentidao();
   private readonly reduzido = matchMedia('(prefers-reduced-motion: reduce)');
   private ro: ResizeObserver;
   private io: IntersectionObserver;
@@ -106,7 +106,7 @@ export class Palco {
     this.re.shadowMap.enabled = true;
     this.re.shadowMap.type = THREE.PCFSoftShadowMap;
     this.re.setClearAlpha(0);
-    this.re.setPixelRatio(Math.min(devicePixelRatio, 2));
+    this.re.setPixelRatio(this.pontos());
     this.cena3.add(this.corpo.grupo, this.linhas);
     this.piso = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), new THREE.ShadowMaterial({ opacity: 0.2 }));
     this.piso.rotation.x = -Math.PI / 2;
@@ -134,7 +134,8 @@ export class Palco {
     for (const n of ['pointerup', 'pointercancel']) this.tela.addEventListener(n, () => (this.dedo = null));
     this.ro = new ResizeObserver(() => (this.sujo = true));
     this.ro.observe(this.tela);
-    this.io = new IntersectionObserver(([e]) => (this.visivel = !!e?.isIntersecting));
+    // quando o celular engasga, "saiu" e "voltou" chegam juntos ao mudar de tela: vale o último, senão a pessoa fica parada
+    this.io = new IntersectionObserver((es) => (this.visivel = !!es.at(-1)?.isIntersecting));
     this.io.observe(this.tela);
   }
 
@@ -209,15 +210,14 @@ export class Palco {
     this.desenhar(passo);
     this.medir(dt);
   };
-  /** Se o celular não dá conta, a imagem fica mais leve aos poucos: menos pontos na tela e, por fim, sem sombra. */
+  private pontos() {
+    return pontosPorNivel(devicePixelRatio, this.nivel);
+  }
+  /** Se o celular não dá conta, a imagem fica mais leve aos poucos: menos pontos e sombra menor; por fim, sem sombra. */
   private medir(dt: number) {
-    if (this.nivel >= 2 || ++this.medidos < 10) return;
-    this.lentos = dt > 0.045 ? this.lentos + 1 : Math.max(0, this.lentos - 0.5);
-    if (this.lentos < 12) return;
-    this.lentos = 0;
-    this.medidos = 0;
+    if (this.nivel >= 2 || !this.lentidao(dt)) return;
     this.nivel++;
-    this.re.setPixelRatio(Math.min(devicePixelRatio, this.nivel === 1 ? 1.4 : 1));
+    this.re.setPixelRatio(this.pontos());
     if (this.nivel === 1) {
       this.luz.shadow.mapSize.set(1024, 1024);
       // o mapa da sombra é refeito no tamanho novo

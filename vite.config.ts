@@ -61,7 +61,7 @@ export default defineConfig({
       // src/features/app/VersaoNova.tsx.
       registerType: 'prompt',
       injectRegister: false,
-      includeAssets: ['icon.svg', 'apple-touch-icon.png', 'fonts/OFL.txt', 'licencas/lucide-ISC.txt', 'licencas/three.txt'],
+      includeAssets: ['icon-64.png', 'apple-touch-icon.png', 'fonts/OFL.txt', 'licencas/lucide-ISC.txt', 'licencas/three.txt'],
       workbox: {
         // a 1ª instalação já cuida da página aberta, para o app funcionar sem rede sem precisar reabrir
         clientsClaim: true,
@@ -90,13 +90,12 @@ export default defineConfig({
         display: 'standalone',
         background_color: '#F6F6F4',
         theme_color: '#FFFFFF',
-        // lote 5 do redesign: o halter inclinado em Giz e grafite (scripts/icones-app.mjs); "any" e
+        // 01/01/2027: a pessoa em 3D de costas, escolhida pelo Gustavo (scripts/icone/icones.py); "any" e
         // "maskable" em arquivos separados, como o Chrome pede
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
           { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
-          { src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
         ],
       },
     }),

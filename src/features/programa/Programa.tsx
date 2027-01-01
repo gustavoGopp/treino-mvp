@@ -18,6 +18,7 @@ import { kitTipicoDe } from '../../domain/taxonomia/atalhos';
 import { alternarPreferencia, confirmarAvaliacaoDoAlerta, maquinasAPerguntar, opcoesDaCarga, responderMaquinas, trocaEmVigor, trocarSempre, voltarAoDoPrograma, diaDoTreino, hojeDoEstado, iniciarSessao } from '../treino/acoes';
 import { alertaPendente } from '../../domain/sessao';
 import { agoraIso, comProgramaNovo, fusoDoAparelho, mesmoConteudo, resultadoDoEstado, useApp } from '../app/estado';
+import { Icone } from '../app/icones';
 import { AvisoInstalar, AvisoSalvar, LembreteCopia } from '../app/avisos';
 import { Marcar, NavInferior, Titulo, Topo } from '../app/ui';
 import { Folha } from '../app/Folha';
@@ -60,8 +61,9 @@ export function Programa() {
   const [depois, setDepois] = useState(false);
   const maquinas = useMemo(() => maquinasAPerguntar(estado), [estado]);
   const [avaliado, setAvaliado] = useState(false);
-  // "Onde vou treinar hoje?" (R1b): o último local usado vem lembrado; a escolha continua visível.
+  // "Onde vou treinar hoje?" (R1b): o último local usado vem lembrado; o nome dele fica à vista.
   const [localHoje, setLocalHoje] = useState(() => localDoTreino(estado)?.id);
+  const [ondeAberto, setOndeAberto] = useState(false);
   const perfil = useMemo(() => perfilDe(estado), [estado]);
   const inventario = inventarioPrincipal(estado);
   const opcoes = useMemo(() => (perfil && inventario ? opcoesDeAjuste(perfil, inventario) : []), [perfil, inventario]);
@@ -392,39 +394,42 @@ export function Programa() {
                 Treinar em outro lugar
               </Link>
             )}
+            {/* 01/01/2027, pedido do Gustavo: uma linha discreta; os lugares e as trocas abrem num toque */}
             {!estado.sessaoAtual && locais.length > 1 && (
-              <fieldset className="campo onde-hoje">
-                <legend>Onde vou treinar hoje?</legend>
-                <div className="opcoes">
-                  {locais.map((l) => (
-                    <button key={l.id} type="button" className="btn sec pequeno" aria-pressed={l.id === localHoje} onClick={() => setLocalHoje(l.id)}>
-                      {l.nome}
-                    </button>
-                  ))}
-                </div>
-                {noLocal && !noLocal.noLocalDoPrograma && (
-                  <div className="box">
-                    <p>
-                      <b>Em {nomeLocal}:</b>{' '}
-                      {noLocal.trocas.length ? 'treino já ajustado ao que tem aqui.' : 'o treino é o mesmo.'}
-                    </p>
-                    {noLocal.trocas.length > 0 && (
-                      <details className="dobra">
-                        <summary>{noLocal.trocas.length === 1 ? '1 troca' : `${noLocal.trocas.length} trocas`}</summary>
-                        <ul className="trocas-local" aria-label={`Trocas em ${nomeLocal}`}>
-                          {noLocal.trocas.map((t) => (
-                            <li key={t.vaga}>{t.motivo.charAt(0).toUpperCase() + t.motivo.slice(1)}.</li>
-                          ))}
-                        </ul>
-                        <p className="ajuda">Séries, reserva e descanso continuam os mesmos. Num aparelho novo, a 1ª série acerta a carga.</p>
-                      </details>
-                    )}
+              <details className="onde-hoje" open={ondeAberto} onToggle={(e) => setOndeAberto(e.currentTarget.open)}>
+                <summary>
+                  <Icone nome="map-pin" />
+                  <span className="sr">Onde vou treinar hoje: </span>
+                  <span>
+                    {nomeLocal}
+                    {noLocal && !noLocal.noLocalDoPrograma && noLocal.trocas.length > 0 && (noLocal.trocas.length === 1 ? ', 1 troca' : `, ${noLocal.trocas.length} trocas`)}
+                  </span>
+                  <Icone nome="chevron-down" />
+                </summary>
+                <fieldset className="campo">
+                  <legend className="sr">Onde vou treinar hoje?</legend>
+                  <div className="opcoes">
+                    {locais.map((l) => (
+                      <button key={l.id} type="button" className="btn sec pequeno" aria-pressed={l.id === localHoje} onClick={() => setLocalHoje(l.id)}>
+                        {l.nome}
+                      </button>
+                    ))}
                   </div>
-                )}
-                <Link className="link-sec" to="/locais">
-                  Meus locais
-                </Link>
-              </fieldset>
+                  {noLocal && !noLocal.noLocalDoPrograma && noLocal.trocas.length > 0 && (
+                    <>
+                      <ul className="trocas-local" aria-label={`Trocas em ${nomeLocal}`}>
+                        {noLocal.trocas.map((t) => (
+                          <li key={t.vaga}>{t.motivo.charAt(0).toUpperCase() + t.motivo.slice(1)}.</li>
+                        ))}
+                      </ul>
+                      <p className="ajuda">Séries, reserva e descanso continuam os mesmos. Num aparelho novo, a 1ª série acerta a carga.</p>
+                    </>
+                  )}
+                  <Link className="link-sec" to="/locais">
+                    Meus locais
+                  </Link>
+                </fieldset>
+              </details>
             )}
           </section>
           <div className="abas" role="tablist" aria-label="Dias de treino">
