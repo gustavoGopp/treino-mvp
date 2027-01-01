@@ -75,9 +75,10 @@ export function textoDoCartao(c: CartaoDaSemana): string {
  */
 export async function mandarCartao(c: CartaoDaSemana): Promise<'mandado' | 'salvo' | 'cancelado'> {
   const canvas = desenharCartao(c);
-  const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, 'image/png'));
-  if (!blob) throw new Error('não foi possível gerar a imagem');
-  const arquivo = new File([blob], 'minha-semana-de-treino.png', { type: 'image/png' });
+  // na hora, e não com `toBlob`, que o navegador deixa para quando estiver ocioso: o compartilhar só vale logo após o toque
+  const dados = atob(canvas.toDataURL('image/png').split(',')[1] ?? '');
+  if (!dados) throw new Error('não foi possível gerar a imagem');
+  const arquivo = new File([Uint8Array.from(dados, (c) => c.charCodeAt(0))], 'minha-semana-de-treino.png', { type: 'image/png' });
   if (navigator.canShare?.({ files: [arquivo] })) {
     try {
       await navigator.share({ files: [arquivo], text: textoDoCartao(c) });
@@ -87,7 +88,7 @@ export async function mandarCartao(c: CartaoDaSemana): Promise<'mandado' | 'salv
       // o compartilhar existe mas recusou (acontece em alguns navegadores): cai na imagem salva
     }
   }
-  const url = URL.createObjectURL(blob);
+  const url = URL.createObjectURL(arquivo);
   const a = document.createElement('a');
   a.href = url;
   a.download = arquivo.name;

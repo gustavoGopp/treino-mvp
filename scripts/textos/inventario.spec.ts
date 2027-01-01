@@ -506,17 +506,17 @@ for (const [i, nome, quem, descricao] of [
       await r.fecharFolha();
     });
     if (nome === 'bruno') {
+      await page.locator('.onde-hoje > summary').click();
       const onde = grupo(page, 'Onde vou treinar hoje?');
       const abas = page.getByRole('tab');
       for (let a = 0; a < (await abas.count()); a++)
         await r.passo(`onde vou treinar hoje, aba ${a + 1}`, async () => {
           await abas.nth(a).click();
           await onde.getByRole('button', { name: 'Academia do bairro' }).click();
-          await expect(onde.locator('.box')).toBeVisible();
+          await expect(page.locator('.onde-hoje > summary')).toContainText('Academia do bairro');
           const dia = (await page.locator('.cartao-hoje h2').innerText()).trim();
           await r.foto(`inicio-bruno-na-academia-do-bairro-${nomeDeArquivo(dia)}`, { titulo: `Início do Bruno, "${dia}" no 2º local (Academia do bairro): o que muda no treino`, comoChegar: `Início → aba "${dia}" → "Onde vou treinar hoje?" → "Academia do bairro".` });
         });
-      await folhaDoSelo(r, 'inicio-bruno-folha-selo-do-local', onde.locator('.box button.selo'), { titulo: 'Folha "De onde vem isto" (o selo da troca de local)', comoChegar: 'Início com 2 locais → escolher o 2º local → toque no selo "fonte".' });
     }
   });
 
@@ -848,6 +848,7 @@ roteiro('treino-outras-personas', 40, 'treino', 'carla', async (r, page) => {
   await r.passo('bruno no 2º local', async () => {
     await semear(page, estadoDaPersona('bruno-2-locais'));
     await inicioPronto(page);
+    await page.locator('.onde-hoje > summary').click();
     await grupo(page, 'Onde vou treinar hoje?').getByRole('button', { name: 'Academia do bairro' }).click();
     await comecarTreino(page);
     for (let i = 1; i <= 9; i++) {

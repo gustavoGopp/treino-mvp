@@ -127,7 +127,7 @@ export function PalcoTreino({
     const tituloErro = txt.errors[0]!.title;
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => (largura = svg.current?.clientWidth ?? largura)) : null;
     if (svg.current) ro?.observe(svg.current);
-    const io = typeof IntersectionObserver !== 'undefined' && svg.current ? new IntersectionObserver(([e]) => (visivel = !!e?.isIntersecting)) : null;
+    const io = typeof IntersectionObserver !== 'undefined' && svg.current ? new IntersectionObserver((es) => (visivel = !!es.at(-1)?.isIntersecting)) : null;
     if (svg.current) io?.observe(svg.current);
     const avulso = (m: ModoDoGuia, vista: string, instante: number, chave: string) => {
       const q = avulsos.get(chave);

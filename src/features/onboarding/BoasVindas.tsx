@@ -9,6 +9,7 @@ import { Titulo } from '../app/ui';
 
 // o desenho da pessoa vem à parte: quem já tem programa passa por aqui sem a ver, e não a baixa
 const Cena = lazy(() => import('./Cena').then((m) => ({ default: m.Cena })));
+const TreinosDeAntes = lazy(() => import('./TreinosDeAntes').then((m) => ({ default: m.TreinosDeAntes })));
 
 // A abertura (desenho aprovado pelo Gustavo em 01/01/2027, 3ª versão; docs/revisoes/abertura/README.md): a pessoa em 3D na
 // barra fixa, o título e o "Começar". A pedido dele, saíram daqui o aviso "O app orienta, não diagnostica", "o que o app não
@@ -58,6 +59,11 @@ export function BoasVindas() {
             <div className="caixa-erro" role="alert">
               {erroCarga} Em <Link to="/dados">Ajustes</Link> você pode importar um backup.
             </div>
+          )}
+          {!apagou && (
+            <Suspense fallback={null}>
+              <TreinosDeAntes />
+            </Suspense>
           )}
           <AvisoSalvar />
           {apagou && (

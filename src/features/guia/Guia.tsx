@@ -235,8 +235,8 @@ function GuiaExercicio({ ex, txt, grupos }: { ex: Ficha; txt: ConteudoExercicio;
     if (linha.current) ro?.observe(linha.current);
     const io =
       typeof IntersectionObserver !== 'undefined' && svg.current
-        ? new IntersectionObserver(([e]) => {
-            visivel = !!e?.isIntersecting;
+        ? new IntersectionObserver((es) => {
+            visivel = !!es.at(-1)?.isIntersecting;
           })
         : null;
     if (svg.current) io?.observe(svg.current);

@@ -9,6 +9,16 @@ const print = async (page: Page, nome: string) => {
   if (process.env.PRINTS) await page.screenshot({ path: `reports/r1b-${nome}.png`, fullPage: false });
 };
 
+/** O lugar de hoje é uma linha discreta (01/01/2027); os outros lugares e as trocas abrem num toque. */
+const linhaDoLocal = (page: Page) => page.locator('.onde-hoje > summary');
+async function ondeHoje(page: Page) {
+  await expect(linhaDoLocal(page)).toBeVisible();
+  const lugares = page.getByRole('group', { name: 'Onde vou treinar hoje?', exact: true });
+  if (!(await lugares.isVisible())) await linhaDoLocal(page).click();
+  await expect(lugares).toBeVisible();
+  return lugares;
+}
+
 test('cadastra o 2º local, escolhe onde treinar hoje, vê a troca explicada e calibra a carga no aparelho novo', async ({ page }) => {
   await ana(page);
 
@@ -37,15 +47,14 @@ test('cadastra o 2º local, escolhe onde treinar hoje, vê a troca explicada e c
   await expect(nav.getByRole('link', { name: 'Ajustes' })).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('header.top').getByRole('link', { name: 'Ajustes', exact: true })).toBeVisible();
   await nav.getByRole('link', { name: 'Treino' }).click();
-  const onde = page.getByRole('group', { name: 'Onde vou treinar hoje?' });
+  const onde = await ondeHoje(page);
   await expect(onde.getByRole('button', { name: 'Meu local' })).toHaveAttribute('aria-pressed', 'true');
   await onde.getByRole('button', { name: 'Academia' }).click();
   await expect(onde.getByRole('button', { name: 'Academia' })).toHaveAttribute('aria-pressed', 'true');
   // Pacote 2 (15/11/2026): o exercício de agachar da Ana é o goblet (antes, o búlgaro); na Academia, sem halteres, ele
   // vira o leg press, com o mesmo motivo.
   // sessão de textos (16/11/2026): a lista das trocas fica a um toque (a lista do dia, logo abaixo, já mostra os exercícios)
-  await expect(onde).toContainText('Em Academia: treino já ajustado ao que tem aqui.');
-  await onde.locator('summary', { hasText: /^\d+ trocas?$/ }).click();
+  await expect(linhaDoLocal(page)).toContainText(/Academia, \d+ trocas?/);
   const trocas = page.getByRole('list', { name: 'Trocas em Academia' });
   await expect(trocas).toContainText('Aqui não tem halteres: agachamento goblet com calcanhar elevado → leg press.');
   await onde.scrollIntoViewIfNeeded();
@@ -77,8 +86,8 @@ test('cadastra o 2º local, escolhe onde treinar hoje, vê a troca explicada e c
   // 5. O local fica lembrado para a próxima vez, e a escolha continua visível.
   await terminarTreino(page);
   await page.getByRole('link', { name: 'Voltar ao início' }).click();
-  await expect(page.getByRole('group', { name: 'Onde vou treinar hoje?' }).getByRole('button', { name: 'Academia' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('group', { name: 'Onde vou treinar hoje?' }).getByRole('button', { name: 'Meu local' })).toBeVisible();
+  await expect((await ondeHoje(page)).getByRole('button', { name: 'Academia' })).toHaveAttribute('aria-pressed', 'true');
+  await expect((await ondeHoje(page)).getByRole('button', { name: 'Meu local' })).toBeVisible();
 });
 
 test('"prefiro este" nas alternativas: um toque marca, outro desfaz, e o programa oferece a versão nova', async ({ page }) => {
@@ -119,11 +128,11 @@ test('pela tela do treino: cadastra a academia em poucos toques, ela vira a base
   await print(page, 'base');
   await folha.getByRole('button', { name: 'Montar pela Academia' }).click();
 
-  const onde = page.getByRole('group', { name: 'Onde vou treinar hoje?' });
+  const onde = await ondeHoje(page);
   await expect(onde.getByRole('button', { name: 'Academia' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(onde).not.toContainText('ajustado');
+  await expect(linhaDoLocal(page)).not.toContainText('troca');
   await onde.getByRole('button', { name: 'Prédio' }).click();
-  await expect(onde).toContainText('Em Prédio: treino já ajustado ao que tem aqui.');
+  await expect(linhaDoLocal(page)).toContainText(/Prédio, \d+ trocas?/);
   await print(page, 'predio');
   await expect(page.getByText('Versão nova do programa.')).toHaveCount(0);
   // o "voltar" não traz o formulário do local que já foi salvo
@@ -132,7 +141,7 @@ test('pela tela do treino: cadastra a academia em poucos toques, ela vira a base
   await page.goForward();
 
   // trocar a base de volta, em Meus locais: muda na hora, e o app volta a sugerir a mais completa
-  await onde.getByRole('link', { name: 'Meus locais' }).click();
+  await (await ondeHoje(page)).getByRole('link', { name: 'Meus locais' }).click();
   await expect(page.getByRole('list', { name: 'Locais' })).toContainText('o treino é montado por aqui');
   await page.getByRole('button', { name: 'Montar o treino pelo Prédio' }).click();
   await expect(page.getByText('Pronto: o treino agora é montado pelo Prédio.')).toBeVisible();
@@ -155,7 +164,7 @@ test('no cadastro: quem treina em mais um lugar já sai com os dois', async ({ p
       await expect(p.getByText('Você treina em mais algum lugar?')).toHaveCount(0);
     },
   });
-  await expect(page.getByRole('group', { name: 'Onde vou treinar hoje?' }).getByRole('button', { name: 'Academia' })).toBeVisible();
+  await expect((await ondeHoje(page)).getByRole('button', { name: 'Academia' })).toBeVisible();
 });
 
 test('com um treino aberto, a base nova espera, e as telas dizem isso', async ({ page }) => {

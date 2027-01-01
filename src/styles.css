@@ -810,8 +810,14 @@ img.icone-eq{display:block;flex:none;object-fit:contain;background:#F6F6F4;borde
 /* cada local é uma linha da lista (o botão cinza some dentro de uma caixa cinza) */
 .lista-locais > .box{background:none;border-radius:0;padding:var(--s16) 0;border-bottom:1px solid var(--linha);display:flex;flex-direction:column;gap:var(--s8)}
 .acoes-local{display:flex;flex-wrap:wrap;gap:var(--s8);margin-top:var(--s8)}
-.onde-hoje{display:flex;flex-direction:column;gap:var(--s8)}
+/* o lugar de hoje: uma linha discreta, que abre os outros lugares e as trocas */
+.onde-hoje > summary{display:inline-flex;align-items:center;gap:var(--s4);min-height:var(--h48);max-width:100%;cursor:pointer;list-style:none;font-size:var(--t-apoio);font-weight:600;overflow-wrap:anywhere}
+.onde-hoje > summary::-webkit-details-marker{display:none}
+.onde-hoje > summary .icone{flex:none;width:1rem;height:1rem}
+.onde-hoje[open] > summary .icone:last-child{transform:rotate(180deg)}
+.onde-hoje fieldset{display:flex;flex-direction:column;gap:var(--s8);margin:0}
 .onde-hoje .opcoes{flex-direction:row;flex-wrap:wrap}
+.onde-hoje .link-sec{align-self:flex-start}
 .trocas-local{margin:0;padding-left:var(--s24);font-size:var(--t-apoio);display:flex;flex-direction:column;gap:var(--s4)}
 .troca-local{background:var(--superficie-2);border-radius:var(--r16);padding:var(--s8) var(--s16);color:var(--texto)}
 .alternativa{display:flex;flex-direction:column;gap:var(--s4)}
@@ -1344,3 +1350,10 @@ html:has(.semana-noite){background:#0B2F2A}
 .legend.pele{--m-p:#cb5747;--m-s:#eaa594;--m-borda:#a43d2d;--ea-pele:#d9a47c}
 .legend.pele .sw.listras{background:repeating-linear-gradient(45deg,#d98a76 0 2px,var(--ea-pele) 2px 4px)}
 /* BONECO:FIM */
+/* As cópias automáticas do aparelho (Ajustes, "Voltar a como estava") */
+.lista-copias{list-style:none;margin:0;padding:0;border-top:1px solid var(--linha)}
+.lista-copias > li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--s8) var(--s16);padding:var(--s16) 0;border-bottom:1px solid var(--linha)}
+.lista-copias p{display:flex;flex-direction:column;gap:var(--s4);margin:0;min-width:0;flex:1 1 12rem}
+.lista-copias small{font-size:var(--t-apoio);color:var(--texto-2)}
+.treinos-de-antes{margin:0}
+.treinos-de-antes a{display:inline-flex;align-items:center;min-height:var(--h48);text-decoration:underline}
