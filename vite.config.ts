@@ -61,7 +61,7 @@ export default defineConfig({
       // src/features/app/VersaoNova.tsx.
       registerType: 'prompt',
       injectRegister: false,
-      includeAssets: ['icon.svg', 'apple-touch-icon.png', 'fonts/OFL.txt', 'licencas/lucide-ISC.txt'],
+      includeAssets: ['icon.svg', 'apple-touch-icon.png', 'fonts/OFL.txt', 'licencas/lucide-ISC.txt', 'licencas/three.txt'],
       workbox: {
         // a 1ª instalação já cuida da página aberta, para o app funcionar sem rede sem precisar reabrir
         clientsClaim: true,

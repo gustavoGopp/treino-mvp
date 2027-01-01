@@ -24,7 +24,22 @@ Nada mudou nos dados guardados, nas regras de treino nem nos textos de seguranç
 | O movimento da abertura em T deitada virava texto dentro do JavaScript, e a política de segurança barraria | arquivos `.bin` ficam sempre à parte |
 | Computador sem placa de vídeo recebia o 3D calculado no processador | a placa falsa é reconhecida pelo nome, e fica o desenho |
 | O palco piscava ao trocar de tamanho | redesenha na mesma hora |
-| Cinco demonstrações de erro saltavam de posição | o salto virou movimento |
+| Quatro demonstrações de erro saltavam de posição e duas davam um tranco | o salto virou movimento |
+
+## Revisão por quem não escreveu o código
+
+Nenhum achado grave. Quatro médios e cinco leves, todos consertados.
+
+| Achado | Conserto |
+|---|---|
+| "Voltar à posição inicial" congelava o desenho no meio do movimento | redesenha quando o instante muda (com teste) |
+| Se o sistema tirasse a placa de vídeo com o palco fora da tela, a volta mostrava um palco vazio | o palco perdido é esquecido na hora (com teste) |
+| Rede parada deixava só a imagem, sem o desenho de reserva | prazo de 12 s (com teste) |
+| Sem rede, o link da licença do three.js abria o app | a licença vai junto na instalação |
+| O corpo baixado antes de o app se instalar não ficava guardado | o treino confere e guarda |
+| Movimento reduzido ainda girava a câmera | troca de ângulo sem giro |
+| A memória crescia a cada troca de tela | o que já foi montado é reaproveitado |
+| Os termos mudaram e a versão não | versão 3 |
 
 ## O que não foi testado
 

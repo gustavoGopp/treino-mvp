@@ -156,6 +156,8 @@ export class Corpo {
     return musculos;
   }
 
+  /** A malha de cada conjunto de músculos já aceso: exercícios do mesmo grupo usam a mesma, e a memória não cresce a cada troca. */
+  private readonly acesos = new Map<string, THREE.BufferGeometry>();
   /** As partes acesas, cada uma com a sua cor, a partir dos grupos musculares do exercício. */
   acenderGrupos(grupos: string[]) {
     const partes: Record<number, string> = {};
@@ -169,7 +171,9 @@ export class Corpo {
     }
     this.u.camisetaClara!.value = SOB_A_CAMISETA.some((i) => i in partes) ? 1 : 0;
     // por cima da roupa, o glúteo é a parte 20 (o pedaço que aparece), e não a 3 (o músculo inteiro)
-    const g = soAsPartes(this.musculos, (i) => i !== 3 && i in partes);
+    const quais = Object.keys(partes).join();
+    const g = this.acesos.get(quais) ?? soAsPartes(this.musculos, (i) => i !== 3 && i in partes);
+    this.acesos.set(quais, g);
     for (const n of ['aceso', 'aceso-antes', 'cartaz-aceso']) this.pecas.get(n)!.geometry = g;
   }
 

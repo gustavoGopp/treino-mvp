@@ -11,7 +11,7 @@ import { Explicacoes, Selo, Titulo, Topo } from '../app/ui';
 // diz por escrito (anthropic-retencao, anthropic-servidores, anthropic-termos). Nada aqui promete além disso.
 
 /** Versão dos termos; muda quando o texto mudar. */
-export const TERMOS_VERSAO = '2, de 31/12/2026';
+export const TERMOS_VERSAO = '3, de 01/01/2027';
 
 export function Termos() {
   const { estado } = useApp();

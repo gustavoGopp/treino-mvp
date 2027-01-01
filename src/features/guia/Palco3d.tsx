@@ -23,6 +23,9 @@ export interface PropsPalco3d {
   ritmo?: number;
 }
 
+/** Quanto esperar pelo corpo e pelo movimento (ms): 1,2 MB a 1 Mbit por segundo levam 10 s. */
+const PRAZO = 12_000;
+
 /** As etiquetas andam pela posição, sem passar pelo React: são refeitas a cada quadro. */
 function escrever(onde: HTMLElement, q: Quadro3d) {
   const largura = onde.clientWidth;
@@ -69,7 +72,10 @@ export default function Palco3d(p: PropsPalco3d) {
     let sair = () => {};
     let largarAviso = () => {};
     const falhou = () => vivo && agora.current.aoFalhar();
+    // com a rede parada, o desenho do Boneco entra no lugar; o que estava baixando segue, e vale na próxima vez
+    const prazo = setTimeout(falhou, PRAZO);
     Promise.all([oPalco(), movimentoDe(animacaoId)]).then(([palco, mov]) => {
+      clearTimeout(prazo);
       if (!vivo || !onde.current) return;
       largarAviso = palco.aoPerder(() => {
         esquecerPalco();
@@ -94,6 +100,7 @@ export default function Palco3d(p: PropsPalco3d) {
     const lugar = onde.current;
     return () => {
       vivo = false;
+      clearTimeout(prazo);
       delete lugar?.dataset.pronto;
       largarAviso();
       sair();

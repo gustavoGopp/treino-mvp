@@ -86,6 +86,40 @@ test('se o movimento em 3D não baixa, o desenho do Boneco entra no lugar', asyn
   await expect(page.locator('canvas')).toHaveCount(0);
 });
 
+test('se a rede para no meio, o desenho do Boneco entra depois de 12 s', async ({ page }) => {
+  await ligar3d(page);
+  await page.route('**/assets/musculos-*.bin', () => new Promise(() => undefined));
+  await page.goto('/guia/goblet');
+  await expect(page.locator('.stage .espera3d')).toBeVisible();
+  await expect(page.locator('.stage svg path').first()).toBeVisible();
+});
+
+test('"Voltar à posição inicial" volta mesmo, com o guia em 3D tocando', async ({ page }) => {
+  await ligar3d(page);
+  await page.goto('/guia/goblet');
+  await expect(page.locator('.stage .palco3d[data-pronto]')).toBeVisible();
+  // na Trajetória, o número é quanto a junta que mais mexe dobrou: em pé, quase nada
+  await page.getByRole('button', { name: 'Trajetória', exact: true }).click();
+  const graus = async () => parseInt((await page.locator('.angulo3d text').textContent()) || '0', 10);
+  await expect.poll(graus).toBeGreaterThan(60);
+  await page.getByRole('button', { name: /posição inicial/ }).click();
+  await expect.poll(graus).toBeLessThan(15);
+});
+
+test('se o sistema tira a placa de vídeo com o palco fora da tela, o 3D volta na próxima vez', async ({ page }) => {
+  await ligar3d(page);
+  await ana(page);
+  await abrirTreino(page);
+  await expect(page.locator('.palco-repouso .palco3d[data-pronto]')).toBeVisible();
+  await page.locator('.palco-repouso canvas').evaluate((c: HTMLCanvasElement) => ((window as unknown as { palco: HTMLCanvasElement }).palco = c));
+  await page.getByRole('link', { name: /^Voltar ao início/ }).click();
+  await expect(page.locator('canvas')).toHaveCount(0);
+  await page.evaluate(() => (window as unknown as { palco: HTMLCanvasElement }).palco.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext());
+  await page.getByText('Continuar o treino em andamento').click();
+  await expect(page.locator('.palco-repouso .palco3d[data-pronto]')).toBeVisible();
+  expect(await pintados(page, '.palco-repouso')).toBeGreaterThan(100);
+});
+
 test('quem prefere o Boneco escolhe em "Meus dados", e pode voltar ao 3D', async ({ page }) => {
   await ligar3d(page);
   await ana(page);

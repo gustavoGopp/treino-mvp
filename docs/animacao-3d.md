@@ -11,14 +11,14 @@ Desde 01/01/2027, a série, o "Como fazer", o guia e as listas mostram uma pesso
 
 ## Quando o desenho de antes aparece
 
-Sem placa de vídeo, navegador sem como abrir gzip, modo de economia de dados, arquivo que não baixou, placa que parou no meio, ou a escolha "Manequim" ou "Pessoa" em Meus dados (`src/features/app/boneco3d.ts`). As abas e os textos são os mesmos. Os testes de tela rodam sem placa de vídeo e por isso conferem o desenho de antes; `tests/e2e/boneco-3d.spec.ts` liga o 3D à força.
+Sem placa de vídeo, navegador sem como abrir gzip, modo de economia de dados, arquivo que não baixou em 12 s, placa que parou no meio, ou a escolha "Manequim" ou "Pessoa" em Meus dados (`src/features/app/boneco3d.ts`). As abas e os textos são os mesmos. Os testes de tela rodam sem placa de vídeo e por isso conferem o desenho de antes; `tests/e2e/boneco-3d.spec.ts` liga o 3D à força.
 
 ## Peso
 
 | O quê | Tamanho | Quando |
 |---|---|---|
 | biblioteca e palco | 148 kB | depois que a tela aparece |
-| corpo (pessoa; músculos e ossos) | 1,24 MB | uma vez, e fica guardado |
+| corpo (pessoa; músculos e ossos) | 1,24 MB | fica guardado a partir do 1º treino começado |
 | cada exercício | 17 kB em média, 219 kB no maior | ao abrir; os do dia, logo depois de começar o treino |
 
 O pacote inicial não cresceu (162,1 kB, teto de 163).
@@ -35,5 +35,5 @@ O pacote inicial não cresceu (162,1 kB, teto de 163).
 - **Mudou o motor ou um ajuste:** `node scripts/animacao-3d/assar.mjs [ids]`, depois `node scripts/animacao-3d/miniaturas.mjs [ids]`. `npm run conferir:animacao` falha se um arquivo ficou para trás (cerca de 1 min).
 - **Consertar um exercício só:** um gancho em `scripts/animacao-3d/ajustes/bloco-N.mjs` (VISTA, MAO, ANTES, AJUSTES, POSE).
 - **Olhar:** `node scripts/animacao-3d/folha.mjs saida.png id:modo:erro:camera:ponto ...`.
-- **Erro que salta:** quando a demonstração do motor troca de posição de um ponto para o outro, o assador distribui o salto pelo caminho (`semSalto`, em `exercicio.mjs`). Vale para seis: nórdico, ponte com halter, rosca na máquina, voador e as duas barras fixas.
+- **Erro que salta:** quando a demonstração do motor troca de posição de um ponto para o outro, o assador distribui o salto pelo caminho (`semSalto`, em `exercicio.mjs`). Vale para seis: nórdico, ponte com halter, rosca na máquina e voador, que saltavam, e as duas barras fixas, que davam um tranco.
 - **Corpo:** `corpo/exporta.py` e `corpo/alonga.py` montam a malha e `empacotar-corpo.mjs` a comprime. Os arquivos pesados de que os dois partem ficam fora do repositório, na pasta do projeto (`animacao-nova/todos/fontes`).

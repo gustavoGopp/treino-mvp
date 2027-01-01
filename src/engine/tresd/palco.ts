@@ -87,11 +87,16 @@ export class Palco {
   private sujo = true;
   private visivel = true;
   private ultimo = '';
+  /** O instante do último quadro: voltar ao começo com a animação parada também redesenha. */
+  private tDesenhado = NaN;
+  /** O exercício montado no palco: fica entre uma tela e outra, para não montar tudo de novo ao ampliar e ao fechar. */
+  private montado?: Movimento;
   /** A câmera: onde está e para onde vai. `mao`: a pessoa girou com o dedo. */
   private giro = { az: 0, el: 0, az1: 0, el1: 0, alvo: [0, 0, 0] as [number, number, number], mao: false, salta: true };
   private nivel = 0;
   private lentos = 0;
   private medidos = 0;
+  private readonly reduzido = matchMedia('(prefers-reduced-motion: reduce)');
   private ro: ResizeObserver;
   private io: IntersectionObserver;
 
@@ -141,7 +146,8 @@ export class Palco {
 
   /** Passa a mostrar esta cena dentro de `onde`; devolve como sair. Só a última cena pedida é desenhada. */
   mostrar(onde: HTMLElement, cena: Cena): () => void {
-    if (this.cena?.mov !== cena.mov) {
+    if (this.montado !== cena.mov) {
+      this.montado = cena.mov;
       this.aparelho?.soltar();
       this.aparelho = new Aparelho(cena.mov);
       this.cena3.add(this.aparelho.grupo);
@@ -255,8 +261,9 @@ export class Palco {
     }
     const g = this.giro;
     const parada = Math.abs(g.az1 - g.az) + Math.abs(g.el1 - g.el) < 0.0005;
-    if (!s.tocando && !this.sujo && parada && !g.salta) return;
+    if (!s.tocando && !this.sujo && parada && !g.salta && s.t === this.tDesenhado) return;
     this.sujo = false;
+    this.tDesenhado = s.t;
 
     const t = mov.trechos(erro)[I.trecho]!;
     pose(t, I.x, this.ossos);
@@ -284,7 +291,8 @@ export class Palco {
   /** Põe a câmera na distância em que o corpo e o aparelho cabem, de qualquer lado. */
   private enquadrar(mov: Movimento, dt: number, aspecto: number) {
     const g = this.giro;
-    const f = g.salta ? 1 : 1 - Math.exp(-dt * 7);
+    // com movimento reduzido no celular, a câmera troca de ângulo sem girar
+    const f = g.salta || this.reduzido.matches ? 1 : 1 - Math.exp(-dt * 7);
     g.salta = false;
     g.az += (g.az1 - g.az) * f;
     g.el += (g.el1 - g.el) * f;
@@ -399,7 +407,10 @@ export function oPalco(): Promise<Palco> {
   if (!unico) {
     unico = Promise.all([baixar<CabecalhoDoCorpo>(URL_GENTE), baixar<CabecalhoDoCorpo>(URL_MUSCULOS)]).then(([gente, musculos]) => {
       const corpo = new Corpo(gente, musculos);
-      return new Palco(corpo);
+      const palco = new Palco(corpo);
+      // também com o palco fora da tela: o próximo pedido monta outro, em vez de mostrar um palco morto
+      palco.aoPerder(esquecerPalco);
+      return palco;
     });
     unico.catch(() => (unico = undefined));
   }
@@ -408,7 +419,12 @@ export function oPalco(): Promise<Palco> {
 /** Depois de perder a placa de vídeo, o próximo pedido monta outro. */
 export const esquecerPalco = () => (unico = undefined);
 
-/** Guarda no aparelho, com folga de tempo, o movimento dos exercícios do dia: o guia segue em 3D sem rede. */
+/**
+ * Guarda no aparelho o corpo e o movimento dos exercícios do dia: o guia segue em 3D sem rede. Quem guarda é o service
+ * worker; o que foi baixado antes de ele assumir a página (a abertura, na 1ª visita) não passou por ele, e é pedido de novo.
+ */
 export async function adiantar(ids: string[]) {
-  for (const id of ids) await movimentoDe(id).catch(() => undefined);
+  if (!navigator.serviceWorker?.controller) return;
+  for (const url of [URL_GENTE, URL_MUSCULOS, ...ids.map((id) => DADOS[`./dados/${id}.bin`])])
+    if (url && !(await caches.match(url))) await fetch(url).then((r) => r.arrayBuffer());
 }
