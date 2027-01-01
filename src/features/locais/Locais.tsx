@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { comInventario, localPorId, localPrincipal, novoLocalId, porQueNaoApagarLocal, NOME_LOCAL_PADRAO, primeiroPassoPendente, semLocal, type Estado } from '../../storage/esquema';
+import { comInventario, localDoPrograma, localPorId, localPrincipal, novoLocalId, porQueNaoApagarLocal, NOME_LOCAL_PADRAO, primeiroPassoPendente, semLocal, type Estado } from '../../storage/esquema';
 import { Folha } from '../app/Folha';
 import { kitTipicoDe } from '../../domain/taxonomia/atalhos';
 import { agoraIso, useApp } from '../app/estado';
@@ -17,7 +17,9 @@ const NOMES = ['Prédio', 'Academia', 'Casa', 'Trabalho'];
 /** Por que o app sugere outra base: a mesma frase na folha do local novo e em "Meus locais". */
 const porQueTrocarABase = (e: Estado, para: string) => {
   const t = `${comArtigo(para)} tem mais opções que ${comArtigo(localPrincipal(e)!.nome)}. Com o treino montado ${porOnde(para)}, você aproveita os dois lugares: no outro, o app troca o que faltar.`;
-  return `${t.charAt(0).toUpperCase()}${t.slice(1)}${e.historico.length ? ' A semana, o histórico e as cargas continuam.' : ''}`;
+  return `${t.charAt(0).toUpperCase()}${t.slice(1)}${e.historico.length ? ' A semana, o histórico e as cargas continuam.' : ''}${
+    e.sessaoAtual ? ' Há um treino aberto: a mudança vale depois dele, quando você tocar em "Atualizar" no início.' : ''
+  }`;
 };
 
 export function Locais() {
@@ -30,13 +32,17 @@ export function Locais() {
   const locais = estado.locais ?? [];
   const sugerida = sugestaoDeBase(estado);
   const usar = (id: string, nome: string) => {
+    const montado = montarPor(estado, id, agoraIso()).programa?.localId === id;
     atualizar((s) => montarPor(s, id, agoraIso()));
     setAviso(
-      estado.sessaoAtual
-        ? `O treino vai ser montado ${porOnde(nome)}. Termine o treino aberto e toque em "Atualizar" no início.`
-        : `Pronto: o treino agora é montado ${porOnde(nome)}.`,
+      montado
+        ? `Pronto: o treino agora é montado ${porOnde(nome)}.`
+        : estado.sessaoAtual
+          ? `O treino vai ser montado ${porOnde(nome)}. Termine o treino aberto e toque em "Atualizar" no início.`
+          : `O treino vai ser montado ${porOnde(nome)} quando o programa voltar.`,
     );
   };
+  const jaMontado = localDoPrograma(estado)?.id === principal?.id;
   return (
     <div className="wrap app com-nav">
       <Topo voltar={{ para: '/dados', rotulo: 'Ajustes' }} />
@@ -62,7 +68,7 @@ export function Locais() {
               <h2>{l.nome}</h2>
               <p className="ajuda">
                 {Object.keys(l.inventario).length === 1 ? '1 equipamento' : `${Object.keys(l.inventario).length} equipamentos`}
-                {l.id === principal?.id && locais.length > 1 ? ' · o treino é montado por aqui' : ''}
+                {l.id === principal?.id && locais.length > 1 ? ` · o treino ${jaMontado ? 'é' : 'vai ser'} montado por aqui` : ''}
               </p>
               <div className="acoes-local">
                 <Link className="btn sec pequeno" to={`/locais/${l.id}`} aria-label={`Editar ${l.nome}`}>
@@ -152,6 +158,8 @@ export function EditarLocal() {
   const de = busca.get('de');
   const origem = ORIGEM[novo && (de === 'cadastro' || de === 'treino') ? de : 'locais'];
   const [nome, setNome] = useState(local?.nome ?? '');
+  /** O nome que o toque num lugar pôs: muda com o lugar, até a pessoa escrever o dela. */
+  const [nomeSugerido, setNomeSugerido] = useState('');
   // "Meu local" não diz nada quando há dois botões lado a lado: junto com o 2º lugar, o 1º ganha um nome
   const semNome = novo && estado.locais?.length === 1 && estado.locais[0]!.nome === NOME_LOCAL_PADRAO ? estado.locais[0] : undefined;
   const [primeiro] = useState(semNome);
@@ -165,6 +173,12 @@ export function EditarLocal() {
 
   // no lugar do formulário: o "voltar" não traz de volta um local que já foi salvo
   const sair = () => navigate(origem.para, { replace: true });
+  // a folha põe um passo a mais no histórico (voltar.ts): ele sai primeiro, senão o "voltar" traria o formulário de volta
+  const sairDaFolha = () => {
+    setSugerida(undefined);
+    if ((window.history.state as { folha?: boolean } | null)?.folha) window.addEventListener('popstate', () => setTimeout(sair, 0), { once: true });
+    else sair();
+  };
   const salvar = (inventario: Parameters<typeof comInventario>[2]) => {
     const n = nome.trim();
     const p = nomePrimeiro.trim();
@@ -233,23 +247,24 @@ export function EditarLocal() {
           depoisDosLugares={novo && nomes}
           semMenorAnilha={origem !== ORIGEM.locais}
           aoTocarLugar={(lugar) => {
-            const sugestao = NOME_DO_LUGAR[lugar];
-            // só preenche o campo vazio, e não repete o nome do outro lugar
-            if (novo && sugestao && !nome.trim() && sugestao !== nomePrimeiro.trim() && !(estado.locais ?? []).some((l) => l.nome === sugestao)) {
-              setNome(sugestao);
-              setErros({});
-            }
+            if (!novo || (nome.trim() && nome !== nomeSugerido)) return;
+            const sugestao = NOME_DO_LUGAR[lugar] ?? '';
+            // não repete o nome do outro lugar
+            const livre = sugestao !== nomePrimeiro.trim() && !(estado.locais ?? []).some((l) => l.nome === sugestao);
+            setNome(livre ? sugestao : '');
+            setNomeSugerido(livre ? sugestao : '');
+            setErros({});
           }}
         />
         {sugerida && (
-          <Folha titulo={`Montar o treino ${porOnde(sugerida.nome)}?`} aoFechar={sair} rotuloFechar="Agora não">
+          <Folha titulo={`Montar o treino ${porOnde(sugerida.nome)}?`} aoFechar={sairDaFolha} rotuloFechar="Agora não">
             <p>{porQueTrocarABase(estado, sugerida.nome)}</p>
             <button
               type="button"
               className="btn"
               onClick={() => {
                 atualizar((s) => montarPor(s, sugerida.id, agoraIso()));
-                sair();
+                sairDaFolha();
               }}
             >
               Montar {porOnde(sugerida.nome)}

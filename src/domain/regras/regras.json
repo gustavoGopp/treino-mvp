@@ -1391,9 +1391,9 @@
     "id": "local.base",
     "regra": "Base do programa de quem treina em mais de um local (01/01/2027, decisão do Gustavo: \"um programa, base na mais completa\"). Medido em 24 perfis, com os kits típicos de condomínio e de academia: montado pelo condomínio, o dia na academia troca 9% dos exercícios e fica 39% igual ao de um programa feito para lá; montado pela academia, o dia no condomínio troca 65% e fica 85% igual (`docs/revisoes/duas-academias/README.md`). O limite de 1,25 é [opinião]",
     "valores": {
-      "iniciante": "o app sugere montar o programa pelo local com mais exercícios possíveis para a pessoa, se ele tiver pelo menos 1,25 vez os do local de hoje; só muda com o toque dela, e a semana, a fila, o histórico e as cargas continuam",
-      "intermediario": "o app sugere montar o programa pelo local com mais exercícios possíveis para a pessoa, se ele tiver pelo menos 1,25 vez os do local de hoje; só muda com o toque dela, e a semana, a fila, o histórico e as cargas continuam",
-      "avancado": "o app sugere montar o programa pelo local com mais exercícios possíveis para a pessoa, se ele tiver pelo menos 1,25 vez os do local de hoje; só muda com o toque dela, e a semana, a fila, o histórico e as cargas continuam"
+      "iniciante": "o app sugere montar o programa pelo local com mais exercícios possíveis para a pessoa, se ele tiver pelo menos 1,25 vez os do local de hoje; só muda com o toque dela, e a semana, o histórico e as cargas continuam; a fila dos treinos só muda se a divisão recomendada mudar",
+      "intermediario": "o app sugere montar o programa pelo local com mais exercícios possíveis para a pessoa, se ele tiver pelo menos 1,25 vez os do local de hoje; só muda com o toque dela, e a semana, o histórico e as cargas continuam; a fila dos treinos só muda se a divisão recomendada mudar",
+      "avancado": "o app sugere montar o programa pelo local com mais exercícios possíveis para a pessoa, se ele tiver pelo menos 1,25 vez os do local de hoje; só muda com o toque dela, e a semana, o histórico e as cargas continuam; a fila dos treinos só muda se a divisão recomendada mudar"
     },
     "selo": "consenso",
     "fontes": [

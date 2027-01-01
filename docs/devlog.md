@@ -2935,7 +2935,7 @@ A nota de dor, as quedas do drop set e a marca de "acertando o peso" ficam na s�
 
 **De onde veio.** O Gustavo treina ora na academia do prédio, ora na do bairro, e achava que precisava escolher uma. O app já alternava desde novembro, mas só para quem achasse "Meus locais". E o programa montado pelo prédio quase não usava os aparelhos da academia (`revisoes/duas-academias`).
 
-**O que mudou para quem usa.** O cadastro pergunta se a pessoa treina em mais algum lugar, e a tela do treino tem "Treinar em outro lugar". O segundo lugar se cadastra em poucos toques. Se ele for mais completo, o app sugere montar o treino por ele, e no outro troca o que faltar. A semana, a ordem dos treinos, o histórico e as cargas continuam.
+**O que mudou para quem usa.** O cadastro pergunta se a pessoa treina em mais algum lugar, e a tela do treino tem "Treinar em outro lugar". O segundo lugar se cadastra em poucos toques. Se ele for mais completo, o app sugere montar o treino por ele, e no outro troca o que faltar. A semana, o histórico e as cargas continuam.
 
 ![O treino em duas academias, no celular](revisoes/duas-academias/telas-celular.png)
 

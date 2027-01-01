@@ -422,5 +422,9 @@ describe('local.base: um programa só, montado pelo local mais completo', () => 
     expect(depois.programa).toBe(aberto.programa);
     expect(depois.localPrincipalId).toBe('local-2');
   });
+  it('com a triagem pausando o programa, nada a sugerir', () => {
+    const triagem = { ...alternado.triagem!, respostas: { ...alternado.triagem!.respostas, peito: true } };
+    expect(sugestaoDeBase({ ...alternado, triagem })).toBeUndefined();
+  });
   it('sem nenhum local, nada a sugerir', () => expect(sugestaoDeBase(estadoVazio())).toBeUndefined());
 });

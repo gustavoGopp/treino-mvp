@@ -250,7 +250,8 @@ export function Programa() {
         fazer: () => {
           setAntesDeGerar(estado);
           atualizar(regerar);
-          setAviso('Programa atualizado com as regras novas.');
+          const base = estado.locais?.find((l) => l.inventario === inventario);
+          setAviso(base && base.id !== localDoPrograma(estado)?.id ? `Programa atualizado. Local: ${base.nome}.` : 'Programa atualizado com as regras novas.');
         },
       },
       bloco: null,

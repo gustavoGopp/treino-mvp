@@ -101,7 +101,9 @@ test('pela tela do treino: cadastra a academia em poucos toques, ela vira a base
   await ana(page);
   await page.getByRole('link', { name: 'Treinar em outro lugar' }).click();
   await expect(page.getByRole('heading', { name: 'Novo local' })).toBeVisible();
-  // o toque no lugar sugere o nome; o 1º lugar também ganha um
+  // o toque no lugar sugere o nome, e o nome acompanha o lugar; o 1º lugar também ganha um
+  await page.getByRole('button', { name: 'Condomínio com multifuncional' }).click();
+  await expect(page.getByRole('textbox', { name: 'Nome do local' })).toHaveValue('Prédio');
   await page.getByRole('button', { name: 'Academia completa' }).click();
   await expect(page.getByRole('textbox', { name: 'Nome do local' })).toHaveValue('Academia');
   const primeiro = page.getByRole('textbox', { name: 'E o lugar que você já cadastrou?' });
@@ -124,6 +126,10 @@ test('pela tela do treino: cadastra a academia em poucos toques, ela vira a base
   await expect(onde).toContainText('Em Prédio: treino já ajustado ao que tem aqui.');
   await print(page, 'predio');
   await expect(page.getByText('Versão nova do programa.')).toHaveCount(0);
+  // o "voltar" não traz o formulário do local que já foi salvo
+  await page.goBack();
+  await expect(page).not.toHaveURL(/locais/);
+  await page.goForward();
 
   // trocar a base de volta, em Meus locais: muda na hora, e o app volta a sugerir a mais completa
   await onde.getByRole('link', { name: 'Meus locais' }).click();
@@ -149,4 +155,17 @@ test('no cadastro: quem treina em mais um lugar já sai com os dois', async ({ p
     },
   });
   await expect(page.getByRole('group', { name: 'Onde vou treinar hoje?' }).getByRole('button', { name: 'Academia' })).toBeVisible();
+});
+
+test('com um treino aberto, a base nova espera, e as telas dizem isso', async ({ page }) => {
+  await ana(page);
+  await page.getByRole('button', { name: /^Começar o treino/ }).click();
+  await expect(page).toHaveURL(/treino/);
+  await page.goto('/locais/novo');
+  await page.getByRole('button', { name: 'Academia completa' }).click();
+  await page.getByRole('button', { name: 'Salvar local' }).click();
+  const folha = page.getByRole('dialog', { name: 'Montar o treino pela Academia?' });
+  await expect(folha).toContainText('Há um treino aberto: a mudança vale depois dele');
+  await folha.getByRole('button', { name: 'Montar pela Academia' }).click();
+  await expect(page.getByRole('list', { name: 'Locais' })).toContainText('o treino vai ser montado por aqui');
 });

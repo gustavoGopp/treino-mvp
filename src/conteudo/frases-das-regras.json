@@ -369,7 +369,7 @@
   },
   "local.base": {
     "titulo": "Base do programa com mais de um local",
-    "frase": "Quem treina em mais de um lugar tem um programa só. O app sugere montá-lo pelo lugar com mais exercícios possíveis para você, quando ele tem pelo menos 1,25 vez as opções do outro, porque esse treino se ajusta bem ao lugar mais simples. No sentido contrário, os aparelhos a mais quase não são usados. A mudança só acontece com o seu toque, e a semana, a ordem dos treinos, o histórico e as cargas continuam."
+    "frase": "Com mais de um lugar, o programa é um só. O app sugere montá-lo pelo lugar com mais exercícios possíveis para você, quando ele tem pelo menos 1,25 vez as opções do outro, porque esse treino se ajusta bem ao mais simples; no sentido contrário, os aparelhos a mais quase não são usados. Só muda com o seu toque, e a semana, o histórico e as cargas continuam. A ordem dos treinos só muda se a divisão recomendada mudar."
   },
   "selecao.alongado": {
     "titulo": "Opção com o músculo mais alongado",

@@ -45,6 +45,22 @@ Regra nova no catálogo, `local.base` (consenso): é só uma sugestão, e nenhum
 - Trocar a base na 3ª semana mantém a semana, a fila dos treinos e o histórico (`locais.test.ts`).
 - O caminho inteiro pela tela do treino e pelo cadastro (`locais.spec.ts`), e as telas nos 7 cenários (`cenarios.spec.ts`).
 
+## Revisão por quem não escreveu o código
+
+Nada grave. Consertados:
+
+| Achado | Conserto |
+|---|---|
+| Depois da sugestão da base, o "voltar" trazia o formulário de volta | a folha sai do histórico antes de mudar de tela |
+| Tocar em "Condomínio" e depois em "Academia" deixava o nome "Prédio" | o nome sugerido acompanha o lugar, até a pessoa escrever o dela |
+| Com um treino aberto, nada dizia que a mudança ficava para depois | a folha e "Meus locais" dizem |
+| "Atualizado com as regras novas" depois de mudar só a base | a mensagem diz o local |
+| Com a triagem pausando o programa, o app dizia "Pronto" | não sugere, e diz que muda quando o programa voltar |
+| Do corpo livre para a academia, com 4 ou 5 dias, a ordem dos treinos muda | o texto da regra diz isso; entre condomínio e academia, não muda |
+| "O seu local de antes" confundia | mostra o nome do local |
+
+Fica como está: uma troca "sempre" deixa de valer se o exercício trocado não estiver no programa novo, como em qualquer atualização.
+
 ## O que não foi testado
 
 - Nenhum celular de verdade, nem as duas academias reais do Gustavo.
