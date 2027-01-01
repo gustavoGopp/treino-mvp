@@ -410,6 +410,7 @@ test.describe('"Senti algo" na dupla', () => {
     // o goblet acabou de fazer a série dele: o descanso vem antes da próxima
     await page.getByRole('button', { name: 'Próximo exercício' }).click();
     await expect(descansando(page).getByText('série 2 de 4')).toBeVisible();
+    await lerAntesDeTocar(page);
     await seguirDoDescanso(page).click();
     await agora(page, GOBLET);
   });

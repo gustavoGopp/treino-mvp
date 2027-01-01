@@ -152,7 +152,7 @@ export function FolhaDoPeso({ op, valor, aoMudar, aoFechar, pesosOutros }: { op:
         <>
           {ajuda && <p className="ajuda">Aqui é ao contrário: mais peso = mais ajuda. Para progredir, tire peso.</p>}
           {op.registro === 'anilha' && <p className="ajuda">O total das anilhas, somando os dois lados.</p>}
-          <div className="estante" ref={estante} role="group" aria-label="Pesos">
+          <div className="estante" ref={estante} role="group" aria-label="Pesos" onFocus={(e) => e.target.scrollIntoView({ block: 'nearest', inline: 'nearest' })}>
             {pesos.map((n) => (
               <button key={n} type="button" aria-pressed={n === agora} onClick={() => escolher(cargaDo(op.registro, n))}>
                 <Peso parte={n / maior} />

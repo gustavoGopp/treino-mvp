@@ -768,7 +768,7 @@ body:has(.invertida){background:var(--inv-fundo)}
 .dica b{color:var(--texto);font-weight:700;margin-right:var(--s8)}
 .dicas-serie{display:flex;flex-direction:column;gap:var(--s4)}
 /* cada série feita abre a correção (26/11/2026) */
-.series-feitas{list-style:none;margin:0;padding:0;display:flex;gap:var(--s8);font-size:var(--t-apoio);overflow-x:auto;scrollbar-width:none}
+.series-feitas{flex:none;list-style:none;margin:0;padding:0;display:flex;gap:var(--s8);font-size:var(--t-apoio);overflow-x:auto;scrollbar-width:none}
 /* uma linha só, que corre de lado: empilhadas, a 4ª série tirava "Fiz a série" da tela em 390 x 664 */
 .series-feitas > li{flex:none;max-width:100%}
 .series-feitas .serie-feita{min-height:var(--h48);padding:0 var(--s16);border:0;border-radius:var(--r16);background:var(--superficie-2);font:inherit;font-weight:600;color:var(--texto);text-align:left;cursor:pointer}
@@ -790,7 +790,7 @@ body:has(.invertida){background:var(--inv-fundo)}
 .rotulo-curto{font-size:var(--t-rotulo);font-weight:700;color:var(--texto-2)}
 .nav-sessao{display:grid;grid-template-columns:1fr;gap:var(--s8)}
 /* "Qual peso?": a estante, que corre de lado, com o de agora no meio */
-.estante{display:flex;gap:var(--s8);overflow-x:auto;scrollbar-width:none;margin:0 calc(-1 * var(--s24));padding:var(--s4) calc(50% - var(--s40))}
+.estante{flex:none;display:flex;gap:var(--s8);overflow-x:auto;scrollbar-width:none;margin:0 calc(-1 * var(--s24));padding:var(--s4) calc(50% - var(--s40))}
 .estante::-webkit-scrollbar{display:none}
 .estante button{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:var(--s16);width:5rem;min-height:calc(var(--h48) * 3);padding:var(--s16) var(--s4);border:0;border-radius:var(--r24);background:var(--superficie-2);color:var(--texto);font-family:var(--font-d);font-weight:800;font-size:1.625rem;line-height:1;cursor:pointer}
 .estante button small{font-family:var(--fonte);font-size:var(--t-rotulo);font-weight:600}
@@ -1010,6 +1010,8 @@ header.top:has(.cab-treino){container-type:inline-size;container-name:cab}
   .grade-de-numeros{grid-template-columns:repeat(3,1fr)}
   .cartao-ex-corpo,.opcoes-de-troca button{grid-template-columns:minmax(0,1fr)}
   .lista-do-treino .agora{margin:0}
+  .aseguir{flex-wrap:wrap}
+  .aseguir .txt{min-width:0;flex:1 1 100%}
 
   /* com zoom de 200%, o nome de uma fase curta ("subida", no goblet) não cabia no trecho dela na barra de tempo */
   .tseg{font-size:.6875rem}

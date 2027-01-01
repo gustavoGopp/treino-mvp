@@ -302,7 +302,8 @@ export function Treino() {
   };
   /** Abre o exercício `k`, da lista ou por "Próximo exercício": quem sai sem terminar uma dupla deixa o outro seguir sozinho. */
   const abrir = (k: number) => {
-    if (k === i || dupla?.includes(k)) return irPara(k);
+    // olhar um que já acabou não larga nada, nem abre o descanso que ficou devendo
+    if (k === i || dupla?.includes(k) || acabou(itens[k]!)) return irPara(k);
     // voltar ao par que tinha sido pulado refaz a dupla: o que estava aberto não fica pulado no lugar dele
     if (!completo && parDe(itens, i) !== null && parDe(itens, i) !== k) setSoltos((s) => ({ ...s, pulados: [...s.pulados, feito.exId] }));
     largar(k);
