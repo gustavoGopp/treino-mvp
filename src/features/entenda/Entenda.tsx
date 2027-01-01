@@ -362,8 +362,9 @@ export function Entenda() {
               <Frase regra="selecao.preferencia">O “prefiro este” vale entre exercícios que fazem a mesma função; a dor sempre manda.</Frase>
               <Frase regra="tempo.corte">Quando o treino não cabe no tempo ou um músculo fica abaixo da meta, o app oferece ajustes; nada muda sem a sua escolha.</Frase>
               <Frase regra="local.treino-do-dia">
-                O programa é montado para o local principal; nos outros, o treino do dia troca cada aparelho que não houver pelo equivalente, e diz o motivo.
+                O programa é montado por um dos seus locais; nos outros, o treino do dia troca cada aparelho que não houver pelo equivalente, e diz o motivo.
               </Frase>
+              <Frase regra="local.base">Com mais de um lugar, o app sugere montar o treino pelo mais completo; só muda com o seu toque.</Frase>
               <Frase regra="registro.treino-feito">Um treino sem nenhuma série não conta, e o próximo continua sendo o mesmo dia.</Frase>
             </ul>
             <h3>Os seus dados</h3>

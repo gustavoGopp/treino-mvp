@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { POR_ID } from '../../src/domain/biblioteca';
 import { gerarPrograma, prescricaoDaSemana, type Perfil, type Programa } from '../../src/domain/gerador';
-import { diaNoLocal, possivelNoLocal } from '../../src/domain/locais';
+import { baseSugerida, diaNoLocal, possivelNoLocal } from '../../src/domain/locais';
+import { inventarioDoKit } from '../../src/domain/taxonomia/atalhos';
+import { hojeDoEstado } from '../../src/features/treino/acoes';
+import { montarPor, sugestaoDeBase } from '../../src/features/locais/base';
 import type { SerieRegistrada } from '../../src/domain/progressao';
 import { historicoDoExercicio, sugestaoDoExercicio } from '../../src/domain/sessao';
 import type { Inventario } from '../../src/domain/taxonomia/equipamentos';
@@ -375,4 +378,53 @@ describe('"Toquei sem querer": voltar ao treino encerrado por um sinal de alerta
     const urgente = terminarSessao(aberto(), fim, true, 'cauda-equina');
     expect(voltarAoTreino(urgente, 's1', '2026-11-22T10:25:00.000Z').sessaoAtual).toEqual(aberto().sessaoAtual);
   });
+});
+
+describe('local.base: um programa só, montado pelo local mais completo', () => {
+  const predio = { id: 'local-1', nome: 'Prédio', inventario: inventarioDoKit('condominio') };
+  const academia = { id: 'local-2', nome: 'Academia', inventario: inventarioDoKit('academia') };
+  const casa = { id: 'local-3', nome: 'Casa', inventario: inventarioDoKit('casa') };
+  const perfil: Perfil = { ...bruno.perfil, evitarEquipamentos: [], evitarExercicios: [] };
+
+  it('sugere a academia a quem tem o programa do prédio, e nada a quem já está nela', () => {
+    expect(baseSugerida([predio, academia], 'local-1', perfil)).toBe('local-2');
+    expect(baseSugerida([predio, academia], 'local-2', perfil)).toBeNull();
+    expect(baseSugerida([casa, predio, academia], 'local-3', perfil)).toBe('local-2');
+  });
+  it('lugares parecidos, um lugar só ou uma base que não existe: nenhuma sugestão', () => {
+    expect(baseSugerida([predio, casa], 'local-1', perfil)).toBeNull();
+    expect(baseSugerida([predio, casa], 'local-3', perfil)).toBeNull();
+    expect(baseSugerida([predio, { ...predio, id: 'local-9' }], 'local-1', perfil)).toBeNull();
+    expect(baseSugerida([predio], 'local-1', perfil)).toBeNull();
+    expect(baseSugerida([predio, academia], 'local-7', perfil)).toBeNull();
+  });
+
+  const e0: Estado = { ...estadoBruno(), locais: [predio, academia], programa: { programa: ok({ ...perfil, semanasParado: 0 }, predio.inventario), geradoEm: T(1), localId: 'local-1' } };
+  const alternado = [2, 4, 9, 11, 16].reduce((e, d, i) => {
+    let s = iniciarSessao(e, T(d), undefined, i % 2 ? 'local-2' : 'local-1');
+    s.sessaoAtual!.exercicios.forEach((x, n) => (s = registrarSerie(s, n, serieDe(x.exId))));
+    return terminarSessao(s, T(d).replace('10:00', '11:00'));
+  }, e0);
+
+  it('trocar a base na 3ª semana mantém a semana, a fila dos treinos e o histórico', () => {
+    expect(sugestaoDeBase(alternado)?.id).toBe('local-2');
+    const depois = montarPor(alternado, 'local-2', T(17));
+    expect(depois.programa!.localId).toBe('local-2');
+    expect(depois.historico).toBe(alternado.historico);
+    expect(hojeDoEstado(depois, T(17))!.semana).toBe(hojeDoEstado(alternado, T(17))!.semana);
+    expect(hojeDoEstado(depois, T(17))!.semana).toBe(3);
+    expect(iniciarSessao(depois, T(17)).sessaoAtual!.diaId).toBe(iniciarSessao(alternado, T(17)).sessaoAtual!.diaId);
+    expect(sugestaoDeBase(depois)).toBeUndefined();
+  });
+  it('com um treino aberto, o programa não muda no meio dele', () => {
+    const aberto = iniciarSessao(alternado, T(18));
+    const depois = montarPor(aberto, 'local-2', T(18));
+    expect(depois.programa).toBe(aberto.programa);
+    expect(depois.localPrincipalId).toBe('local-2');
+  });
+  it('com a triagem pausando o programa, nada a sugerir', () => {
+    const triagem = { ...alternado.triagem!, respostas: { ...alternado.triagem!.respostas, peito: true } };
+    expect(sugestaoDeBase({ ...alternado, triagem })).toBeUndefined();
+  });
+  it('sem nenhum local, nada a sugerir', () => expect(sugestaoDeBase(estadoVazio())).toBeUndefined());
 });

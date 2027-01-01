@@ -250,7 +250,8 @@ export function Programa() {
         fazer: () => {
           setAntesDeGerar(estado);
           atualizar(regerar);
-          setAviso('Programa atualizado com as regras novas.');
+          const base = estado.locais?.find((l) => l.inventario === inventario);
+          setAviso(base && base.id !== localDoPrograma(estado)?.id ? `Programa atualizado. Local: ${base.nome}.` : 'Programa atualizado com as regras novas.');
         },
       },
       bloco: null,
@@ -385,6 +386,12 @@ export function Programa() {
                 {recepcao && <p className="ajuda recepcao">{recepcao}</p>}
               </>
             )}
+            {/* 01/01/2027: com um lugar só, nada dizia que dá para alternar */}
+            {!estado.sessaoAtual && locais.length === 1 && (
+              <Link className="link-sec" to="/locais/novo?de=treino">
+                Treinar em outro lugar
+              </Link>
+            )}
             {!estado.sessaoAtual && locais.length > 1 && (
               <fieldset className="campo onde-hoje">
                 <legend>Onde vou treinar hoje?</legend>
@@ -399,7 +406,7 @@ export function Programa() {
                   <div className="box">
                     <p>
                       <b>Em {nomeLocal}:</b>{' '}
-                      {noLocal.trocas.length ? 'o treino muda.' : 'o treino é o mesmo.'}
+                      {noLocal.trocas.length ? 'treino já ajustado ao que tem aqui.' : 'o treino é o mesmo.'}
                     </p>
                     {noLocal.trocas.length > 0 && (
                       <details className="dobra">

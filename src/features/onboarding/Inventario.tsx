@@ -206,19 +206,34 @@ function Detalhes({ titulo, children }: { titulo: string; children: ReactNode })
 export function Inventario() {
   const { estado, atualizar } = useApp();
   const navigate = useNavigate();
+  // 01/01/2027: quem treina em mais de um lugar diz aqui, e cadastra o outro na tela seguinte
+  const [maisUm, setMaisUm] = useState(false);
+  const perguntar = (estado.locais?.length ?? 0) < 2;
   return (
     <Passo id="inventario" titulo="Onde você treina?">
       <FormularioInventario
         inicial={localPrincipal(estado)?.inventario}
-        textoBotao="Gerar meu programa"
+        textoBotao={maisUm ? 'Continuar' : 'Gerar meu programa'}
         perguntaNoTitulo
+        depoisDosLugares={
+          perguntar && (
+            <fieldset className="campo">
+              <legend>Você treina em mais algum lugar?</legend>
+              <div className="opcoes">
+                <Marcar marcado={maisUm} aoMudar={setMaisUm}>
+                  Sim, em mais um
+                </Marcar>
+              </div>
+            </fieldset>
+          )
+        }
         // decisão do Gustavo de 22/11/2026: o cadastro não pergunta os pesos das anilhas da academia; a carga se anota
         // livremente no treino. A pergunta continua em "Meus locais", para quem quiser afinar o passo das sugestões.
         semMenorAnilha
         aoSalvar={(inv) => {
           // lote 3 do redesign: o "Tudo certo?" saiu; o equipamento é o último passo e gera o programa
           atualizar((s) => ({ ...comProgramaNovo(comInventario(s, localPrincipal(s)?.id, inv), agoraIso(), true), ajustes: undefined }));
-          navigate('/pronto');
+          navigate(maisUm ? '/locais/novo?de=cadastro' : '/pronto');
         }}
       />
     </Passo>
@@ -232,7 +247,13 @@ export function FormularioInventario({
   textoBotao = 'Continuar',
   perguntaNoTitulo = false,
   semMenorAnilha = false,
+  depoisDosLugares,
+  aoTocarLugar,
 }: {
+  /** Uma pergunta a mais, logo abaixo dos lugares, à vista sem rolar (no cadastro, "Você treina em mais algum lugar?"). */
+  depoisDosLugares?: ReactNode;
+  /** Avisa qual lugar típico foi tocado (em "Novo local", ele sugere o nome). */
+  aoTocarLugar?: (id: Atalho['id']) => void;
   /** No cadastro, a pergunta "Qual a menor anilha?" não aparece (equipamento.menor-anilha); vale o padrão de 2 kg. */
   semMenorAnilha?: boolean;
   inicial?: InventarioDados;
@@ -531,6 +552,7 @@ export function FormularioInventario({
                   setTirados([]);
                   setF((x) => aplicarAtalho(x, id));
                   setAtalho(id);
+                  aoTocarLugar?.(id);
                 }}
               >
                 <IconeLugar lugar={id} />
@@ -539,6 +561,7 @@ export function FormularioInventario({
             );
           })}
         </div>
+        {depoisDosLugares}
         {atalho && (
           <div className="supos">
             <p>
