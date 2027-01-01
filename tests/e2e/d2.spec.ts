@@ -50,7 +50,7 @@ test('apagar um local: o principal e o único não se apagam; o outro apaga com 
   // um local só: não há o que apagar
   await expect(page.getByRole('button', { name: /^Apagar / })).toHaveCount(0);
   await page.getByRole('link', { name: 'Novo local' }).click();
-  await page.getByRole('button', { name: 'Trabalho', exact: true }).click();
+  await page.getByRole('group', { name: 'Nome do local' }).getByRole('button', { name: 'Trabalho', exact: true }).click();
   await marcarItem(page, 'Banco reto');
   await page.getByRole('button', { name: 'Salvar local' }).click();
   await expect(page.getByRole('list', { name: 'Locais' }).getByRole('listitem')).toHaveCount(2);
