@@ -3,7 +3,8 @@ import { POR_ID } from '../../src/domain/biblioteca';
 import type { Nivel } from '../../src/domain/regras';
 import { VOLUME } from '../../src/domain/regras';
 import { inventarioDoKit } from '../../src/domain/taxonomia/atalhos';
-import { ajustesPara, aplicarAjustes, avaliarProprio, semanaDe, type Ajuste, type DiaProprio } from '../../src/domain/treino-proprio/ajustes';
+import { ajustesPara, aplicarAjustes, avaliarProprio, type Ajuste } from '../../src/domain/treino-proprio/ajustes';
+import { semanaDe, type DiaProprio } from '../../src/domain/treino-proprio/programa';
 import { lerTreino } from '../../src/domain/treino-proprio/leitor';
 import { ana } from '../personas';
 
@@ -22,7 +23,7 @@ const seriesDe = (a: ReturnType<typeof avaliarProprio>, m: string) => a.musculos
 describe('a semana da pessoa', () => {
   it('o treino feito 3 vezes entra 3 vezes na conta', () => {
     const d = dias(FICHAS.corpoTodo);
-    expect(semanaDe(d).map((x) => x.id)).toEqual(['d0#1', 'd0#2', 'd0#3']);
+    expect(semanaDe(d).map((x) => x.id)).toEqual(['d0.1', 'd0.2', 'd0.3']);
     const uma = avaliarProprio([{ ...d[0]!, vezes: 1 }], perfil('intermediario'), ACADEMIA);
     expect(seriesDe(avaliarProprio(d, perfil('intermediario'), ACADEMIA), 'peito')).toBe(3 * seriesDe(uma, 'peito'));
   });
@@ -65,7 +66,7 @@ describe('os ajustes', () => {
       }
     for (const a of ajustes) {
       expect(depois.find((x) => x.id === a.diaId)!.exercicios.find((x) => x.exId === a.exId)!.series).toBeLessThanOrEqual(Math.max(VOLUME.seriesPorExercicio.max));
-      for (const m of av.minutos.filter((x) => x.diaId.startsWith(`${a.diaId}#`))) expect(m.minutos).toBeLessThanOrEqual(av.orcamento);
+      for (const m of av.minutos.filter((x) => x.diaId.startsWith(`${a.diaId}.`))) expect(m.minutos).toBeLessThanOrEqual(av.orcamento);
     }
     // um ajuste por exercício e dia: cada linha da tela liga e desliga uma coisa só
     expect(new Set(ajustes.map((a) => `${a.diaId} ${a.exId}`)).size).toBe(ajustes.length);

@@ -6,8 +6,8 @@ import { mensagemDeVolta, recepcaoCurta } from '../../domain/acompanhamento/volt
 import { tempoPorExtenso } from '../../domain/acompanhamento/tempo';
 import { opcoesDeAjuste, type Opcao } from '../../domain/gerador/opcoes';
 import { diaEMes as dataCurta, numeroBr, seriesPorExtenso } from '../../domain/numero';
-import { avaliarTriagem, CUIDADOS_PRESSAO, efeitoDaDor } from '../../domain/triagem';
-import { EFEITO_DA_DOR, NOME_ARTICULACAO } from '../onboarding/articulacoes';
+import { avaliarTriagem } from '../../domain/triagem';
+import { NOME_ARTICULACAO } from '../onboarding/articulacoes';
 import type { ExercicioNoLocal } from '../../domain/locais';
 import { paradaAnterior, proximoDia, sugestaoDoExercicio, treinoFeito, ultimaSerie } from '../../domain/sessao';
 import { comAjustes, parNaLista, SEM_AJUSTES, vagaDe, type AjustesDeHoje } from '../../domain/sessao/ajustes';
@@ -30,6 +30,8 @@ import { aceitarMargemTempo, recusarMargemTempo, ritmoDoEstado, semanaDoEstado, 
 // A folha do exercício (a troca, o como fazer, a montagem segura) só baixa quando a pessoa a abre: fora do pacote da tela do programa (limite de peso).
 const QuadroSemAnimacao = lazy(() => import('./SemAnimacao').then((m) => ({ default: m.QuadroSemAnimacao })));
 const Volta = lazy(() => import('./PartesDoPrograma').then((m) => ({ default: m.Volta })));
+const PelaTriagem = lazy(() => import('./PartesDoPrograma').then((m) => ({ default: m.PelaTriagem })));
+const CuidadosPressao = lazy(() => import('./PartesDoPrograma').then((m) => ({ default: m.CuidadosPressao })));
 const Ajustes = lazy(() => import('./PartesDoPrograma').then((m) => ({ default: m.Ajustes })));
 const FolhaDoExercicio = lazy(() => import('./FolhaDoExercicio').then((m) => ({ default: m.FolhaDoExercicio })));
 // A pergunta aparece uma vez na vida, e só a quem já anotou placa: fica fora do pacote inicial.
@@ -66,7 +68,7 @@ export function Programa() {
   const [ondeAberto, setOndeAberto] = useState(false);
   const perfil = useMemo(() => perfilDe(estado), [estado]);
   const inventario = inventarioPrincipal(estado);
-  const opcoes = useMemo(() => (perfil && inventario ? opcoesDeAjuste(perfil, inventario) : []), [perfil, inventario]);
+  const opcoes = useMemo(() => (perfil && inventario && !estado.treinoProprio ? opcoesDeAjuste(perfil, inventario) : []), [perfil, inventario, estado.treinoProprio]);
   const gerado = useMemo(() => resultadoDoEstado(estado), [estado]);
   const atualizado = gerado?.status === 'ok' ? gerado.programa : null;
 
@@ -183,7 +185,7 @@ export function Programa() {
   const nomeLocal = locais.find((l) => l.id === localHoje)?.nome;
   const preferir = (funcao: string, id: string) => {
     atualizar((s) => alternarPreferencia(s, funcao, id));
-    setAviso('Preferência salva. Ela entra quando você atualizar o programa e nas trocas de local.');
+    setAviso(`Preferência salva. Ela entra ${estado.treinoProprio ? '' : 'quando você atualizar o programa e '}nas trocas de local.`);
   };
   const abaixo = salvo.avisos.filter(ehAvisoDeMeta).length;
   const volta = mensagemDeVolta(hoje);
@@ -207,23 +209,9 @@ export function Programa() {
       id: 'dor-triagem',
       linha: `Pela triagem: ${doresTriagem.map((d) => `${NOME_ARTICULACAO[d.articulacao].toLowerCase()}${d.nota === undefined ? '' : ` (dor ${d.nota} hoje)`}`).join(', ')}.`,
       bloco: (
-        <section className="box" aria-labelledby="dor-triagem">
-          <h2 id="dor-triagem">
-            Pela triagem
-          </h2>
-          <ul className="lista">
-            {doresTriagem.map((d) => (
-              <li key={d.articulacao}>
-                {NOME_ARTICULACAO[d.articulacao]}, {d.nota === undefined ? 'sem a nota de hoje' : `dor ${d.nota} hoje`}: {EFEITO_DA_DOR[efeitoDaDor(d.nota)]}.
-              </li>
-            ))}
-          </ul>
-          {doresTriagem.some((d) => d.nota === undefined) && (
-            <p className="ajuda">
-              Para dar a nota de hoje, volte à <Link to="/comecar/triagem">triagem</Link>.
-            </p>
-          )}
-        </section>
+        <Suspense fallback={null}>
+          <PelaTriagem dores={doresTriagem} />
+        </Suspense>
       ),
     });
   // Os cuidados de quem tem pressão alta controlada (seguranca.triagem.pressao; lote M6): como a dor, o 1º aviso do
@@ -233,14 +221,9 @@ export function Programa() {
       id: 'pressao',
       linha: 'Pressão alta: treine com estes cuidados.',
       bloco: (
-        <section className="box" aria-labelledby="cuidados-pressao">
-          <h2 id="cuidados-pressao">Pressão alta: os cuidados</h2>
-          <ul className="lista">
-            {CUIDADOS_PRESSAO.map((c) => (
-              <li key={c}>{c}</li>
-            ))}
-          </ul>
-        </section>
+        <Suspense fallback={null}>
+          <CuidadosPressao />
+        </Suspense>
       ),
     });
   if (versaoNova && !estado.sessaoAtual)
@@ -285,7 +268,7 @@ export function Programa() {
               {tempoProposto.texto}
             </p>
             <p className="ajuda">
-              {tempoProposto.soOTempo
+              {tempoProposto.soOTempo || estado.treinoProprio
                 ? 'Só o tempo mostrado muda; os exercícios ficam. Para treinar mais, aumente os minutos na rotina.'
                 : 'Com o ajuste, o que cabe nos seus minutos pode mudar; o programa só muda quando você atualizar.'}
             </p>

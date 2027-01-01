@@ -1,18 +1,15 @@
 import { avaliar, type Avaliacao } from '../avaliador';
 import { POR_ID, regiaoDoMusculo, type Musculo } from '../biblioteca';
-import { contextoDeSelecao, volumePorMusculo, type Perfil } from '../gerador';
+import { contextoDeSelecao, NOME_MUSCULO_CURTO, volumePorMusculo, type Perfil } from '../gerador';
 import { FUNCOES } from '../gerador/funcoes';
-import { VOLUME } from '../regras';
+import { LIMITE_DO_DIA, VOLUME } from '../regras';
 import type { Inventario } from '../taxonomia/equipamentos';
 import { avaliarTriagem } from '../triagem';
+import { foraDeHoje, semanaDe, type DiaProprio } from './programa';
 
 // A avaliação do treino que a pessoa trouxe (docs/revisoes/trazer-o-meu-treino). Quem julga é o avaliador do app
 // (avaliador.gravidade), com as mesmas regras do gerador; aqui só se procuram as poucas mudanças que mais ajudam, sempre
 // pondo (um exercício ou séries) e nunca tirando o que a pessoa faz. Ela liga e desliga cada uma.
-
-export type ExercicioProprio = { exId: string; series: number };
-/** `vezes`: quantas vezes por semana a pessoa faz este treino. */
-export type DiaProprio = { id: string; nome: string; vezes: number; exercicios: ExercicioProprio[] };
 
 export type Ajuste = {
   tipo: 'por' | 'mais';
@@ -29,13 +26,9 @@ export type Ajuste = {
 const MAX_FALTA = 10;
 const MAX_ALEM = 4;
 
-/** A semana da pessoa: cada treino entra tantas vezes quantas ela o faz. */
-export const semanaDe = (dias: DiaProprio[]) =>
-  dias.flatMap((d) => Array.from({ length: d.vezes }, (_, i) => ({ id: `${d.id}#${i + 1}`, nome: d.nome, exercicios: d.exercicios.map(({ exId, series }) => ({ exId, series })) })));
-
 /** O avaliador do app sobre o treino da pessoa. O equipamento não vira alerta: se ela faz o exercício, ela tem onde. */
 export function avaliarProprio(dias: DiaProprio[], perfil: Perfil, inventario: Inventario): Avaliacao {
-  const a = avaliar({ dias: semanaDe(dias) }, perfil, inventario);
+  const a = avaliar({ dias: semanaDe(dias).map((d) => ({ ...d, exercicios: d.exercicios.map(({ exId, series }) => ({ exId, series })) })) }, perfil, inventario);
   return { ...a, achados: a.achados.filter((x) => x.tipo !== 'equipamento') };
 }
 
@@ -103,7 +96,7 @@ export function ajustesPara(dias: DiaProprio[], perfil: Perfil, inventario: Inve
 
   /** Cabe nos minutos, nas 10 séries por músculo no treino e nas 20 da semana (volume.sessao.teto; volume.semanal.teto-padrao). */
   const cabe = (depois: DiaProprio[], a: Ajuste, av: Avaliacao) => {
-    if (av.minutos.some((x) => x.diaId.startsWith(`${a.diaId}#`) && x.minutos > av.orcamento)) return false;
+    if (av.minutos.some((x) => x.diaId.startsWith(`${a.diaId}.`) && x.minutos > av.orcamento)) return false;
     const ex = POR_ID[a.exId]!;
     const tocados = [...ex.musculos.primarios, ...ex.musculos.secundarios];
     const dia = volumeDoDia(depois.find((d) => d.id === a.diaId)!);
@@ -138,4 +131,37 @@ export function ajustesPara(dias: DiaProprio[], perfil: Perfil, inventario: Inve
   procurar('falta', MAX_FALTA);
   procurar('alem', ajustes.length + MAX_ALEM);
   return ajustes;
+}
+
+/** O treino sem o que fica de fora hoje (dor acima de 5 ou pedido para evitar): é o que conta na avaliação. */
+export function semForaDeHoje(dias: DiaProprio[], perfil: Perfil, inventario: Inventario): DiaProprio[] {
+  const ctx = contextoDeSelecao(perfil, inventario, avaliarTriagem(perfil.triagem));
+  return dias.flatMap((d) => {
+    const exercicios = d.exercicios.filter((x) => !foraDeHoje(x.exId, perfil, ctx));
+    return exercicios.length ? [{ ...d, exercicios }] : [];
+  });
+}
+
+/** O que passa do que rende, para informar: nada disto muda o treino sozinho. */
+export type Sobra = { tipo: 'sessao' | 'semana' | 'exercicio' | 'tempo'; itens: string[] };
+export function oQueSobra(dias: DiaProprio[], a: Avaliacao): Sobra[] {
+  const num = (n: number) => String(Math.round(n * 10) / 10).replace('.', ',');
+  const sessao = dias.flatMap((d) => {
+    const v = volumePorMusculo(d.exercicios.map((x) => ({ ex: POR_ID[x.exId]!, series: x.series })));
+    const passam = a.musculos.filter((m) => (v[m.musculo] ?? 0) > VOLUME.sessaoTeto).map((m) => `${NOME_MUSCULO_CURTO[m.musculo]} (${num(v[m.musculo]!)})`);
+    return passam.length ? [`${d.nome}: ${passam.join(', ')}`] : [];
+  });
+  const semana = a.musculos.filter((m) => m.series > VOLUME.teto).map((m) => `${NOME_MUSCULO_CURTO[m.musculo]} (${num(m.series)})`);
+  const exercicio = [...new Set(dias.flatMap((d) => d.exercicios.filter((x) => x.series > VOLUME.seriesPorExercicio.max).map((x) => POR_ID[x.exId]!.nome.toLowerCase())))];
+  const tempo = dias.flatMap((d) => {
+    const m = a.minutos.find((x) => x.diaId === `${d.id}.1`)?.minutos ?? 0;
+    return m > a.orcamento * LIMITE_DO_DIA ? [`${d.nome}: cerca de ${Math.round(m)} min`] : [];
+  });
+  const todas: Sobra[] = [
+    { tipo: 'sessao', itens: sessao },
+    { tipo: 'semana', itens: semana },
+    { tipo: 'exercicio', itens: exercicio },
+    { tipo: 'tempo', itens: tempo },
+  ];
+  return todas.filter((s) => s.itens.length);
 }

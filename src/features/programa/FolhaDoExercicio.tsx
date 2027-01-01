@@ -141,7 +141,7 @@ export function FolhaDoExercicio({
         </>
       )}
       <p role="status" className="status">
-        {preferiu ? 'Preferência salva. Ela entra quando você atualizar o programa e nas trocas de local.' : ''}
+        {preferiu ? `Preferência salva. Ela entra ${estado.treinoProprio ? '' : 'quando você atualizar o programa e '}nas trocas de local.` : ''}
       </p>
       {comHistorico && (
         <Link className="btn sec" to={`/evolucao/${x.exId}?de=programa`}>

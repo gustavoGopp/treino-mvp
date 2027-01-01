@@ -1,7 +1,11 @@
+import { Link } from 'react-router-dom';
 import type { MensagemDeVolta } from '../../domain/acompanhamento/volta';
 import type { DiaPrograma } from '../../domain/gerador';
 import type { Opcao } from '../../domain/gerador/opcoes';
 import { faixaPorExtenso } from '../../domain/numero';
+import { CUIDADOS_PRESSAO, efeitoDaDor } from '../../domain/triagem';
+import type { Estado } from '../../storage/esquema';
+import { EFEITO_DA_DOR, NOME_ARTICULACAO } from '../onboarding/articulacoes';
 import { Icone } from '../app/icones';
 
 // Partes da tela do programa que aparecem de vez em quando: só baixam quando são precisas (o limite de peso da 1ª tela).
@@ -87,6 +91,43 @@ export function Ajustes({ opcoes, escolher }: { opcoes: Opcao[]; escolher: (o: O
               <Icone nome="chevron-right" />
             </button>
           </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** O resumo da dor da triagem (seguranca.dor.programa), até o 1º treino. */
+export function PelaTriagem({ dores: doresTriagem }: { dores: NonNullable<Estado['triagem']>['dores'] & object }) {
+  return (
+    <section className="box" aria-labelledby="dor-triagem">
+      <h2 id="dor-triagem">
+        Pela triagem
+      </h2>
+      <ul className="lista">
+        {doresTriagem.map((d) => (
+          <li key={d.articulacao}>
+            {NOME_ARTICULACAO[d.articulacao]}, {d.nota === undefined ? 'sem a nota de hoje' : `dor ${d.nota} hoje`}: {EFEITO_DA_DOR[efeitoDaDor(d.nota)]}.
+          </li>
+        ))}
+      </ul>
+      {doresTriagem.some((d) => d.nota === undefined) && (
+        <p className="ajuda">
+          Para dar a nota de hoje, volte à <Link to="/comecar/triagem">triagem</Link>.
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** Os cuidados de quem tem pressão alta controlada (seguranca.triagem.pressao), até o 1º treino. */
+export function CuidadosPressao() {
+  return (
+    <section className="box" aria-labelledby="cuidados-pressao">
+      <h2 id="cuidados-pressao">Pressão alta: os cuidados</h2>
+      <ul className="lista">
+        {CUIDADOS_PRESSAO.map((c) => (
+          <li key={c}>{c}</li>
         ))}
       </ul>
     </section>

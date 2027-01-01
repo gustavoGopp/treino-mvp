@@ -2357,7 +2357,7 @@ function passoDoMotivo(motivo: string, foco: boolean): string {
   return foco ? 'Para chegar lá, escolha mais dias na rotina, ou menos grupos de foco.' : 'Não precisa fazer nada: com mais dias na rotina, ele sobe.';
 }
 
-function fases(p: Perfil): Fase[] {
+export function fases(p: Perfil): Fase[] {
   if (p.semanasParado >= READAPTACAO.semanasProtocolo) return fasesDeReadaptacao();
   // iniciante.fase-aprendizado (pacote D3 da conferência, 23/11/2026): o iniciante com pausa de 2 semanas recebe a fase de
   // aprendizado, que já tem mais reserva (RIR 3–4) que o +1 da 1ª sessão. Antes, ficava só com o +1, sem a fase.

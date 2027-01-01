@@ -25,6 +25,7 @@ const Semana = tela(() => import('./features/acompanhamento/Semana'), 'Semana');
 const Evolucao = tela(() => import('./features/acompanhamento/Evolucao'), 'Evolucao');
 const Exercicios = tela(() => import('./features/exercicios/Exercicios'), 'Exercicios');
 const Pronto = tela(() => import('./features/onboarding/Pronto'), 'Pronto');
+const Trazer = tela(() => import('./features/trazer/Trazer'), 'Trazer');
 const Dados = tela(() => import('./features/dados/Dados'), 'Dados');
 const Guia = tela(() => import('./features/guia/Guia'), 'Guia');
 const Termos = tela(() => import('./features/termos/Termos'), 'Termos');
@@ -63,6 +64,7 @@ export function App() {
             <Route path="/comecar/rotina" element={<Rotina />} />
             <Route path="/comecar/inventario" element={<Inventario />} />
             <Route path="/comecar/restricoes" element={<Restricoes />} />
+            <Route path="/trazer" element={<Trazer />} />
             <Route path="/pronto" element={<Pronto />} />
             <Route path="/programa" element={<Programa />} />
             <Route path="/locais" element={<Locais />} />
