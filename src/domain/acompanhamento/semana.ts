@@ -95,7 +95,7 @@ export function cartaoDaSemana(r: Pick<ResumoDaSemana, 'feitos' | 'planejados' |
   return { feitos: r.feitos, planejados: r.planejados, linha, semanas: r.semanas };
 }
 
-const dataLocal = (dia: number) => new Date(dia * 86_400_000).toISOString().slice(0, 10);
+export const dataLocal = (dia: number) => new Date(dia * 86_400_000).toISOString().slice(0, 10);
 
 /** Séries efetivas por músculo de um conjunto de sessões: só as efetivas, a indireta vale 0,5, o drop set conta 2. */
 export function seriesEfetivas(sessoes: Sessao[]): Partial<Record<Musculo, number>> {
@@ -229,7 +229,7 @@ export function motivoDaMeta(programa: Programa, m: Musculo): string {
 }
 
 /** Volume prescrito na semana, por músculo (a meta da semana na volta, no aprendizado e na semana leve). */
-function volumePrescrito(dias: DiaPrograma[]): Partial<Record<Musculo, number>> {
+export function volumePrescrito(dias: DiaPrograma[]): Partial<Record<Musculo, number>> {
   return volumePorMusculo(dias.flatMap((d) => d.exercicios.map((x) => ({ ex: POR_ID[x.exId]!, series: seriesDeVolume(x) }))));
 }
 
