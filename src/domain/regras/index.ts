@@ -105,6 +105,15 @@ export function exerciciosPorSessao(minutos: number): number {
   return Math.max(3, Math.min(14, Math.floor(n0 + ((minutos - m0) * 2) / 15 + 1e-9)));
 }
 
+/** tempo.exercicios-do-iniciante: o iniciante de 3 dias de até 60 min fica com até 6 exercícios por treino. */
+export const temLimiteDoIniciante = (nivel: Nivel, dias: number, minutos: number) => {
+  const { maximo, dias: d, ateMinutos } = TEMPO.exerciciosDoIniciante;
+  return nivel === 'iniciante' && dias === d && minutos <= ateMinutos && exerciciosPorSessao(minutos) > maximo;
+};
+/** "Cerca de N exercícios por treino", no cadastro, antes de haver programa: a mesma conta com que o gerador começa. */
+export const exerciciosPrevistos = (nivel: Nivel, dias: number, minutos: number) =>
+  temLimiteDoIniciante(nivel, dias, minutos) ? TEMPO.exerciciosDoIniciante.maximo : exerciciosPorSessao(minutos);
+
 export const READAPTACAO = {
   // readaptacao.gatilho
   semanasNormal: 2,

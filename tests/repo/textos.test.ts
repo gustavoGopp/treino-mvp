@@ -14,8 +14,8 @@ describe('textos do app', () => {
     expect(arquivos.filter((f) => readFileSync(f, 'utf8').includes(frase))).toEqual([]);
   });
 
-  // privacidade.foto: as 3 telas que falam da foto dizem para onde ela vai, com o mesmo texto (src/features/app/privacidade.tsx).
-  it.each(['src/features/onboarding/BoasVindas.tsx', 'src/features/onboarding/FotoEquipamento.tsx', 'src/features/dados/Dados.tsx'])(
+  // privacidade.foto: as telas que falam da foto dizem para onde ela vai (a abertura deixou de falar em 01/01/2027), com o mesmo texto (src/features/app/privacidade.tsx).
+  it.each(['src/features/onboarding/FotoEquipamento.tsx', 'src/features/dados/Dados.tsx'])(
     '%s usa o texto da foto que diz para onde ela vai',
     (f) => {
       expect(readFileSync(f, 'utf8')).toMatch(/<(TextoFotoCurto|ParaOndeVaiAFoto) \/>/);

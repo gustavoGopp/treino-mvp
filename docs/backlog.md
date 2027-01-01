@@ -783,3 +783,7 @@ O que foi feito está no devlog e em `revisoes/melhorias/d3-conferencia/README.m
 - Máquina leve (até 20 kg): o passo de 5 kg é grande. A pessoa pode digitar o meio-termo, mas a sugestão anda de 5 em 5.
 - As quedas do drop set ainda não salvas se perdem se o app fechar.
 - **Do lado do Gustavo:** conferir num celular de verdade o "voltar", o app fechado no meio do treino e a entrada de uma versão nova.
+
+## Do começo novo do app (01/01/2027)
+
+- **Um teste de tela que falha às vezes, sem causa achada:** "kit típico de casa" (`tests/e2e/onboarding.spec.ts`). Depois de corrigir os halteres, ele abre a estante de pesos e recarrega a página; nas duas rodadas completas daqui, a página voltou em "Seu treino", com "Continuar o treino em andamento", e não no treino. Nada se perde, e um toque volta ao treino. Repetido sozinho ou com o grupo dele, passou em todas as mais de 90 vezes, também com o aparelho 2, 4 e 8 vezes mais lento. Suspeita: o passo a mais que a folha aberta põe no histórico (`src/features/app/voltar.ts`) sendo tirado duas vezes. Tentado, sem reproduzir: recarregar 0, 5, 20 e 300 ms depois de fechar e reabrir a folha, e no mesmo instante. O teste não foi mexido.

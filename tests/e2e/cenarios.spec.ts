@@ -1,7 +1,7 @@
 import { botaoEntendi, expect, test, tocarEmEntendi, type Page } from './base';
 import { criterios as osQuatro, semPassarDaMargem } from './criterios';
 import { pararNoSupino, supinoDoDiaSeguinte } from './apoio/parada';
-import { abrirExercicio, abrirGuiaCompleto, abrirTrocar, ana, detalhesDo, entenda, folhaPronta, listaDoTreino, marcarItem, pesoDaSerie, pesoSeFaltar, pronto, proximoExercicio, repsDaSerie, seguirDoDescanso, sobreOPrograma, terminarTreino, verAvisos, verOTreino } from './jornada';
+import { abrirExercicio, abrirGuiaCompleto, abrirTrocar, ana, detalhesDo, entenda, folhaPronta, listaDoTreino, marcarItem, pesoDaSerie, pesoSeFaltar, pronto, proximoExercicio, repsDaSerie, seguirDoDescanso, sobreOPrograma, terminarTreino, verAvisos, verOTreino, regioes, rotina, triagem, triagemNenhuma } from './jornada';
 
 // Redesign (06/11/2026), lote 1: os 4 critérios (toque de 44 px, contraste, texto cortado e foco coberto) em todas as
 // telas, nos 7 cenários que o protótipo mediu (docs/revisoes/redesign/proposta.md, seção 13). Os cenários de 320 px,
@@ -33,6 +33,9 @@ const MARGEM_CONHECIDA = {};
 let comMargem = false;
 
 async function criterios(page: Page) {
+  // as telas do cadastro entram em meio segundo, sem aceitar toque, e a cor de um cartão marcado muda em 200 ms: a
+  // conferência é da tela assentada
+  await page.locator('.palco').evaluateAll((l) => Promise.all(l.flatMap((e) => e.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => undefined)))));
   await osQuatro(page);
   if (comMargem) await semPassarDaMargem(page, MARGEM_CONHECIDA);
 }
@@ -65,41 +68,61 @@ const GRUPOS: Record<string, (page: Page) => Promise<void>> = {
     await page.goto('/');
     await criterios(page); // boas-vindas
     await page.getByRole('button', { name: 'Começar', exact: true }).click();
-    await criterios(page); // triagem em lista
+    await expect(page.getByRole('heading', { name: 'Alguma destas vale para você?' })).toBeVisible();
+    await criterios(page); // as 10 condições
     await page.getByRole('button', { name: 'Ver as perguntas completas' }).click();
     await folhaPronta(page);
     await criterios(page); // as 10 perguntas inteiras
     await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: 'Sim, alguma (ou não tenho certeza)' }).click();
-    await criterios(page); // a tela do "sim"
     // M6: o seguimento da pressão alta, os cuidados e a pausa com a saída para quem ainda não foi avaliado
-    await page.locator('label.opcao', { hasText: 'Pressão alta' }).first().getByRole('checkbox').check();
-    await page.locator('label.opcao', { hasText: 'Remédio para doença crônica' }).getByRole('checkbox').check();
+    await page.getByRole('checkbox', { name: 'Pressão alta' }).check();
+    await page.getByRole('checkbox', { name: 'Remédio para doença crônica' }).check();
+    await criterios(page); // com condições marcadas
     await page.getByRole('button', { name: 'Continuar' }).click();
-    await criterios(page); // o seguimento com erro
-    await page.getByRole('group', { name: 'A sua pressão está controlada?' }).getByLabel('Sim', { exact: true }).check();
-    await page.getByRole('group', { name: 'Algum médico pediu para você evitar ou limitar exercício?' }).getByLabel('Não', { exact: true }).check();
-    await page.getByRole('group', { name: 'O remédio é só o da pressão?' }).getByLabel('Sim', { exact: true }).check();
+    await expect(page.getByRole('heading', { name: 'Sobre a pressão' })).toBeVisible();
+    await criterios(page); // o seguimento, sem resposta
+    await page.getByRole('group', { name: 'A sua pressão está controlada?' }).getByRole('button', { name: 'Sim', exact: true }).click();
+    await page.getByRole('group', { name: 'Algum médico pediu para você evitar ou limitar exercício?' }).getByRole('button', { name: 'Não', exact: true }).click();
+    await page.getByRole('group', { name: 'O remédio é só o da pressão?' }).getByRole('button', { name: 'Sim', exact: true }).click();
     await criterios(page); // o seguimento respondido
     await page.getByRole('button', { name: 'Continuar' }).click();
     await expect(page.getByRole('heading', { name: 'Pode seguir, com estes cuidados' })).toBeVisible();
     await criterios(page); // os cuidados
     await page.getByRole('button', { name: 'Voltar' }).click();
-    await page.locator('label.opcao', { hasText: 'Dor no peito' }).getByRole('checkbox').check();
-    await page.getByRole('button', { name: 'Continuar' }).click();
+    await expect(page.getByRole('heading', { name: 'Sobre a pressão' })).toBeVisible();
+    await page.getByRole('button', { name: 'Voltar' }).click();
+    await triagem(page, { simEm: ['Dor no peito', 'osso, articulação'] });
+    await expect(page.getByRole('heading', { name: 'Quais regiões?' })).toBeVisible();
+    await criterios(page); // as regiões do corpo
+    await page.getByRole('button', { name: 'Lombar' }).click();
+    await criterios(page); // a nota da dor de uma região
+    await page.getByRole('button', { name: 'Voltar ao corpo' }).click();
+    await regioes(page, { Lombar: 7, Joelho: 4 });
+    await page.getByRole('button', { name: 'Continuar' }).click(); // a pressão, já respondida
     await expect(page.getByRole('heading', { name: 'Vamos pausar o programa automático' })).toBeVisible();
     await criterios(page); // a pausa, com as três saídas
     await page.goto('/comecar/triagem');
-    await page.getByRole('button', { name: 'Não, nenhuma' }).click();
-    await page.getByRole('group', { name: /sem parar/ }).getByLabel('Menos de 6 meses').check();
-    await page.getByRole('group', { name: /treinando agora/ }).getByLabel(/^Estou treinando/).check();
-    await page.getByRole('group', { name: /confiança na técnica/ }).getByLabel(/^Sim/).check();
-    await criterios(page); // nível
+    await triagemNenhuma(page);
+    await expect(page.getByRole('heading', { name: /Há quanto tempo/ })).toBeVisible();
+    await criterios(page); // há quanto tempo treina
+    await page.getByRole('button', { name: 'Mais de 2 anos' }).click();
+    await expect(page.getByRole('heading', { name: /treinando agora/ })).toBeVisible();
+    await criterios(page); // treinando agora
+    await page.getByRole('button', { name: /^Estou treinando/ }).click();
+    await expect(page.getByRole('heading', { name: /confiança na técnica/ })).toBeVisible();
+    await criterios(page); // a técnica
+    await page.getByRole('button', { name: 'Sim', exact: true }).click();
+    await expect(page.getByRole('heading', { name: /^Seu nível:/ })).toBeVisible();
+    await criterios(page); // o nível, com o mais leve
     await page.getByRole('button', { name: 'Continuar' }).click();
-    await page.getByRole('group', { name: /Quantos dias/ }).getByLabel('3 dias').check();
-    await page.getByRole('group', { name: /Quantos minutos/ }).getByLabel('45 min', { exact: true }).check();
-    await criterios(page); // rotina
-    await page.getByRole('button', { name: 'Continuar' }).click();
+    await rotina(page, '3', '50');
+    for (const pergunta of [/Priorizar/, /Quantos minutos/, /Quantos dias/]) {
+      await page.goBack();
+      await expect(page.getByRole('heading', { name: pergunta })).toBeVisible();
+      await criterios(page); // prioridade, minutos (com "Outro" aberto) e dias, já respondidos
+    }
+    await page.goto('/comecar/inventario');
+    await expect(page.getByRole('heading', { name: 'Onde você treina?' })).toBeVisible();
     await criterios(page); // equipamento, vazio
     await page.getByRole('button', { name: 'Academia completa' }).click();
     await criterios(page); // equipamento, com a academia completa

@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { folhaPronta, escolherPeso, listaDoTreino, seguirDoDescanso, marcarItem, minutosPorTreino, pronto, terminarTreino, triagemNenhuma, verOTreino } from '../../../tests/e2e/jornada';
+import { folhaPronta, escolherPeso, listaDoTreino, seguirDoDescanso, marcarItem, rotina, pronto, terminarTreino, triagemNenhuma, verOTreino } from '../../../tests/e2e/jornada';
 
 // Fotografa o app de hoje, tela por tela, com a persona fictícia Ana (tests/personas): iniciante, halteres fixos de 1 a
 // 12 kg e banco reto, 3 x 45 min, prioridade pernas e glúteos. Cada projeto do playwright.config.ts é um tamanho e um
@@ -101,7 +101,6 @@ test('o app de hoje, tela por tela, com a Ana', async ({ page }, info) => {
     await page.keyboard.press('Escape');
     await page.waitForTimeout(250);
   };
-  const grupo = (nome: RegExp) => page.getByRole('group', { name: nome });
 
   // ---- cadastro ----
   await page.goto('/');
@@ -109,31 +108,24 @@ test('o app de hoje, tela por tela, com a Ana', async ({ page }, info) => {
   await page.getByRole('button', { name: 'Começar', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Alguma destas vale para você?' })).toBeVisible();
   await foto('02-saude', { acao: 'Não, nenhuma', inteira: true });
-  await passo('saúde, quais valem', async () => {
-    await page.getByRole('button', { name: 'Sim, alguma (ou não tenho certeza)' }).click();
-    await expect(page.getByRole('heading', { name: 'Quais valem para você?' })).toBeVisible();
-    await foto('02b-saude-quais-valem', { acao: 'Continuar', inteira: true });
-    await page.goto('/comecar/triagem');
-  });
   await triagemNenhuma(page);
 
-  await expect(page.getByRole('heading', { name: 'Experiência', exact: true })).toBeVisible();
-  await foto('03-nivel-vazio', { acao: 'Continuar', inteira: true });
-  await grupo(/sem parar/).getByLabel('Menos de 6 meses').check();
-  await grupo(/treinando agora/).getByLabel(/^Estou treinando/).check();
-  await grupo(/confiança na técnica/).getByLabel(/^Sim/).check();
+  // 01/01/2027: uma pergunta por tela
+  await expect(page.getByRole('heading', { name: /Há quanto tempo/ })).toBeVisible();
+  await foto('03-tempo', { inteira: true });
+  await page.getByRole('button', { name: 'Menos de 6 meses' }).click();
+  await page.getByRole('button', { name: /^Estou treinando/ }).click();
+  await page.getByRole('button', { name: 'Sim', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Seu nível: Iniciante' })).toBeVisible();
-  await foto('03b-nivel-respondido', { acao: 'Continuar', inteira: true });
+  await foto('03b-nivel', { acao: 'Continuar', inteira: true });
   await page.getByRole('button', { name: 'Continuar' }).click();
-
-  await expect(page.getByRole('heading', { name: 'Rotina', exact: true })).toBeVisible();
-  await foto('04-rotina-vazia', { acao: 'Continuar', inteira: true });
-  await grupo(/Quantos dias/).getByLabel('3 dias').check();
-  await minutosPorTreino(page, '45');
-  await page.getByLabel('Pernas', { exact: true }).check();
-  await page.getByLabel('Glúteos', { exact: true }).check();
-  await foto('04b-rotina-respondida', { acao: 'Continuar', inteira: true });
-  await page.getByRole('button', { name: 'Continuar' }).click();
+  await rotina(page);
+  for (const [nome, pergunta] of [['04c-prioridade', /Priorizar/], ['04b-minutos', /Quantos minutos/], ['04-dias', /Quantos dias/]] as const) {
+    await page.goBack();
+    await expect(page.getByRole('heading', { name: pergunta })).toBeVisible();
+    await foto(nome, { acao: 'Continuar', inteira: true });
+  }
+  await page.goto('/comecar/inventario');
 
   await expect(page.getByRole('heading', { name: 'Onde você treina?' })).toBeVisible();
   await foto('05-equipamento-lugar', { acao: 'Gerar meu programa', inteira: true });

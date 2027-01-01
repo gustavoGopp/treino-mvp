@@ -8,39 +8,69 @@ export type Opcoes = { simEm?: string[]; pausa?: number };
 
 const grupo = (page: Page | Locator, nome: string | RegExp) => page.getByRole('group', { name: nome });
 
+const LIMPO = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 /**
- * Triagem com alguma condição (lote 3 do redesign): "Sim, alguma (ou não tenho certeza)", marca as que valem (pelo texto
- * da condição ou da pergunta inteira) e toca em "Continuar". Desde o lote M6 não há mais a folha de confirmação das não
- * marcadas; se aparecer um erro (por exemplo, falta a região), para ali para o teste seguir.
+ * Triagem com alguma condição (01/01/2027, uma tela só): marca as que valem e toca em "Continuar". Se a marca pede mais (a
+ * região, a pressão), para ali para o teste seguir.
  */
 export async function triagem(page: Page, { simEm = [], pausa = 0 }: Opcoes = {}) {
   await expect(page.getByRole('heading', { name: 'Alguma destas vale para você?' })).toBeVisible();
-  await page.getByRole('button', { name: 'Sim, alguma (ou não tenho certeza)' }).click();
-  await expect(page.getByRole('heading', { name: 'Quais valem para você?' })).toBeVisible();
   for (const s of simEm) {
-    await page.locator('label.opcao', { hasText: s }).first().getByRole('checkbox').check();
+    await page.getByRole('group', { name: 'As 10 condições' }).getByRole('checkbox', { name: new RegExp(LIMPO(s)) }).check();
     if (pausa) await page.waitForTimeout(pausa / 3);
   }
   await page.getByRole('button', { name: 'Continuar' }).click();
-  await expect(page.getByRole('alert').or(page.getByRole('heading', { name: /Vamos pausar|Sua experiência|Pode seguir/ })).first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Alguma destas vale para você?' })).toHaveCount(0);
 }
 
-/** Triagem de quem não tem nenhuma condição: as 10 à vista numa lista, e um toque em "Não, nenhuma". */
+/** Triagem de quem não tem nenhuma condição: as 10 à vista, e um toque em "Não, nenhuma". */
 export async function triagemNenhuma(page: Page) {
   await expect(page.getByRole('heading', { name: 'Alguma destas vale para você?' })).toBeVisible();
-  await expect(page.getByRole('list', { name: 'As 10 condições' }).getByRole('listitem')).toHaveCount(10);
+  await expect(page.getByRole('group', { name: 'As 10 condições' }).getByRole('checkbox')).toHaveCount(10);
   await page.getByRole('button', { name: 'Não, nenhuma' }).click();
 }
 
-/** Minutos por toque (30, 45, 60, 75, 90); outro valor vai em "Outro". */
-export async function minutosPorTreino(page: Page, minutos: string) {
-  const g = grupo(page, /Quantos minutos/);
-  if (['30', '45', '60', '75', '90'].includes(minutos)) await g.getByLabel(`${minutos} min`, { exact: true }).check();
-  else {
-    await g.getByLabel('Outro', { exact: true }).check();
-    await page.getByLabel('Outro: quantos minutos?').fill(minutos);
+/** As regiões e a nota da dor de hoje de cada uma ("Quais regiões?"); segue com "Continuar". */
+export async function regioes(page: Page, notas: Record<string, number>) {
+  for (const [regiao, nota] of Object.entries(notas)) {
+    await page.getByRole('group', { name: 'Regiões' }).getByRole('button', { name: regiao }).click();
+    await page.getByRole('group', { name: new RegExp(`E hoje, dói n[oa] ${regiao}`, 'i') }).getByRole('button', { name: String(nota), exact: true }).click();
+    await expect(page.getByRole('group', { name: 'Regiões' }).getByRole('button', { name: `${regiao}, dor ${nota}` })).toBeEnabled();
   }
+  await page.getByRole('button', { name: 'Continuar' }).click();
 }
+
+/** A primeira pergunta do tempo de treino está na tela. */
+export const noTempoDeTreino = (page: Page) => expect(page.getByRole('heading', { name: /Há quanto tempo você treina musculação sem parar/ })).toBeVisible();
+
+/** O tempo de treino, uma pergunta por tela, até "Seu nível", e segue. Sem `parou`, é de quem nunca treinou. */
+export async function experiencia(page: Page, tempo = 'Menos de 6 meses', parou: string | RegExp | null = /^Estou treinando/, tecnica = 'Sim', nivel = 'Iniciante') {
+  await grupo(page, /sem parar/).getByRole('button', { name: tempo }).click();
+  if (parou) {
+    await grupo(page, /treinando agora/).getByRole('button', { name: parou }).click();
+    await grupo(page, /confiança na técnica/).getByRole('button', { name: tecnica, exact: true }).click();
+  }
+  await expect(page.getByRole('heading', { name: `Seu nível: ${nivel}` })).toBeVisible();
+  await page.getByRole('button', { name: 'Continuar' }).click();
+}
+
+/** Dias, minutos e prioridade no cadastro, uma pergunta por tela, até "Onde você treina?". */
+export async function rotina(page: Page, dias = '3', minutos = '45', grupos: string[] = ['Pernas', 'Glúteos']) {
+  await grupo(page, /Quantos dias/).getByRole('button', { name: `${dias} dias` }).click();
+  const g = grupo(page, /Quantos minutos/);
+  if (['30', '45', '60', '75', '90'].includes(minutos)) await g.getByRole('button', { name: `${minutos} min` }).click();
+  else {
+    await g.getByRole('button', { name: 'Outro' }).click();
+    await page.getByLabel('Outro: quantos minutos?').fill(minutos);
+    await page.getByRole('button', { name: 'Continuar' }).click();
+  }
+  for (const x of grupos) await grupo(page, /Priorizar/).getByRole('button', { name: x, exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Priorizar algum grupo?' })).toBeVisible();
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await expect(page.getByRole('heading', { name: 'Onde você treina?' })).toBeVisible();
+}
+
 
 export async function ana(
   page: Page,
@@ -54,30 +84,27 @@ export async function ana(
 ) {
   const p = () => (pausa ? page.waitForTimeout(pausa) : Promise.resolve());
   await page.goto('/');
+  // Cada tela do cadastro espera meio segundo antes de aceitar toque, contra o toque duplo (conferido em
+  // onboarding.spec.ts). Aqui o cadastro é só o caminho até o que o teste confere: sem a entrada, 5 s a menos em cada um.
+  if (!pausa)
+    await page.evaluate(() => {
+      const folha = new CSSStyleSheet(); // e não uma <style>: a política de segurança da página a recusa
+      folha.replaceSync('.palco-tela{animation:none!important}');
+      document.adoptedStyleSheets = [folha];
+    });
   await p();
   await page.getByRole('button', { name: 'Começar', exact: true }).click();
   if (passarTriagem) await passarTriagem(page);
   else await triagemNenhuma(page);
   await p();
 
-  await expect(page.getByRole('heading', { name: 'Experiência', exact: true })).toBeVisible();
-  await grupo(page, /sem parar/).getByLabel('Menos de 6 meses').check();
-  await grupo(page, /treinando agora/).getByLabel(/^Estou treinando/).check();
-  await grupo(page, /confiança na técnica/).getByLabel(/^Sim/).check();
-  await expect(page.getByRole('heading', { name: 'Seu nível: Iniciante' })).toBeVisible();
+  await noTempoDeTreino(page);
+  await experiencia(page);
   await p();
-  await page.getByRole('button', { name: 'Continuar' }).click();
-
-  await expect(page.getByRole('heading', { name: 'Rotina', exact: true })).toBeVisible();
-  await grupo(page, /Quantos dias/).getByLabel('3 dias').check();
-  await minutosPorTreino(page, minutos);
-  await page.getByLabel('Pernas', { exact: true }).check();
-  await page.getByLabel('Glúteos', { exact: true }).check();
   // A divisão saiu do cadastro (design v2, item E): é escolhida depois, em "Ajustes".
+  await rotina(page, '3', minutos);
   await p();
-  await page.getByRole('button', { name: 'Continuar' }).click();
 
-  await expect(page.getByRole('heading', { name: 'Onde você treina?' })).toBeVisible();
   // lote 3 do redesign: item por item; marcar um item com detalhes abre a folha dele
   const halteres = await marcarItem(page, 'Halteres fixos');
   await grupo(halteres, 'O mais leve').getByLabel('1 kg', { exact: true }).check();
@@ -140,6 +167,8 @@ export async function andarNaLista(page: Page, passo: 1 | -1) {
   const abertos = await folha.getByRole('listitem').evaluateAll((l) => l.flatMap((e, k) => (e.querySelector('[aria-current]') ? [k] : [])));
   const de = passo > 0 ? Math.max(...abertos) : Math.min(...abertos);
   await folha.getByRole('listitem').nth(de + passo).getByRole('button').click();
+  // a folha ainda fechando mostra a marca do exercício de antes: uma 2ª chamada em seguida leria a lista velha
+  await expect(folha).toHaveCount(0);
 }
 /** O ladrilho do peso (ou da dificuldade) e o das repetições da série. */
 export const pesoDaSerie = (page: Page) => page.locator('.registro > .ladrilhos .peso-da-serie');
@@ -181,6 +210,8 @@ export async function abrirGuiaCompleto(page: Page) {
   await page.getByRole('button', { name: /^(Como fazer|Ver o movimento)/ }).click();
   await folhaPronta(page);
   await page.getByRole('dialog', { name: 'Como fazer' }).getByRole('link', { name: 'Ver o guia completo' }).click();
+  // o endereço muda antes de o guia chegar: um "voltar" nesse meio tempo encontraria o "Como fazer" ainda aberto
+  await expect(page.getByRole('dialog', { name: 'Como fazer' })).toHaveCount(0);
 }
 /** O botão principal do descanso: "Começar agora", "Próximo exercício" ou "Fazer o que faltou". */
 export const seguirDoDescanso = (page: Page) => page.locator('.descanso-acao').getByRole('button');

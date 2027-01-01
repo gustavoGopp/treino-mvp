@@ -469,49 +469,174 @@ footer ul{margin:0;padding-left:var(--s24);font-size:var(--t-apoio);display:flex
 .vol tr.abaixo td:last-child{color:var(--atencao);font-weight:600}
 
 /* ---------- o cadastro ---------- */
-.progresso{display:flex;flex-direction:column;gap:var(--s8);font-size:var(--t-apoio);color:var(--texto-2)}
-.progresso .barra{display:flex;gap:var(--s4)}
-.progresso .barra i{flex:1;height:var(--s8);border-radius:var(--s4);background:var(--linha)}
-.progresso .barra i.feito{background:var(--texto)}
-.progresso-linha{display:flex;align-items:center;justify-content:space-between;gap:var(--s8);min-height:var(--h48)}
-.progresso-linha > span{margin-left:auto;font-size:var(--t-rotulo);font-weight:600}
-.volta-passo{display:inline-flex;align-items:center;gap:var(--s4);min-height:var(--h48);padding:0 var(--s16) 0 0;border:0;background:none;color:inherit;font:inherit;font-weight:600;font-size:var(--t-apoio);text-decoration:none;cursor:pointer}
-/* a boas-vindas */
-.boas{gap:var(--s16)}
-.wrap.tela-boas{min-height:100dvh}
-.wrap.tela-boas > main.boas{flex:1 0 auto;padding-top:0}
-/* o Boneco da abertura (lote M1 da análise crítica): o desenho do motor, em movimento, no lugar dos 4 ícones de lugar;
-   ocupa o que sobra da tela acima do título, entre um mínimo e um máximo, sem empurrar o "Começar" para fora */
-.boas-topo{position:relative;flex:1 1 0;min-height:calc(var(--h64) * 2);display:flex;justify-content:center;margin:0 calc(-1 * var(--s16));padding:max(var(--s16),env(safe-area-inset-top,0px)) var(--s16) var(--s16);border-radius:0 0 var(--r34) var(--r34);background:var(--topo);overflow:hidden}
-.boas-topo::before{content:"";position:absolute;top:50%;left:50%;height:86%;aspect-ratio:1;border-radius:50%;background:var(--halo);transform:translate(-50%,-50%)}
-.boas-topo > a{position:absolute;z-index:1;top:max(var(--s8),env(safe-area-inset-top,0px));right:var(--s16);display:inline-flex;align-items:center;min-height:var(--h48);font-weight:600;text-decoration:none}
-.boas-topo .stage.em3d,.boas-topo .stage{--stage:transparent}
-.boas-topo .boneco-abertura{position:relative;width:auto;height:100%;min-height:0;margin:0;border-radius:0;background:none;max-height:calc(var(--h64) * 5.5);aspect-ratio:5/8;overflow:hidden}
-/* as legendas do modo Técnica são do guia, onde há espaço para lê-las; aqui o Boneco só se mostra */
-.boneco-abertura :is(.n-rot-fio,.n-rot-p,.n-rot-t){display:none}
-/* em celular baixo é o alto que encolhe, e no mais baixo (320 × 568) o Boneco sai: o aviso de segurança fica inteiro à
-   vista (tests/e2e/abertura.spec.ts) */
-@media (max-height:700px){.boas-topo{min-height:calc(var(--h48) * 2);padding-block:var(--s8)}.boas{gap:var(--s8)}.boas .titulo{font-size:var(--t-pergunta)}}
-@media (max-height:600px){.boas-topo{flex:none;min-height:0;height:var(--h64)}.boas-topo::before,.boneco-abertura{display:none}}
-.boneco-abertura.esperando{animation:espera 1.2s ease-in-out infinite alternate}
-@media (prefers-reduced-motion: reduce){.boneco-abertura.esperando{animation:none}}
-.boas .titulo{line-height:1.05}
-.boas .lede{margin:0}
-.nota-aviso{display:flex;gap:var(--s16);align-items:flex-start;margin:0;padding:var(--s16);border-radius:var(--r24);background:var(--superficie-2)}
-.nota-aviso > svg,.privacidade-linha svg{width:var(--s24);height:var(--s24);flex:none;fill:none;stroke:var(--texto-2);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.nota-aviso h2{margin:0 0 var(--s4);font-size:var(--t-corpo);font-weight:600}
-.nota-aviso > div{min-width:0}
-.nota-aviso p{margin:0;font-size:var(--t-apoio);line-height:1.45;color:var(--texto-2)}
-.privacidade-linha{margin:0}
-.privacidade-linha button{display:flex;gap:var(--s16);align-items:center;width:100%;min-height:var(--h48);padding:0;border:0;background:none;font:inherit;font-weight:600;font-size:var(--t-apoio);color:var(--texto);text-align:left;text-decoration:none;cursor:pointer}
-.acao-fixa.acao-boas{display:flex;flex-direction:column;gap:var(--s8);margin-top:auto}
-.termos-linha{margin:0;text-align:center;text-wrap:balance}
-html:has(.acao-boas){scroll-padding-bottom:calc(var(--h64) * 3 + var(--s16))}
-@media (max-width:279px),(max-height:479px){.acao-fixa.acao-boas{position:static;border-top:0}}
-.termos-linha a{display:inline-block;padding:var(--s16) 0;margin:calc(-1 * var(--s16)) 0}
-/* a saúde em uma pergunta */
-.condicoes > li{padding:var(--s8) 0;font-size:var(--t-corpo);font-weight:400}
-.nao-marcadas{max-height:40vh;overflow:auto}
+/* ---------- a abertura e o cadastro: o palco (aprovado pelo Gustavo em 01/01/2027; docs/revisoes/abertura/README.md) ----------
+   Escuro nas duas cores da tela, com uma luz que cresce a cada resposta; no fim, verde. A marca data-palco fica no <html>
+   (src/features/app/palco.ts), e troca os tokens: as folhas e as peças comuns acompanham. */
+:root[data-palco]{
+  --fundo:#07201C; --superficie:#12372F; --superficie-2:#16392F; --linha:#2A4D44;
+  --texto:#F1F7F4; --texto-2:#B3CBC3; --borda:#8FAAA1;
+  --acao:#5FE3A6; --sobre-acao:#0B2F2A; --acao-suave:#16392F; --foco:#A9D2FF;
+  --alerta:#FF9F98; --alerta-suave:#54231F; --veu:rgba(4,20,17,.8);
+  --topo:var(--fundo); --cor-suave:var(--cor-noite-suave); --halo:rgba(255,255,255,.12);
+  color-scheme:dark;
+}
+:root[data-palco] [data-cor]{--topo:var(--cor-noite);--cor-suave:var(--cor-noite-suave);--acao:var(--cor)}
+:root[data-palco="dia"]{
+  --fundo:#5FE3A6; --superficie:#A5F0CC; --superficie-2:#A5F0CC; --linha:#2F8F69;
+  --texto:#0B2F2A; --texto-2:#144A40; --borda:#144A40;
+  --acao:#0B2F2A; --sobre-acao:#FFFFFF; --acao-suave:#A5F0CC; --foco:#123FD0;
+  color-scheme:light;
+}
+/* clip: a tela que entra por baixo não cria 16 px de rolagem enquanto sobe */
+.wrap.palco{min-height:100dvh;padding-bottom:0;overflow:clip}
+.palco > main{flex:1 0 auto;display:flex;flex-direction:column;gap:var(--s16)}
+.palco .titulo{font-size:clamp(1.875rem,10vw,2.75rem);line-height:1;letter-spacing:-.03em}
+.palco .ajuda{color:var(--texto-2);font-size:1rem}
+.palco .acao-fixa{margin-top:auto}
+/* sem barra embaixo, a última resposta não encosta na beira da tela */
+.palco-tela:not(:has(> .acao-fixa,> form .acao-fixa,> .abertura-tela)){padding-bottom:max(var(--s16),env(safe-area-inset-bottom,0px))}
+/* a tela entra por baixo e só aceita toque depois de assentar: o 2º toque de um toque duplo cairia na resposta seguinte */
+.palco-tela{animation:palco-entra .45s cubic-bezier(.2,.9,.3,1),palco-espera .5s}
+@keyframes palco-entra{from{opacity:0;transform:translateY(16px)}}
+@keyframes palco-espera{from,to{pointer-events:none}}
+.palco-alto{display:flex;align-items:center;gap:var(--s8);min-height:var(--h56);padding-top:max(var(--s8),env(safe-area-inset-top,0px))}
+.palco-alto > a,.palco-alto > button{display:inline-flex;align-items:center;justify-content:center;min-width:var(--h48);min-height:var(--h48);padding:0;border:0;background:none;color:inherit;font-weight:600;font-size:var(--t-apoio);text-decoration:none;cursor:pointer}
+.palco-alto > :first-child{margin-left:calc(-1 * var(--s16))}
+.palco-caminho{flex:1;height:var(--s4);border-radius:var(--rp);background:var(--linha);overflow:hidden}
+.palco-caminho i{display:block;height:100%;width:var(--andou);border-radius:var(--rp);background:var(--cor)}
+/* a cena: o que sobra da tela, com a luz atrás da pessoa */
+.cena{position:relative;flex:1 1 0;min-height:calc(var(--h56) * 3);margin:0 calc(-1 * var(--s16))}
+.cena::before{content:"";position:absolute;inset:-12% 0;background:radial-gradient(closest-side,#2F8A70,transparent);opacity:var(--luz,.9);pointer-events:none}
+.cena canvas{position:absolute;inset:0;width:100%;height:100%}
+.cena.dupla canvas{width:50%}
+.cena.dupla canvas + canvas{left:50%}
+/* na tela do lugar, que rola, a cena tem altura certa */
+.equipamento .cena{flex:none;height:clamp(calc(var(--h56) * 3),30vh,calc(var(--h64) * 5))}
+/* a abertura */
+.abertura{position:relative;isolation:isolate}
+.heroi{position:absolute;z-index:-1;inset:0 0 auto;height:min(84%,86dvh);-webkit-mask:linear-gradient(transparent 2%,#000 9%,#000 50%,rgba(0,0,0,.25) 72%,transparent 92%);mask:linear-gradient(transparent 2%,#000 9%,#000 50%,rgba(0,0,0,.25) 72%,transparent 92%)}
+.heroi::before{content:"";position:absolute;inset:0;background:radial-gradient(75% 50% at 50% 46%,#2F8A70,transparent);opacity:.75}
+.heroi canvas{position:absolute;inset:0;width:100%;height:100%;animation:acende 1.5s .1s both}
+@keyframes acende{0%{filter:brightness(0)}28%{filter:brightness(.12)}34%{filter:brightness(.7)}40%{filter:brightness(.2)}60%,100%{filter:none}}
+.abertura-alto{display:flex;justify-content:space-between;margin-bottom:auto;padding-top:max(var(--s8),env(safe-area-inset-top,0px))}
+.abertura-tela{display:flex;flex-direction:column;gap:inherit;min-height:100dvh}
+.abertura:has(.aviso-instalar) .abertura-tela{min-height:calc(100dvh - var(--h64) - var(--s24))}
+.abertura .aviso-instalar{margin-bottom:var(--s24);border-bottom:0}
+.abertura-alto > a{margin-left:auto}
+.abertura-alto > *{display:inline-flex;align-items:center;justify-content:center;min-width:var(--h48);min-height:var(--h48);padding:0;border:0;background:none;color:inherit;font-weight:700;text-decoration:none;cursor:pointer}
+.abertura-alto .icone{width:var(--s16);height:var(--s16)}
+.abertura .titulo{font-size:clamp(1.875rem,13.4vw,3.625rem);line-height:.92;letter-spacing:-.04em;font-weight:900}
+.abertura .acao-fixa{margin-top:0;background:none}
+.termos-linha{margin:var(--s8) 0 0;text-align:center;text-wrap:balance}
+.palco .termos-linha{font-size:.875rem}
+.termos-linha a{display:inline-block;padding:var(--s16) 0;margin:calc(-1 * var(--s16)) 0;color:var(--texto);font-weight:700;text-decoration:none}
+/* respostas em linhas: o toque já leva à tela seguinte */
+.linhas button,.palco .lugar-linha{display:block;width:100%;min-height:var(--h56);padding:var(--s8) 0;border:0;border-top:1px solid var(--linha);border-radius:0;background:none;box-shadow:none;color:inherit;font-family:var(--font-d);font-weight:800;font-size:1.5rem;line-height:1.1;letter-spacing:-.02em;text-align:left;cursor:pointer;transition:color .2s,padding .2s}
+.linhas button:active,.palco .lugar-linha:active{padding-left:var(--s8);color:var(--cor);transform:none}
+.linhas button[aria-pressed="true"],.palco .lugar-linha[aria-pressed="true"]{background:none;box-shadow:none;color:var(--cor)}
+.linhas small{display:block;margin-top:var(--s4);font-family:var(--fonte);font-weight:500;font-size:1rem;letter-spacing:0;color:var(--texto-2)}
+.palco .lugares-lista{gap:0}
+.palco .lugar-linha svg{display:none}
+.palco .lugar-linha b{font:inherit}
+/* a saúde: as 10 condições em cartões de marcar */
+.condicoes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s8)}
+.condicoes label{position:relative;display:flex;align-items:center;min-height:calc(var(--h64) + var(--s8));padding:var(--s8) calc(var(--s32) + var(--s8)) var(--s8) var(--s16);border-radius:var(--r24);background:var(--superficie-2);font-weight:600;font-size:1rem;line-height:1.2;overflow-wrap:break-word;hyphens:auto;cursor:pointer;transition:background .2s,transform .1s}
+.condicoes label:active{transform:scale(.97)}
+.condicoes label > span{min-width:0}
+.condicoes input{position:absolute;opacity:0;width:1px;height:1px}
+.condicoes .sinal{position:absolute;top:var(--s8);right:var(--s8);display:grid;place-items:center;width:var(--s32);height:var(--s32);border-radius:var(--rp);box-shadow:inset 0 0 0 2px var(--borda);color:transparent}
+.condicoes .sinal .icone{width:var(--s16);height:var(--s16)}
+.condicoes label:has(input:checked){background:var(--cor);color:#0B2F2A}
+.condicoes label:has(input:checked) .sinal{background:#0B2F2A;box-shadow:none;color:var(--cor)}
+.condicoes label:has(input:focus-visible){outline:3px solid var(--foco);outline-offset:2px}
+/* as regiões do corpo */
+.corpo-regioes{min-height:calc(var(--h64) * 5);overflow:hidden;-webkit-mask:linear-gradient(transparent,#000 7% 93%,transparent);mask:linear-gradient(transparent,#000 7% 93%,transparent)}
+.corpo-regioes svg{position:absolute;inset:0;width:100%;height:100%}
+.corpo-regioes svg > g{transition:transform .6s cubic-bezier(.3,.9,.3,1)}
+.corpo-regioes path{fill:none;stroke:#fff;stroke-opacity:.5;stroke-width:2.5}
+.corpo-regioes circle{fill:var(--fundo);stroke:#fff;stroke-width:5}
+.corpo-regioes .marcada circle,.corpo-regioes .aberta circle{fill:var(--alerta);stroke:var(--alerta)}
+.corpo-regioes .aberta circle{stroke:#fff}
+.corpo-regioes button{position:absolute;top:var(--y);left:0;display:flex;align-items:center;gap:var(--s8);min-width:var(--h48);min-height:var(--h48);padding:0 var(--s16);border:0;background:none;color:inherit;font-weight:700;transform:translateY(-50%);transition:opacity .25s;cursor:pointer}
+.corpo-regioes button.direita{left:auto;right:0}
+.corpo-regioes button b{font-family:var(--font-d);font-size:1.625rem;font-weight:900;color:var(--alerta)}
+.corpo-regioes.perto button,.corpo-regioes.perto path,.corpo-regioes.perto g > g:not(.aberta){opacity:0}
+.dor-da-regiao{min-height:calc(var(--h64) * 2 + var(--s32));outline:0}
+.dor-da-regiao p{margin:0 0 var(--s8)}
+.dor-da-regiao p > b{font-size:1.25rem}
+.dor-da-regiao p > span{color:var(--texto-2)}
+.notas-da-dor{display:grid;grid-template-columns:repeat(6,1fr);gap:var(--s4)}
+.notas-da-dor button{min-height:var(--h48);padding:0;border:0;border-radius:var(--r16);background:var(--superficie-2);font-family:var(--font-d);font-size:1.375rem;font-weight:800;cursor:pointer}
+.notas-da-dor button[aria-pressed="true"]{background:var(--alerta);color:#33070A}
+.dor-da-regiao > .btn{width:100%}
+/* a pressão */
+.pergunta-curta{margin:0;padding:var(--s16) 0 0;border:0;border-top:1px solid var(--linha);min-width:0}
+.pergunta-curta legend{float:left;width:100%;padding:0;font-size:1.25rem;font-weight:700;line-height:1.25}
+.pergunta-curta legend + *{clear:both}
+.pergunta-curta .ajuda{margin:0;padding-top:var(--s4)}
+.pergunta-curta > div{display:flex;flex-wrap:wrap;gap:0 var(--s24)}
+.pergunta-curta button{min-width:var(--h48);min-height:var(--h56);padding:0;border:0;background:none;color:inherit;font-family:var(--font-d);font-size:1.5rem;font-weight:800;text-align:left;cursor:pointer}
+.pergunta-curta button[aria-pressed="true"]{color:var(--cor)}
+/* o que está escolhido leva um "certo": a cor nunca é o único sinal (e sublinhado, não) */
+.linhas button[aria-pressed="true"]::after,.pergunta-curta button[aria-pressed="true"]::after,.grupos-do-foco button[aria-pressed="true"]::after,.palco .lugar-linha[aria-pressed="true"] b::after{content:" ✓" / "";font-family:var(--fonte);font-size:.8em}
+/* o nível */
+.palco .nivel-palavra .titulo{font-family:var(--fonte);font-size:1.1875rem;font-weight:500;letter-spacing:0;line-height:1.2;color:var(--texto-2)}
+.nivel-palavra b{display:block;font-family:var(--font-d);font-size:clamp(1.75rem,15vw,4.25rem);font-weight:800;line-height:1;letter-spacing:-.03em;color:var(--cor)}
+/* os números */
+.resposta{margin:0;min-height:1.5em;font-size:1.125rem;color:var(--texto-2)}
+.numeros-grandes{display:grid;grid-template-columns:repeat(5,1fr);margin:0 calc(-1 * var(--s8));padding-bottom:var(--s16)}
+.numeros-grandes button{display:grid;place-items:center;min-width:0;min-height:calc(var(--h64) + var(--s8));padding:0;border:0;background:none;color:inherit;font-family:var(--font-d);font-size:2.125rem;font-weight:800;letter-spacing:-.03em;cursor:pointer}
+.numeros-grandes button > span{display:grid;place-items:center;width:min(100%,3.875rem);aspect-ratio:1;border-radius:var(--rp);transition:background .2s}
+.numeros-grandes button[aria-pressed="true"] > span{background:var(--cor);color:#0B2F2A}
+.numeros-grandes .outro{grid-column:1/-1;justify-self:start;min-height:var(--h48);padding:0 var(--s8);font-family:var(--fonte);font-size:1rem;font-weight:700;letter-spacing:0}
+.numeros-grandes .outro[aria-pressed="true"]{color:var(--cor)}
+/* a prioridade */
+.corpo-do-foco{display:grid;grid-template-columns:1fr 1fr;min-height:calc(var(--h64) * 4);overflow:hidden}
+.corpo-do-foco > div{position:relative;min-width:0;cursor:pointer}
+.corpo-do-foco img{position:absolute;left:-24%;top:0;width:148%;height:100%;object-fit:contain}
+.corpo-do-foco img[data-grupo]{opacity:0;transition:opacity .3s}
+.corpo-do-foco img.aceso{opacity:1}
+.grupos-do-foco{display:flex;flex-wrap:wrap;gap:0 var(--s24)}
+.grupos-do-foco button{min-width:var(--h48);min-height:var(--h48);padding:0;border:0;background:none;color:inherit;font-family:var(--font-d);font-size:1.5rem;font-weight:800;letter-spacing:-.02em;text-align:left;cursor:pointer;transition:color .2s}
+.grupos-do-foco button[aria-pressed="true"]{color:var(--cor)}
+/* o fim: o verde se abre do meio do palco */
+.pronto{position:relative;isolation:isolate}
+.pronto::before,.pronto::after{content:"";position:fixed;z-index:-1;inset:0;pointer-events:none}
+.pronto::before{z-index:-2;background:#07201C;animation:noite-acaba .9s both}
+.pronto::after{background:var(--fundo);animation:amanhece .8s cubic-bezier(.5,0,.2,1) both}
+@keyframes noite-acaba{to{visibility:hidden}}
+@keyframes amanhece{from{clip-path:circle(0 at 50% 52%)}to{clip-path:circle(150% at 50% 52%)}}
+.pronto .titulo{padding-top:max(var(--s24),env(safe-area-inset-top,0px));font-size:clamp(2.25rem,15vw,4.125rem);line-height:.9;font-weight:900}
+.pronto .cena::before{display:none}
+.pronto .acao-fixa{background:none}
+.frase{margin:0;font-family:var(--font-d);font-size:clamp(1.25rem,7.2vw,2rem);font-weight:800;line-height:1.08;letter-spacing:-.025em;text-wrap:balance;overflow-wrap:break-word}
+@media (max-height:700px){
+  .palco > main{gap:var(--s8)}
+  .cena{min-height:calc(var(--h48) * 3)}
+  .palco .titulo{font-size:clamp(1.75rem,9vw,2.125rem)}
+  .abertura .titulo{font-size:clamp(1.75rem,11vw,2.5rem)}
+  .pronto .titulo{font-size:clamp(2rem,13vw,3.25rem)}
+  .linhas button,.palco .lugar-linha{min-height:var(--h48);font-size:1.3125rem}
+  .corpo-do-foco{min-height:calc(var(--h56) * 3)}
+  .numeros-grandes{padding-bottom:0}
+}
+@media (max-width:279px){
+  .condicoes{grid-template-columns:minmax(0,1fr)}
+  .heroi{opacity:.3}
+  .linhas button,.palco .lugar-linha,.pergunta-curta button,.grupos-do-foco button{font-size:1.1875rem}
+  .numeros-grandes{grid-template-columns:repeat(3,1fr);margin:0}
+  .numeros-grandes button{font-size:1.5rem}
+  .numeros-grandes button > span{border-radius:var(--r8)}
+  .notas-da-dor{grid-template-columns:repeat(3,1fr)}
+  .cena.corpo-do-foco{margin:0}
+  .corpo-do-foco img{left:0;width:100%}
+  .corpo-regioes button{left:var(--s16);padding:0;font-size:var(--t-apoio)}
+  .corpo-regioes button.direita{left:auto;right:var(--s16)}
+}
+@media (max-width:279px),(max-height:479px){.palco .acao-fixa{position:static}}
+/* a abertura só acende */
+.abertura .palco-tela{animation:none}
+@media (prefers-reduced-motion:reduce){.palco-tela{animation:palco-espera .5s}.heroi canvas,.pronto::after,.pronto::before{animation:none}.pronto::before{display:none}.corpo-regioes svg > g,.corpo-do-foco img[data-grupo]{transition:none}}
 /* o equipamento: o lugar primeiro, o que o app supôs e a lista item por item */
 .lugares-lista{display:flex;flex-direction:column;gap:var(--s8)}
 .lugar-linha{display:flex;align-items:center;gap:var(--s16);min-height:var(--h64);width:100%;padding:var(--s8) var(--s16);border:0;border-radius:var(--r16);background:var(--superficie-2);font:inherit;color:var(--texto);text-align:left;cursor:pointer;transition:transform .1s ease-out}
@@ -1021,16 +1146,6 @@ a.faixa-descanso{text-decoration:none}
 .lista-de-exercicios .linha-evitar{position:relative;padding:var(--s4) var(--s16) var(--s4) var(--s4);border-radius:var(--r24);cursor:pointer}
 .linha-evitar > .miniatura{background:var(--topo)}
 .linha-evitar input{flex:none;width:var(--s24);height:var(--s24);margin:0;accent-color:var(--texto)}
-/* o fim do cadastro: o corpo com o que o programa treina, e os dias */
-.pronto{--corpo-pele:var(--superficie-2);--corpo-vazio:var(--linha)}
-.pronto .titulo{font-size:var(--t-destaque);line-height:1}
-.pronto .lede{margin:0}
-.pronto .corpos{height:clamp(calc(var(--h56) * 3),36vh,calc(var(--h64) * 5.5))}
-.pronto .c-c,.pronto .c-m{stroke:var(--texto)}
-.pronto .c-l{stroke:var(--texto)}
-.dias-prontos{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(8rem,1fr));gap:var(--s8)}
-.dias-prontos li{display:flex;flex-direction:column;gap:var(--s4);min-width:0;padding:var(--s16);border-radius:var(--r16);background:var(--superficie-2);line-height:1.2;overflow-wrap:break-word}
-.dias-prontos small{font-size:var(--t-apoio);color:var(--texto-2)}
 /* lado a lado quando cabem (todo celular com a letra normal); um embaixo do outro com a letra grande (23/11/2026) */
 .estilos-boneco{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,7rem),1fr));gap:var(--s16)}
 .estilos-boneco:has(img){grid-template-columns:repeat(auto-fit,minmax(min(100%,5.5rem),1fr));gap:var(--s8)}

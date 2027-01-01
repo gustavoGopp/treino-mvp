@@ -1,4 +1,7 @@
-// Desenhos dos lugares, num arquivo próprio: a boas-vindas os usa e fica no pacote inicial, que tem orçamento de 150 kB.
+import { kitTipicoDe } from '../../domain/taxonomia/atalhos';
+import type { Inventario } from '../../domain/taxonomia/equipamentos';
+
+// Os lugares de treino: o desenho de cada um (em "Meus locais") e a cena que o representa no cadastro.
 /**
  * Os 4 lugares de "Onde você treina?" (redesign, lote 3; aprovados com a apresentação B em 06/11/2026), no mesmo traço e
  * área dos desenhos de equipamento. O Corpo livre é a opção D (braços para cima, no tapete).
@@ -42,4 +45,10 @@ export function IconeLugar({ lugar }: { lugar: Lugar }) {
       {ICONES_LUGAR[lugar]}
     </svg>
   );
+}
+
+/** A cena de um inventário: a do kit típico ou, em quem ajustou os itens, a do lugar mais parecido. */
+export function cenaDoLugar(inv: Inventario | undefined): Lugar {
+  const itens = Object.keys(inv ?? {});
+  return kitTipicoDe(inv) ?? (itens.includes('leg_press') || itens.length > 12 ? 'academia' : itens.includes('multifuncional') ? 'condominio' : itens.length ? 'casa' : 'corpo');
 }

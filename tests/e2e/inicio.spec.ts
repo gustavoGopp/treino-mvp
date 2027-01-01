@@ -1,25 +1,11 @@
 import { expect, test } from './base';
 
-test('a página inicial abre em português, com o aviso, e é instalável', async ({ page }) => {
+test('a página inicial abre em português, e é instalável', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Treine onde estiver, com o que tiver' })).toBeVisible();
-  // estudo dos textos (13/11/2026, decisão do Gustavo): na abertura, o aviso é uma frase com a ação, antes do "Começar";
-  // o texto inteiro, palavra por palavra, com o selo e a fonte, fica a um toque
-  await expect(page.getByRole('heading', { name: 'O app orienta, não diagnostica' })).toBeVisible();
-  await expect(page.locator('.nota-aviso p')).toContainText('Sentiu dor, tontura ou mal-estar? Pare e procure avaliação.');
-  await page.getByRole('button', { name: 'o que o app não faz' }).click();
-  const naoFaz = page.getByRole('dialog', { name: 'O que o app não faz' });
-  await expect(naoFaz).toContainText(
-    'O app não diagnostica e não substitui um médico ou um profissional de Educação Física. É uma ferramenta de orientação, não uma prescrição. Se sentir dor, tontura ou mal-estar, pare e procure avaliação.',
-  );
-  await expect(naoFaz).toContainText(/consenso de especialistas/i);
-  await page.keyboard.press('Escape');
-  await expect(naoFaz).toBeHidden();
+  // 01/01/2027, a pedido do Gustavo: o aviso e a linha dos dados saíram da abertura; continuam nos termos, a um toque
+  // (tests/e2e/abertura.spec.ts)
   await expect(page.getByRole('button', { name: 'Começar', exact: true })).toBeInViewport({ ratio: 1 });
-  // a privacidade completa a um toque
-  await page.getByRole('button', { name: /Seus dados ficam só neste celular/ }).click();
-  await expect(page.getByRole('dialog', { name: 'Seus dados ficam no aparelho' })).toContainText('O servidor do app não guarda a foto');
-  await page.keyboard.press('Escape');
   await expect(page.locator('html')).toHaveAttribute('lang', 'pt-BR');
   await expect(page.locator('link[rel="manifest"]')).toHaveCount(1);
 });

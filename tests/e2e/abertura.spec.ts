@@ -82,61 +82,99 @@ test('Ajustes: a última cópia, o armazenamento negado, os termos e o canal de 
   }
 });
 
-test('boas-vindas: o texto da foto diz para onde ela vai e há link para os termos', async ({ page }) => {
+// 01/01/2027, a pedido do Gustavo: "O app orienta, não diagnostica", "o que o app não faz" e a linha dos dados saíram da
+// abertura. Nenhum dos três some do app: os termos, com o link logo abaixo do "Começar", dizem tudo antes do 1º toque, e
+// "Entenda o treino" guarda o aviso com a fonte.
+test('boas-vindas: o aviso de segurança e a privacidade ficam nos termos, a um toque, e em "Entenda o treino"', async ({ page }) => {
   await page.goto('/');
-  // redesign, lote 3: a privacidade abre numa folha a partir da linha "Seus dados ficam só neste celular"
-  await page.getByRole('button', { name: /Seus dados ficam só neste celular/ }).click();
-  await expect(page.getByText(/vai reduzida e sem a localização para a Anthropic, empresa dos EUA/)).toBeVisible();
-  await page.keyboard.press('Escape');
+  await expect(page.getByText(/não diagnostica|ficam só neste celular/)).toHaveCount(0);
   await page.getByRole('link', { name: 'termos de uso e o aviso de privacidade' }).click();
   await expect(page.getByRole('heading', { name: 'Termos de uso e privacidade' })).toBeVisible();
+  const naoFaz = page.getByRole('region', { name: 'O que o app não faz' });
+  await expect(naoFaz).toContainText('O app não diagnostica e não substitui um médico ou um profissional de Educação Física');
+  await expect(naoFaz).toContainText('Se sentir dor, tontura ou mal-estar, pare e procure avaliação.');
+  await expect(page.getByText(/Anthropic/).first()).toBeVisible();
   await page.getByRole('link', { name: 'Início' }).click();
   await expect(page.getByRole('button', { name: 'Começar', exact: true })).toBeVisible();
+  await ana(page);
+  const seguranca = await entenda(page, 'Segurança');
+  await expect(seguranca).toContainText('É uma ferramenta de orientação, não uma prescrição.');
+  await expect(seguranca.locator('.selo').first()).toBeVisible();
 });
 
 // Estudo dos textos (13/11/2026, decisão do Gustavo): o vocabulário fica fechado, a um toque (antes abria sozinho até o
 // 1º treino). O que o teste confere continua: antes do 1º treino, as definições estão ali, com a linha da iniciante.
 // Sessão de textos (16/11/2026, decisão do Gustavo): "Como ler o seu treino" saiu do início e está em "Entenda o treino".
-// Lote M1 da análise crítica (19/11/2026): a abertura diz o que a pessoa recebe e mostra o Boneco em movimento, sem tirar
-// do lugar o aviso de segurança. Antes do lote, o aviso ficava inteiro acima do "Começar" em todos estes tamanhos.
-test('boas-vindas: diz o que a pessoa recebe e mostra o Boneco em movimento', async ({ page }) => {
+/** O desenho da cena, lido do <canvas>; vazio enquanto a imagem não chegou. */
+const cenaPintada = (page: Page) =>
+  page.locator('canvas').first().evaluate((c: HTMLCanvasElement) => {
+    const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+    return d.some((v, i) => i % 4 === 3 && v > 200) ? c.toDataURL() : '';
+  });
+
+test('boas-vindas: a pessoa em 3D se mexe, e o botão de pausar a para', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Treine onde estiver, com o que tiver' })).toBeVisible();
-  await expect(page.getByText('Um programa de musculação para o seu equipamento, com um boneco que mostra cada movimento.')).toBeVisible();
-  const boneco = page.getByRole('img', { name: 'O Boneco do app fazendo um agachamento' });
-  await expect.poll(() => boneco.evaluate((e) => e.childElementCount)).toBeGreaterThan(0);
-  // em movimento: o desenho muda sozinho; e sem as legendas miúdas do guia
-  const quadro = await boneco.innerHTML();
-  await expect.poll(() => boneco.innerHTML()).not.toBe(quadro);
-  await expect(boneco.locator('.n-rot-t').first()).toBeHidden();
+  await expect.poll(() => cenaPintada(page)).not.toBe('');
+  const quadro = await cenaPintada(page);
+  await expect.poll(() => cenaPintada(page)).not.toBe(quadro);
+  await page.getByRole('button', { name: 'Parar o movimento' }).click();
+  await expect(page.getByRole('button', { name: 'Continuar o movimento' })).toBeVisible();
+  await page.evaluate(() => new Promise((ok) => setTimeout(ok, 100)));
+  const parado = await cenaPintada(page);
+  await page.evaluate(() => new Promise((ok) => setTimeout(ok, 700)));
+  expect(await cenaPintada(page)).toBe(parado);
   for (const tema of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: tema });
     await conferir(page);
   }
 });
 
-test('boas-vindas com movimento reduzido: o Boneco aparece parado', async ({ page }) => {
+test('boas-vindas com movimento reduzido: a pessoa aparece parada', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
-  const boneco = page.getByRole('img', { name: 'O Boneco do app fazendo um agachamento' });
-  await expect.poll(() => boneco.evaluate((e) => e.childElementCount)).toBeGreaterThan(0);
-  const quadro = await boneco.innerHTML();
+  await expect.poll(() => cenaPintada(page)).not.toBe('');
+  const quadro = await cenaPintada(page);
   await page.evaluate(() => new Promise((ok) => setTimeout(ok, 700)));
-  expect(await boneco.innerHTML()).toBe(quadro);
+  expect(await cenaPintada(page)).toBe(quadro);
+  await expect(page.getByRole('button', { name: /o movimento$/ })).toHaveCount(0);
+});
+
+test('boas-vindas sem as imagens: a tela segue inteira e o "Começar" funciona', async ({ page }) => {
+  let pedidos = 0;
+  await page.route('**/abertura/hero.webp', (r) => {
+    pedidos++;
+    return r.abort();
+  });
+  await page.goto('/');
+  await expect.poll(() => pedidos).toBeGreaterThan(0);
+  // a que não baixou não é pedida de novo a cada quadro
+  await page.evaluate(() => new Promise((ok) => setTimeout(ok, 1000)));
+  expect(pedidos).toBeLessThanOrEqual(2);
+  await page.getByRole('button', { name: 'Começar', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Alguma destas vale para você?' })).toBeVisible();
+});
+
+test('quem já tem programa não vê o escuro da abertura ao abrir o app', async ({ page }) => {
+  await ana(page);
+  await page.addInitScript(() => {
+    const w = window as unknown as { __palcos: string[] };
+    w.__palcos = [];
+    new MutationObserver(() => w.__palcos.push(document.documentElement.dataset.palco ?? '')).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-palco'] });
+  });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Seu treino', exact: true })).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { __palcos: string[] }).__palcos)).toEqual([]);
 });
 
 for (const [largura, altura] of [[320, 568], [360, 640], [375, 667], [390, 664], [360, 740], [412, 839]] as const)
-  test(`boas-vindas a ${largura} × ${altura}: o aviso de segurança fica inteiro à vista, acima do "Começar", sem rolar`, async ({ page }) => {
+  test(`boas-vindas a ${largura} × ${altura}: o título, o "Começar" e os termos ficam à vista, sem rolar`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: altura });
     await page.goto('/');
-    const aviso = page.getByRole('region', { name: 'O app orienta, não diagnostica' });
-    await expect(aviso).toContainText('Sentiu dor, tontura ou mal-estar? Pare e procure avaliação.');
-    await expect(aviso).toBeInViewport({ ratio: 1 });
-    const [fimDoAviso, topoDaAcao] = await page.evaluate(() => [document.querySelector('.nota-aviso')!.getBoundingClientRect().bottom, document.querySelector('.acao-boas')!.getBoundingClientRect().top]);
-    expect(fimDoAviso).toBeLessThanOrEqual(topoDaAcao);
-    // a frase do que a pessoa recebe também está à vista, e nada passa para o lado
-    await expect(page.locator('.boas .lede')).toBeInViewport({ ratio: 1 });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await expect(page.getByRole('heading', { level: 1 })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('button', { name: 'Começar', exact: true })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('link', { name: 'termos de uso e o aviso de privacidade' })).toBeInViewport();
+    expect(await page.evaluate(() => [document.documentElement.scrollWidth <= innerWidth, document.documentElement.scrollHeight <= innerHeight])).toEqual([true, true]);
   });
 
 test('as definições do treino ficam em "Entenda o treino", fora do início', async ({ page }) => {
@@ -161,6 +199,12 @@ test.describe('iPhone no Safari, sem instalar', () => {
     await expect(aviso).toBeVisible();
     await expect(aviso).toContainText('Adicionar à Tela de Início');
     await conferir(page);
+    // ele vem depois da 1ª tela, sem cobrir a pessoa: o "Começar" à vista, e o começo do aviso também
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(page.getByRole('button', { name: 'Começar', exact: true })).toBeInViewport({ ratio: 1 });
+    await expect(aviso).toBeInViewport();
+    const [acaba, comeca] = [(await page.locator('.termos-linha').boundingBox())!, (await aviso.boundingBox())!];
+    expect(comeca.y).toBeGreaterThanOrEqual(acaba.y + acaba.height - 1);
     await aviso.getByRole('button', { name: 'Entendi' }).click();
     await expect(aviso).toBeHidden();
     await page.reload();

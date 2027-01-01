@@ -585,7 +585,7 @@
   },
   "seguranca.triagem.nenhuma": {
     "titulo": "Atalho para quem não tem nenhuma condição",
-    "frase": "A triagem abre com uma pergunta, “Alguma destas vale para você?”, e as 10 condições em poucas palavras, com as 10 perguntas inteiras a um toque. “Não, nenhuma” responde “não” às 10 e segue. “Sim, alguma (ou não tenho certeza)” leva à tela de marcar só as que valem, com a pergunta inteira embaixo de cada uma, as regiões e a dor de hoje. As não marcadas viram “não”."
+    "frase": "A triagem abre com uma pergunta, “Alguma destas vale para você?”, e as 10 condições em poucas palavras, com as 10 perguntas inteiras a um toque. Você marca as que valem, e na dúvida marca também. Quem marca osso, articulação, músculo ou tendão diz a região e a dor de hoje. Com alguma marcada, as outras viram “não”. “Não, nenhuma” responde “não” às 10 e segue."
   },
   "seguranca.triagem.pressao": {
     "titulo": "Pressão alta controlada",
@@ -653,7 +653,7 @@
   },
   "privacidade.foto": {
     "titulo": "Foto do equipamento e sua autorização",
-    "frase": "A foto do equipamento só sai do aparelho se você usar, e pode ser dado pessoal: pode mostrar a casa, o espelho e outras pessoas. Ela vai para a Anthropic, empresa dos EUA. Isso é uma transferência internacional, que pode se apoiar no seu consentimento específico e em destaque, dado depois de você saber que o envio é para fora do país (LGPD, art. 33, VIII). Você pode retirar o consentimento quando quiser, de graça (art. 8º, § 5º). A Anthropic diz por escrito que apaga o que recebe em até 30 dias, salvo envio marcado como violação da política de uso dela (até 2 anos) ou exigência da lei; que não treina modelos com o conteúdo; e que guarda o dado nos EUA e pode processá-lo também na Europa, na Ásia e na Austrália. As 3 telas que falam da foto (boas-vindas, foto e “Ajustes”) dizem para onde ela vai, por quanto tempo fica lá e que o servidor do app não a guarda. O botão das fotos só é liberado depois de você marcar a caixa de autorização, que vem desmarcada antes do 1º envio; sem marcar, a lista de equipamento funciona igual. A data do aceite fica só no aparelho, e “Retirar a autorização” apaga essa data. Este texto não é parecer jurídico."
+    "frase": "A foto do equipamento só sai do aparelho se você usar, e pode ser dado pessoal: pode mostrar a casa, o espelho e outras pessoas. Ela vai para a Anthropic, empresa dos EUA. Isso é uma transferência internacional, que pode se apoiar no seu consentimento específico e em destaque, dado depois de você saber que o envio é para fora do país (LGPD, art. 33, VIII). Você pode retirar o consentimento quando quiser, de graça (art. 8º, § 5º). A Anthropic diz por escrito que apaga o que recebe em até 30 dias, salvo envio marcado como violação da política de uso dela (até 2 anos) ou exigência da lei; que não treina modelos com o conteúdo; e que guarda o dado nos EUA e pode processá-lo também na Europa, na Ásia e na Austrália. As telas que falam da foto (a da foto, “Ajustes” e os termos) dizem para onde ela vai, por quanto tempo fica lá e que o servidor do app não a guarda. O botão das fotos só é liberado depois de você marcar a caixa de autorização, que vem desmarcada antes do 1º envio; sem marcar, a lista de equipamento funciona igual. A data do aceite fica só no aparelho, e “Retirar a autorização” apaga essa data. Este texto não é parecer jurídico."
   },
   "dados.copia": {
     "titulo": "Lembrete de exportar uma cópia",

@@ -16,17 +16,20 @@ console.log('tela | cabeçalho | palco | Boneco (alt.) | abas+legenda | registro
 for (const [w, h] of TAMANHOS) {
   const ctx = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, baseURL: 'http://localhost:4173', serviceWorkers: 'block' });
   const page = await ctx.newPage();
-  const g = (n) => page.getByRole('group', { name: n });
   await page.goto('/');
   await page.getByRole('button', { name: 'Começar', exact: true }).click();
   await page.getByRole('button', { name: 'Não, nenhuma' }).click();
-  await g(/sem parar/).getByLabel('Nunca treinei').check();
-  await page.getByRole('button', { name: 'Continuar' }).click();
-  await g(/Quantos dias/).getByLabel('3 dias').check();
-  await g(/Quantos minutos/).getByLabel('45 min', { exact: true }).check();
-  await page.getByRole('button', { name: 'Continuar' }).click();
+  // uma pergunta por tela; dias e minutos seguem sozinhos depois do toque
+  const toque = (nome) => page.getByRole('button', { name: nome, exact: typeof nome === 'string' }).click();
+  await toque('Nunca treinei');
+  await toque('Continuar');
+  await toque('3 dias');
+  await toque('45 min');
+  await page.getByRole('heading', { name: 'Priorizar algum grupo?' }).waitFor();
+  await toque('Continuar');
   await page.getByRole('button', { name: 'Casa com halteres e elásticos' }).click();
   await page.getByRole('button', { name: 'Gerar meu programa' }).click();
+  await page.getByRole('link', { name: 'Ver o treino de hoje' }).click();
   await page.getByRole('heading', { name: 'Seu treino', exact: true }).waitFor();
   await page.getByRole('button', { name: /^Começar/ }).click();
   // na 1ª vez de cada exercício o guia grande abre sozinho: a medida de repouso é depois do "Entendi"

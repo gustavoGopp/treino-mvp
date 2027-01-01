@@ -2,7 +2,7 @@
 
 Primeira de três partes do visual "Ficha de treino", junto com a entrega 3 do plano único (lista do treino e troca). O Gustavo escolheu este caminho em 31/12/2026, depois de recusar quatro mudanças suaves e de achar cinco protótipos criativos, mas pouco práticos. O que ele pediu: entender em segundos qual é o exercício, quanto pegar e como mudar; uma cor por grupo muscular; peso sempre em quilo; botão sem sublinhado.
 
-A parte B (semana, evolução, exercícios) e a C (cadastro e ajustes) estão no fim desta página.
+A parte B (semana, evolução, exercícios) e a C (cadastro e ajustes) estão no fim desta página. A abertura e o cadastro foram refeitos depois, em 01/01/2027: [o começo do app](../abertura/README.md).
 
 ## O que mudou
 

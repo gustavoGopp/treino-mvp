@@ -1,7 +1,7 @@
 import { expect, test, type Page } from './base';
 import { semToquePequeno } from './toque';
 import { semContrasteBaixo } from './contraste';
-import { abrirGuiaCompleto, ana, verOTreino } from './jornada';
+import { abrirGuiaCompleto, ana, verOTreino, regioes, rotina, triagem, triagemNenhuma } from './jornada';
 
 // Reformulação visual (design v2): em todas as telas do uso, nos dois temas, toda área de toque tem 44 px ou mais
 // (CLAUDE.md) e todo texto tem o contraste mínimo da WCAG. Antes, o teste de toque cobria só as telas do R2 e o treino;
@@ -50,20 +50,30 @@ for (const tema of ['light', 'dark'] as const) {
     await page.goto('/');
     await conferir(page);
     await page.getByRole('button', { name: 'Começar', exact: true }).click();
-    await conferir(page); // triagem em lista
-    await page.getByRole('button', { name: 'Sim, alguma (ou não tenho certeza)' }).click();
-    await conferir(page); // a tela do "sim"
+    await conferir(page); // as 10 condições
+    await triagem(page, { simEm: ['Pressão alta', 'osso, articulação'] });
+    await conferir(page); // as regiões do corpo
+    await page.getByRole('button', { name: 'Joelho' }).click();
+    await conferir(page); // a nota da dor
+    await page.getByRole('button', { name: 'Voltar ao corpo' }).click();
+    await regioes(page, { Ombro: 7 });
+    await conferir(page); // a pressão
     await page.goto('/comecar/triagem');
-    await page.getByRole('button', { name: 'Não, nenhuma' }).click();
-    await page.getByRole('group', { name: /sem parar/ }).getByLabel('Menos de 6 meses').check();
-    await page.getByRole('group', { name: /treinando agora/ }).getByLabel(/^Estou treinando/).check();
-    await page.getByRole('group', { name: /confiança na técnica/ }).getByLabel(/^Sim/).check();
+    await triagemNenhuma(page);
+    await page.getByRole('button', { name: 'Menos de 6 meses' }).click();
+    await conferir(page); // uma pergunta em linhas
+    await page.getByRole('button', { name: /^Estou treinando/ }).click();
+    await page.getByRole('button', { name: 'Sim', exact: true }).click();
     await conferir(page); // nível
     await page.getByRole('button', { name: 'Continuar' }).click();
-    await page.getByRole('group', { name: /Quantos dias/ }).getByLabel('3 dias').check();
-    await page.getByRole('group', { name: /Quantos minutos/ }).getByLabel('45 min', { exact: true }).check();
-    await conferir(page); // rotina
-    await page.getByRole('button', { name: 'Continuar' }).click();
+    await rotina(page);
+    await page.goBack();
+    await conferir(page); // prioridade, respondida
+    await page.goBack();
+    await conferir(page); // minutos, respondidos
+    await page.goBack();
+    await conferir(page); // dias, respondidos
+    await page.goto('/comecar/inventario');
     await page.getByRole('button', { name: 'Academia completa' }).click();
     await conferir(page); // equipamento
     await page.getByRole('button', { name: 'Gerar meu programa' }).click();
