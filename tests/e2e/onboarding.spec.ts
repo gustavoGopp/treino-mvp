@@ -712,6 +712,7 @@ test('cadastro: o "voltar" do celular volta uma pergunta, com a resposta guardad
   await expect(page.getByRole('heading', { name: 'Seu nível: Iniciante' })).toBeVisible();
   await page.getByRole('button', { name: 'Voltar ao sugerido: avançado' }).click();
   await page.getByRole('button', { name: 'Continuar' }).click();
+  await page.getByRole('button', { name: 'Não, monte um para mim' }).click(); // "Você já tem um treino?"
 
   // dias e minutos seguem sozinhos na 1ª vez; já respondidos, esperam o "Continuar"
   await page.getByRole('button', { name: '4 dias' }).click();

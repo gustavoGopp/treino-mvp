@@ -221,7 +221,7 @@ export function Inventario() {
             <Cena nome={lugar ?? (salvo && cenaDoLugar(salvo))} />
           </div>
         )}
-        textoBotao={maisUm ? 'Continuar' : 'Gerar meu programa'}
+        textoBotao={maisUm ? 'Continuar' : estado.treinoProprio ? 'Ver como está o meu treino' : 'Gerar meu programa'}
         perguntaNoTitulo
         depoisDosLugares={
           perguntar && (
@@ -241,7 +241,7 @@ export function Inventario() {
         aoSalvar={(inv) => {
           // lote 3 do redesign: o "Tudo certo?" saiu; o equipamento é o último passo e gera o programa
           atualizar((s) => ({ ...comProgramaNovo(comInventario(s, localPrincipal(s)?.id, inv), agoraIso(), true), ajustes: undefined }));
-          navigate(maisUm ? '/locais/novo?de=cadastro' : '/pronto');
+          navigate(maisUm ? '/locais/novo?de=cadastro' : estado.treinoProprio ? '/trazer?passo=resultado&de=cadastro' : '/pronto');
         }}
       />
     </Etapa>

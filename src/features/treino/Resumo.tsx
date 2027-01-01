@@ -20,6 +20,7 @@ import { Titulo } from '../app/ui';
 import { CopiaNoFim } from './CopiaNoFim';
 import type { Sugestao } from '../../domain/progressao';
 import type { Meta } from '../../domain/progressao/meta';
+import { treinosDaSemana } from '../trazer/dias';
 
 // Fim do treino: resumo e a sugestão de cada exercício para a próxima vez (decisão 9 do M5). Lote 4 do redesign: primeiro
 // "O que mudou hoje" (a semana e uma notícia), depois "Hoje foi" e a próxima vez, só com o que muda (28/12/2026;
@@ -117,7 +118,7 @@ export function Resumo() {
   // Lote M5. O cartão só leva frequência (cartaoDaSemana). Treino encerrado por um sinal de alerta não oferece cartão nem agenda.
   const cartao = semana && !s.encerradaPorAlerta ? cartaoDaSemana(semana, semanasSeguidas(estado.historico, agoraIso(), fuso)) : null;
   const proximo = proximoDia(programa, estado.historico);
-  const sugerido = proximaDataSugerida(horaLocal(new Date(s.inicio)), estado.rotina?.diasSemana ?? programa.dias.length);
+  const sugerido = proximaDataSugerida(horaLocal(new Date(s.inicio)), treinosDaSemana(estado) ?? programa.dias.length);
   const dataDoProximo = quando ?? sugerido;
   const porNaAgenda = () => {
     const ics = compromissoDoTreino({ nome: proximo.nome, inicioLocal: dataDoProximo, minutos: estado.rotina?.minutosSessao ?? 60, criadoEm: agoraIso() });

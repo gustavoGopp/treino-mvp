@@ -17,6 +17,7 @@ import { Explicacoes, NavInferior, Selo, SeloFolha, Titulo, Topo } from '../app/
 import { ComoEsta } from '../programa/ComoEsta';
 import { DefinicoesDoTreino } from '../programa/ComoLer';
 import { hojeDoEstado, opcoesDaCarga } from '../treino/acoes';
+import { treinosDaSemana } from '../trazer/dias';
 
 // "Entenda o treino" (sessão de textos, 16/11/2026; decisão do Gustavo: "quero bem menos que isso"). As telas ficam só
 // com o que se usa para treinar; a explicação de cada coisa, o nível de evidência e as fontes moram aqui, num lugar só
@@ -143,7 +144,7 @@ export function Entenda() {
           {programa && perfil && (
             <Bloco titulo="O seu programa">
               <ul className="fichas" aria-label="Resumo">
-                <li>{perfil.diasSemana}x por semana</li>
+                <li>{treinosDaSemana(estado)}x por semana</li>
                 <li>até {perfil.minutosSessao} min</li>
                 <li>{NOME_NIVEL[perfil.nivel]}</li>
                 <li>{programa.divisao}</li>

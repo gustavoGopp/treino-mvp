@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { gerarPrograma, type Programa, type Resultado } from '../../domain/gerador';
+import { montarProprio } from '../../domain/treino-proprio/programa';
 import { estadoVazio, inventarioPrincipal, localPrincipal, perfilDe, type Estado } from '../../storage/esquema';
 import { guardarCopiaAntes, type Motivo } from '../../storage/copias';
 import { anotarPendente, apagar, carregar, guardarIlegivel, pedirPersistencia, salvar } from '../../storage/idb';
@@ -156,7 +157,8 @@ export function gerarDoEstado(e: Estado): Programa | null {
 export function resultadoDoEstado(e: Estado): Resultado | null {
   const perfil = perfilDe(e);
   const inventario = inventarioPrincipal(e);
-  return perfil && inventario ? gerarPrograma(perfil, inventario) : null;
+  // o treino que a pessoa trouxe é dela: o programa é montado dele, nunca trocado por um do gerador
+  return perfil && inventario ? (e.treinoProprio ? montarProprio(e.treinoProprio.dias, perfil, inventario) : gerarPrograma(perfil, inventario)) : null;
 }
 
 /** Programa salvo gerado de novo, montado para o local principal (R1b); se não dá para gerar, fica o anterior. */

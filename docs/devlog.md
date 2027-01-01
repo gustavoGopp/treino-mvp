@@ -2981,3 +2981,15 @@ Três pedidos do Gustavo, feitos depois de ver o começo novo no ar.
 **Decisões.** Nada sai do aparelho, e o formato dos dados não muda. Ao voltar, os treinos feitos depois ficam, e das respostas de saúde vale a mais cautelosa.
 
 **Rascunho de post.** "Um usuário perdeu o treino no meu app. O usuário era eu. Agora, antes de trocar qualquer coisa, o app guarda como estava."
+
+## Traga o treino que você já faz (01/01/2027)
+
+**De onde veio.** O Gustavo pediu que quem já tem um treino possa cadastrá-lo do jeito mais fácil e saber se ele está bom, antes de o app propor outro (`revisoes/trazer-o-meu-treino`).
+
+**O que mudou para quem usa.** A pessoa escreve, cola ou dita o treino ("supino 4x10, terça pernas…"). O app mostra o que entendeu, pergunta o que ficou em dúvida e diz quais músculos estão sem séries, o que poria e onde sobra. Ela liga ou desliga cada ajuste e segue com o treino dela, agora com o peso, o descanso e a evolução do app.
+
+![As telas no celular](revisoes/trazer-o-meu-treino/telas-celular.png)
+
+**Decisões.** A leitura é por regras, sem IA: não custa nada e nada sai do aparelho. Os ajustes só põem, nunca tiram. Os dados guardados passam para a versão 12. Entrou uma regra nova, de um estudo só: peso subindo é um bom sinal de que o treino funciona.
+
+**Rascunho de post.** "Todo app de treino quer te dar um treino novo. O meu agora começa perguntando: você já tem um? Cola aqui que eu te digo o que falta."

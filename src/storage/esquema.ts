@@ -12,7 +12,7 @@ import { avaliarTriagem, RESPOSTA_IDS, type RespostaId } from '../domain/triagem
 // Estado guardado no aparelho (IndexedDB) e no arquivo de exportação. Versionado: toda mudança de formato
 // ganha uma versão nova e uma migração em src/storage/migracao.ts, com teste.
 
-export const VERSAO_ESTADO = 11;
+export const VERSAO_ESTADO = 12;
 
 const enumDe = <T extends string>(xs: readonly T[]) => z.enum(xs as unknown as [T, ...T[]]);
 const ids = <T extends { id: string }>(xs: readonly T[]) => xs.map((x) => x.id) as T['id'][];
@@ -206,6 +206,26 @@ export const estadoSchema = z.object({
    * para o qual ele foi montado (ausente = o 1º local).
    */
   programa: z.object({ programa: programaSchema, geradoEm: data, localId: z.string().optional() }).optional(),
+  /**
+   * O treino que a pessoa trouxe (versão 12; docs/revisoes/trazer-o-meu-treino). Presente = o programa sai dele, e
+   * "Atualizar" o monta de novo sem mudar os exercícios nem as séries. `foraDaConta`: o que o app ainda não tem.
+   */
+  treinoProprio: z
+    .object({
+      em: data,
+      dias: z
+        .array(
+          z.object({
+            id: z.string().regex(/^meu-\d+$/),
+            nome: z.string().trim().min(1).max(60),
+            vezes: z.number().int().min(1).max(7),
+            exercicios: z.array(z.object({ exId: exercicioId, series: z.number().int().min(1).max(12), reps: z.tuple([z.number().int().positive(), z.number().int().positive()]).optional() })),
+          }),
+        )
+        .min(1),
+      foraDaConta: z.array(z.string()).optional(),
+    })
+    .optional(),
   /** Painel de ajustes calculados: "Manter" recolhe o painel até a pessoa reabrir. */
   ajustes: z.object({ recolhido: z.boolean() }).optional(),
   /** Sessões terminadas, da mais antiga à mais recente (M5). */

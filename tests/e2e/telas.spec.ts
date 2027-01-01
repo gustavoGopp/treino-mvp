@@ -66,6 +66,9 @@ for (const tema of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: 'Sim', exact: true }).click();
     await conferir(page); // nível
     await page.getByRole('button', { name: 'Continuar' }).click();
+    await expect(page.getByRole('heading', { name: 'Você já tem um treino?' })).toBeVisible();
+    await conferir(page); // quem já treina pode trazer o treino que faz
+    await page.getByRole('button', { name: 'Não, monte um para mim' }).click();
     await rotina(page);
     await page.goBack();
     await conferir(page); // prioridade, respondida

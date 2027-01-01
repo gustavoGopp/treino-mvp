@@ -35,8 +35,8 @@ let comMargem = false;
 
 async function criterios(page: Page) {
   // as telas do cadastro entram em meio segundo, sem aceitar toque, e a cor de um cartão marcado muda em 200 ms: a
-  // conferência é da tela assentada
-  await page.locator('.palco').evaluateAll((l) => Promise.all(l.flatMap((e) => e.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => undefined)))));
+  // conferência é da tela assentada (a espera que pulsa numa miniatura ainda fora da vista não tem fim, e não conta)
+  await page.locator('.palco').evaluateAll((l) => Promise.all(l.flatMap((e) => e.getAnimations({ subtree: true }).filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => undefined)))));
   await osQuatro(page);
   if (comMargem) await semPassarDaMargem(page, MARGEM_CONHECIDA);
 }
@@ -116,6 +116,9 @@ const GRUPOS: Record<string, (page: Page) => Promise<void>> = {
     await expect(page.getByRole('heading', { name: /^Seu nível:/ })).toBeVisible();
     await criterios(page); // o nível, com o mais leve
     await page.getByRole('button', { name: 'Continuar' }).click();
+    await expect(page.getByRole('heading', { name: 'Você já tem um treino?' })).toBeVisible();
+    await criterios(page); // quem já treina pode trazer o treino que faz
+    await page.getByRole('button', { name: 'Não, monte um para mim' }).click();
     await rotina(page, '3', '50');
     for (const pergunta of [/Priorizar/, /Quantos minutos/, /Quantos dias/]) {
       await page.goBack();
@@ -278,6 +281,33 @@ const GRUPOS: Record<string, (page: Page) => Promise<void>> = {
     await page.getByRole('button', { name: 'Agora não' }).click();
     await expect(page.getByRole('heading', { name: 'Montar o treino pela Academia?' })).toBeVisible();
     await criterios(page);
+  },
+  // 01/01/2027: trazer o treino que a pessoa já faz
+  trazer: async (page) => {
+    await ana(page);
+    await page.goto('/trazer?de=cadastro');
+    await expect(page.getByRole('heading', { name: 'Você já tem um treino?' })).toBeVisible();
+    await criterios(page);
+    for (const de of ['&de=cadastro', '']) {
+      await page.goto(`/trazer?passo=contar${de}`);
+      await page.getByRole('textbox', { name: 'O seu treino' }).fill('Segunda: peito e tríceps\nsupino 4x10\nvoo do pato 3x10\nrosca direta\nQuarta: pernas\nleg press 4x10');
+      await expect(page.getByText('4 exercícios em 2 treinos')).toBeVisible();
+      await criterios(page); // contar
+      await page.getByRole('button', { name: 'Conferir' }).click();
+      await expect(page.getByRole('heading', { name: 'Entendi assim' })).toBeVisible();
+      await criterios(page); // conferir, com uma dúvida, um não reconhecido e séries supostas
+      await page.getByRole('button', { name: /^Rosca/ }).first().click();
+      await folhaPronta(page);
+      await criterios(page); // escolher o exercício
+      await page.keyboard.press('Escape');
+      if (!de) await page.getByRole('button', { name: 'Está certo' }).click();
+    }
+    await expect(page.getByRole('heading', { name: 'O que eu mudaria' })).toBeVisible();
+    await page.getByRole('button', { name: 'Subiram' }).click();
+    await criterios(page); // como está o treino
+    await page.getByRole('button', { name: 'Com os ajustes' }).click();
+    await page.getByRole('button', { name: /^Peito/ }).first().click();
+    await criterios(page); // com os ajustes e um músculo escolhido
   },
   // sessão de textos (16/11/2026): a página que reúne as explicações, fechada, com cada bloco aberto e com uma regra aberta
   entenda: async (page) => {

@@ -367,6 +367,7 @@ export function contextoDeSelecao(
     nivel,
     inventario,
     caps,
+    capsOriginais,
     triagem,
     regioesExcluidas,
     dorLeve,
@@ -1130,36 +1131,7 @@ function montarPrograma(perfil: Perfil, inventarioOriginal: Inventario, triagem:
   // Objetivo "ficar mais forte" (objetivo.forca.*): os 2 primeiros multiarticulares com carga de cada treino ficam com a
   // faixa mais baixa e o descanso maior; o peso livre fica com 2 a 3 de reserva. O iniciante segue como na hipertrofia.
   const forca = perfil.objetivo === 'forca' && nivel !== 'iniciante';
-  const comCarga = (e: Exercicio) => !['peso-corpo', 'elastico', 'assistida'].includes(e.carga);
-  const pesoLivre = (e: Exercicio) => ['barra', 'halter', 'kettlebell', 'anilha'].includes(e.carga);
-  const ehDeForca = (x: ExercicioPrescrito) => x.porque.some((q) => q.regraId === r('objetivo.forca.faixa-compostos'));
-  /** A prescrição de força num exercício grande com carga (objetivo.forca.faixa-compostos, .descanso e .seguranca). */
-  const comForca = (x: ExercicioPrescrito): ExercicioPrescrito => {
-    const e = POR_ID[x.exId]!;
-    return {
-      ...x,
-      reps: OBJETIVO_FORCA.reps,
-      descansoSeg: OBJETIVO_FORCA.descansoSeg,
-      rir: pesoLivre(e) ? OBJETIVO_FORCA.rirPesoLivre : x.rir,
-      porque: [
-        ...x.porque,
-        {
-          regraId: r('objetivo.forca.faixa-compostos'),
-          texto: `Objetivo "ficar mais forte": ${OBJETIVO_FORCA.reps[0]} a ${OBJETIVO_FORCA.reps[1]} repetições e descanso de ${tempoPorExtenso(OBJETIVO_FORCA.descansoSeg)} neste exercício grande.${pesoLivre(e) ? ` Com peso livre, termine com ${OBJETIVO_FORCA.rirPesoLivre[0]} a ${OBJETIVO_FORCA.rirPesoLivre[1]} repetições de reserva.` : ''}`,
-        },
-      ],
-    };
-  };
-  const ajustarForca = (exs: ExercicioPrescrito[]): ExercicioPrescrito[] => {
-    if (!forca) return exs;
-    let k = 0;
-    return exs.map((x) => {
-      const e = POR_ID[x.exId]!;
-      if (k >= OBJETIVO_FORCA.compostosPorTreino || x.tipo !== 'composto' || !comCarga(e)) return x;
-      k++;
-      return comForca(x);
-    });
-  };
+  const ajustarForca = (exs: ExercicioPrescrito[]): ExercicioPrescrito[] => (forca ? comObjetivoForca(exs) : exs);
   let programaDias: DiaPrograma[] = dias.map(({ dia, itens }) => {
     const exercicios = ajustarForca(itens.map(prescreverItem));
     return { id: dia.id, nome: dia.nome, exercicios, minutosEstimados: minutos(exercicios, colchaoDe(perfil)) };
@@ -1567,6 +1539,36 @@ export function cabeNoTetoSemanal(e: Exercicio, volume: Partial<Record<Musculo, 
   return (Object.entries(volumePorMusculo([{ ex: e, series }])) as [Musculo, number][]).every(([m, n]) => (volume[m] ?? 0) + n <= VOLUME.teto);
 }
 
+const comCarga = (e: Exercicio) => !['peso-corpo', 'elastico', 'assistida'].includes(e.carga);
+const pesoLivre = (e: Exercicio) => ['barra', 'halter', 'kettlebell', 'anilha'].includes(e.carga);
+const ehDeForca = (x: ExercicioPrescrito) => x.porque.some((q) => q.regraId === r('objetivo.forca.faixa-compostos'));
+/** A prescrição de força num exercício grande com carga (objetivo.forca.faixa-compostos, .descanso e .seguranca). */
+const comForca = (x: ExercicioPrescrito): ExercicioPrescrito => {
+  const e = POR_ID[x.exId]!;
+  return {
+    ...x,
+    reps: OBJETIVO_FORCA.reps,
+    descansoSeg: OBJETIVO_FORCA.descansoSeg,
+    rir: pesoLivre(e) ? OBJETIVO_FORCA.rirPesoLivre : x.rir,
+    porque: [
+      ...x.porque,
+      {
+        regraId: r('objetivo.forca.faixa-compostos'),
+        texto: `Objetivo "ficar mais forte": ${OBJETIVO_FORCA.reps[0]} a ${OBJETIVO_FORCA.reps[1]} repetições e descanso de ${tempoPorExtenso(OBJETIVO_FORCA.descansoSeg)} neste exercício grande.${pesoLivre(e) ? ` Com peso livre, termine com ${OBJETIVO_FORCA.rirPesoLivre[0]} a ${OBJETIVO_FORCA.rirPesoLivre[1]} repetições de reserva.` : ''}`,
+      },
+    ],
+  };
+};
+/** Os 2 primeiros multiarticulares com carga de um treino. `fica`: os que não mudam, mesmo contando entre os 2. */
+export function comObjetivoForca(exs: ExercicioPrescrito[], fica: (x: ExercicioPrescrito) => boolean = () => false): ExercicioPrescrito[] {
+  let k = 0;
+  return exs.map((x) => {
+    if (k >= OBJETIVO_FORCA.compostosPorTreino || x.tipo !== 'composto' || !comCarga(POR_ID[x.exId]!)) return x;
+    k++;
+    return fica(x) ? x : comForca(x);
+  });
+}
+
 /**
  * A prescrição de um exercício numa vaga (função): repetições, RIR (com rir.carga-baixa: com muitas repetições, a reserva
  * vai até 2), descanso, alternativas e o porquê, mais o porquê de `extras` (dor, vaga vazia...). Usada pelo gerador e
@@ -1787,14 +1789,14 @@ export function textoDoObjetivo(objetivo: Objetivo | undefined, nivel: Nivel): P
 }
 
 /** Lembrete nos exercícios que carregam uma região marcada com dor de 0 a 5 (seguranca.dor.programa). */
-export function lembretesDeDor(e: Exercicio, triagem: ResultadoTriagem): Porque[] {
+export function lembretesDeDor(e: Exercicio, triagem: ResultadoTriagem, daPessoa = false): Porque[] {
   return triagem.dores
     .filter((d) => efeitoDaDor(d.nota) !== 'exclui' && e.articulacoes.includes(d.articulacao))
     .flatMap((d) => [
       {
         regraId: r('seguranca.dor.programa'),
         texto: `Você marcou ${ARTIGO[d.articulacao]} ${NOME_ARTICULACAO_MIN[d.articulacao]} (dor ${d.nota} hoje): se doer acima de 5 numa série, pare e use a alternativa.${
-          efeitoDaDor(d.nota) === 'prefere-outros' ? ' Nesta vaga, nenhum exercício equivalente poupa a região.' : ''
+          efeitoDaDor(d.nota) === 'prefere-outros' && !daPessoa ? ' Nesta vaga, nenhum exercício equivalente poupa a região.' : ''
         }`,
       },
       // Dor leve no punho (3 a 5) nas flexões com as mãos no chão: mãos fechadas, com o punho reto (tecnica.flexao.punho;
@@ -2357,7 +2359,7 @@ function passoDoMotivo(motivo: string, foco: boolean): string {
   return foco ? 'Para chegar lá, escolha mais dias na rotina, ou menos grupos de foco.' : 'Não precisa fazer nada: com mais dias na rotina, ele sobe.';
 }
 
-function fases(p: Perfil): Fase[] {
+export function fases(p: Perfil): Fase[] {
   if (p.semanasParado >= READAPTACAO.semanasProtocolo) return fasesDeReadaptacao();
   // iniciante.fase-aprendizado (pacote D3 da conferência, 23/11/2026): o iniciante com pausa de 2 semanas recebe a fase de
   // aprendizado, que já tem mais reserva (RIR 3–4) que o +1 da 1ª sessão. Antes, ficava só com o +1, sem a fase.

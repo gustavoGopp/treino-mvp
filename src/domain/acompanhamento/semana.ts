@@ -1,3 +1,4 @@
+import { MEU_TREINO } from '../treino-proprio/programa';
 import { POR_ID, type Musculo } from '../biblioteca';
 import { ehAvisoDeMeta, MUSCULOS_COM_META, musculosDoAviso, NOME_MUSCULO, SEM_EXERCICIO, seriesDeVolume, volumePorMusculo, type DiaPrograma, type Programa } from '../gerador';
 import { serieEfetiva } from '../progressao';
@@ -219,7 +220,7 @@ export function resumoDaSemana(programa: Programa, historico: Sessao[], hojeIso:
  */
 export function motivoDaMeta(programa: Programa, m: Musculo): string {
   const aviso = programa.avisos.find((a) => (ehAvisoDeMeta(a) || a.regraId === 'tempo.corte' || a.regraId === 'volume.prioridade.competicao') && musculosDoAviso(a).includes(m));
-  if (!aviso) return 'não coube mais nos seus dias';
+  if (!aviso) return programa.divisao === MEU_TREINO ? 'é como está no treino que você trouxe' : 'não coube mais nos seus dias';
   if (/por causa da dor|a dor .* tirou/.test(aviso.texto)) return 'por causa da dor';
   if (aviso.texto.startsWith(SEM_EXERCICIO) || aviso.regraId === 'equipamento.sem-ancoragem') return 'sem exercício no seu equipamento';
   if (aviso.regraId === 'volume.prioridade.competicao') return 'os seus focos dividem o tempo';

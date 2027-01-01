@@ -26,6 +26,8 @@ export const LOCAL = {
   descanso: 'treino-mvp:descanso',
   /** O que a pessoa mudou no treino de hoje antes de começar (01/01/2027): trocas, ordem e o que não vai fazer. */
   ajustesDeHoje: 'treino-mvp:ajustes-de-hoje',
+  /** O treino que a pessoa está contando ao app, antes de usá-lo (01/01/2027; features/trazer). */
+  trazer: 'treino-mvp:trazer',
   /** As cores da tela: 'light', 'dark' ou nada (as do celular). */
   tema: 'treino-mvp:tema',
 } as const;

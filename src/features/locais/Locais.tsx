@@ -158,9 +158,10 @@ export function EditarLocal() {
   const novo = id === 'novo' || !id;
   const local = novo ? undefined : localPorId(estado, id);
   const de = busca.get('de');
-  const origem = ORIGEM[novo && (de === 'cadastro' || de === 'treino') ? de : 'locais'];
+  const destino = ORIGEM[novo && (de === 'cadastro' || de === 'treino') ? de : 'locais'];
   // o segundo passo do cadastro continua no palco dele, com os dois lugares lado a lado
-  const noCadastro = origem === ORIGEM.cadastro;
+  const noCadastro = destino === ORIGEM.cadastro;
+  const origem = noCadastro && estado.treinoProprio ? { ...destino, para: '/trazer?passo=resultado&de=cadastro' } : destino;
   const [nome, setNome] = useState(local?.nome ?? '');
   /** O nome que o toque num lugar pôs: muda com o lugar, até a pessoa escrever o dela. */
   const [nomeSugerido, setNomeSugerido] = useState('');

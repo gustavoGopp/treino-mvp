@@ -26,6 +26,7 @@ export function RotinaEmAjustes() {
   const { estado, atualizar } = useApp();
   const navigate = useNavigate();
   const salva = estado.rotina;
+  const proprio = !!estado.treinoProprio;
   const [busca] = useSearchParams();
   // cada bloco de Ajustes abre esta tela já na pergunta dele (?foco=minutos, objetivo ou divisao)
   const formulario = useRef<HTMLFormElement>(null);
@@ -97,23 +98,26 @@ export function RotinaEmAjustes() {
         <Titulo soLeitor>Rotina</Titulo>
         <form ref={formulario} onSubmit={enviar} noValidate className="form perguntas">
           {tentou && <Erros erros={erros} />}
-          <Escolha
-            nome="dias"
-            legenda="Quantos dias por semana?"
-            opcoes={DIAS.map((d) => ({
-              id: d,
-              texto: (
-                <>
-                  {d}
-                  <span className="sr"> dias</span>
-                </>
-              ),
-            }))}
-            valor={dias}
-            aoMudar={mudarDias}
-            erro={tentou && !dias ? 'Escolha uma opção.' : undefined}
-            linha
-          />
+          {/* com o treino que a pessoa trouxe, os dias e a divisão são os dele (features/trazer) */}
+          {!proprio && (
+            <Escolha
+              nome="dias"
+              legenda="Quantos dias por semana?"
+              opcoes={DIAS.map((d) => ({
+                id: d,
+                texto: (
+                  <>
+                    {d}
+                    <span className="sr"> dias</span>
+                  </>
+                ),
+              }))}
+              valor={dias}
+              aoMudar={mudarDias}
+              erro={tentou && !dias ? 'Escolha uma opção.' : undefined}
+              linha
+            />
+          )}
           <Revelar semRolar pergunta="minutos">
             <Escolha
               nome="minutos"
@@ -169,7 +173,7 @@ export function RotinaEmAjustes() {
               )}
             </fieldset>
           </Revelar>
-          {dias && opcoesDivisao.length > 1 && (
+          {dias && !proprio && opcoesDivisao.length > 1 && (
             <fieldset className="campo">
               <legend>Como prefere dividir? (opcional)</legend>
               <p className="ajuda">
@@ -211,6 +215,7 @@ export function RotinaEmAjustes() {
               valor={objetivo}
               aoMudar={setObjetivo}
             />
+            {proprio && objetivo === 'forca' && <p className="ajuda">No treino que você trouxe, as repetições que você disse continuam as suas.</p>}
           </div>
           <div className="acao-fixa">
             <button type="submit" className="btn">

@@ -14,12 +14,14 @@ import { baixarCopia } from '../app/copia';
 import { AVISO_DA_COPIA, guardarCopia, podeMandarCopia, RESPOSTA_DA_COPIA } from '../app/mandarCopia';
 import { agoraIso, useApp } from '../app/estado';
 import { apagarLocal, apagarTodosLocais, dataCurta, gravarLocal, lerLocal, LOCAL } from '../app/local';
-import { AvisarProblema, TextoAvisoCurto, TextoFotoCurto } from '../app/privacidade';
+import { AvisarProblema } from '../app/AvisarProblema';
+import { TextoAvisoCurto, TextoFotoCurto } from '../app/privacidade';
 import { AVISO_CHAVE, avisoDisponivel, desligarAviso, estadoDoAviso, ligarAviso } from '../treino/aviso';
 import { aplicarTema, definirTema, useTema } from '../app/cor';
 import { Icone } from '../app/icones';
 import { NavInferior, PorQue, Titulo, Topo } from '../app/ui';
 import { Folha } from '../app/Folha';
+import { treinosPorSemana } from '../trazer/dias';
 import { ComoEstava } from './ComoEstava';
 import { comCopiaDeAntes, comProgramaDeAntes } from './voltar';
 import { EscolhaEstiloBoneco } from './EstiloBoneco';
@@ -205,6 +207,7 @@ export function Dados() {
   };
 
   const r = estado.rotina;
+  const proprio = estado.treinoProprio;
   const locais = estado.locais ?? [];
   const evitando = [...(estado.restricoes?.evitarEquipamentos ?? []).map((i) => NOME_CURTO[i]), ...(estado.restricoes?.evitarExercicios ?? []).map((i) => POR_ID[i]?.nome ?? i)];
   const erroNaPagina = erro && folha !== 'trazer';
@@ -217,13 +220,26 @@ export function Dados() {
           <div className="alto-do-plano">
             <Titulo>Meu plano</Titulo>
             <ul className="blocos" aria-label="Meu plano">
-              <Bloco para="/comecar/rotina?de=dados" valor={`${r.diasSemana} dias`} titulo="por semana" desenho={<DesenhoDias dias={r.diasSemana} />} />
+              {proprio ? (
+                <Bloco para="/trazer?passo=conferir" valor={`${treinosPorSemana(proprio.dias)}x`} titulo="por semana" desenho={<DesenhoDias dias={treinosPorSemana(proprio.dias)} />} />
+              ) : (
+                <Bloco para="/comecar/rotina?de=dados" valor={`${r.diasSemana} dias`} titulo="por semana" desenho={<DesenhoDias dias={r.diasSemana} />} />
+              )}
               <Bloco para="/comecar/rotina?de=dados&foco=minutos" valor={`${r.minutosSessao} min`} titulo="por treino" desenho={<DesenhoMinutos minutos={r.minutosSessao} />} />
               <Bloco para="/comecar/rotina?de=dados&foco=objetivo" valor={OBJETIVO[r.objetivo ?? 'hipertrofia']} titulo="Objetivo" desenho={<DesenhoAlvo />} />
               {locais.length > 0 && <Bloco para="/locais" valor={locais.map((l) => l.nome).join(', ')} titulo="Meus locais" desenho={<Icone nome="map-pin" />} />}
-              {estado.programa && (
-                <Bloco para="/comecar/rotina?de=dados&foco=divisao" valor="Divisão e foco" titulo={[estado.programa.programa.divisao, ...r.prioridades.map((g) => NOME_GRUPO[g])].join(', ')} largo />
-              )}
+              {estado.programa &&
+                (proprio ? (
+                  <Bloco para="/comecar/rotina?de=dados&foco=divisao" valor="Músculos em foco" titulo={r.prioridades.map((g) => NOME_GRUPO[g]).join(', ') || 'Nenhum'} largo />
+                ) : (
+                  <Bloco para="/comecar/rotina?de=dados&foco=divisao" valor="Divisão e foco" titulo={[estado.programa.programa.divisao, ...r.prioridades.map((g) => NOME_GRUPO[g])].join(', ')} largo />
+                ))}
+              {estado.programa &&
+                (proprio ? (
+                  <Bloco para="/trazer?passo=resultado" valor="O treino que você trouxe" titulo="Ver como está e mudar" largo />
+                ) : (
+                  <Bloco para="/trazer?passo=contar" valor="Já tenho um treino" titulo="Trazer o meu e ver como está" largo />
+                ))}
               {estado.programa && <Bloco para="/comecar/restricoes" valor="O que evitar" titulo={evitando.length ? resumoDoQueEvita(evitando) : 'Nada marcado'} largo />}
             </ul>
           </div>

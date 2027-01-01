@@ -15,9 +15,10 @@ export function semanaDoEstado(e: Estado, agora: string, fusoMin = 0): ResumoDaS
   if (!e.programa || !e.rotina) return null;
   return resumoDaSemana(programaDe(e)!, e.historico, agora, {
     fusoMin,
-    planejados: e.rotina.diasSemana,
+    planejados: e.treinoProprio ? e.programa.programa.dias.length : e.rotina.diasSemana,
     ...(e.semanaLeve ? { semanaLeve: e.semanaLeve } : {}),
-    ...(e.respostas?.revisaoMetaEm ? { revisaoRespondidaEm: e.respostas.revisaoMetaEm } : {}),
+    // com o treino que a pessoa trouxe, o app não oferece trocá-lo por um com menos dias
+    ...(e.treinoProprio ? { revisaoRespondidaEm: agora } : e.respostas?.revisaoMetaEm ? { revisaoRespondidaEm: e.respostas.revisaoMetaEm } : {}),
   });
 }
 
