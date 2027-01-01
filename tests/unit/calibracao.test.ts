@@ -27,9 +27,9 @@ describe('progressao.calibracao: casos do T6', () => {
     expect(calibrar({ carga: kg(2), reps: 30, rir: 4 }, { reps: [10, 20], rir: [1, 2] }, halterAna)).toMatchObject({ acao: 'subir', proxima: kg(3) });
   });
   it('C5: puxada na polia, placa 5, 15 repetições com reserva 3 → 2 placas → placa 7', () => {
-    expect(calibrar({ carga: { tipo: 'placa', placa: 5 }, reps: 15, rir: 3 }, { reps: [8, 12], rir: [1, 2] }, { tipo: 'polia' })).toMatchObject({
+    expect(calibrar({ carga: { tipo: 'pilha', kg: 25 }, reps: 15, rir: 3 }, { reps: [8, 12], rir: [1, 2] }, { tipo: 'polia' })).toMatchObject({
       acao: 'subir',
-      proxima: { tipo: 'placa', placa: 7 },
+      proxima: { tipo: 'pilha', kg: 35 },
     });
   });
   it('na barra, não manda descer abaixo da barra vazia', () => {
@@ -60,9 +60,9 @@ describe('progressao.calibracao: os 5 tipos de carga (pesquisa-v2/08, tabela 1.1
     expect(calibrar({ carga: { tipo: 'anilha', kgPorLado: 20 }, reps: 7, rir: 1 }, alvo, o).proxima).toEqual({ tipo: 'anilha', kgPorLado: 15 });
   });
   it('contrapeso: leve demais = tirar placa; pesada = pôr placa', () => {
-    const o: OpcoesCarga = { tipo: 'assistida', placasMax: 10 };
-    expect(calibrar({ carga: { tipo: 'contrapeso', placa: 6 }, reps: 15, rir: 2 }, alvo, o).proxima).toEqual({ tipo: 'contrapeso', placa: 5 });
-    expect(calibrar({ carga: { tipo: 'contrapeso', placa: 6 }, reps: 4, rir: 0 }, alvo, o).proxima).toEqual({ tipo: 'contrapeso', placa: 8 });
+    const o: OpcoesCarga = { tipo: 'assistida' };
+    expect(calibrar({ carga: { tipo: 'ajuda', kg: 30 }, reps: 15, rir: 2 }, alvo, o).proxima).toEqual({ tipo: 'ajuda', kg: 25 });
+    expect(calibrar({ carga: { tipo: 'ajuda', kg: 30 }, reps: 4, rir: 0 }, alvo, o).proxima).toEqual({ tipo: 'ajuda', kg: 40 });
   });
   it('degrau: leve demais sobe 1 degrau; pesada desce', () => {
     const o: OpcoesCarga = { tipo: 'peso-corpo' };
@@ -70,8 +70,8 @@ describe('progressao.calibracao: os 5 tipos de carga (pesquisa-v2/08, tabela 1.1
     expect(calibrar({ carga: { tipo: 'degrau', degrau: 1 }, reps: 6, rir: 1 }, alvo, o).proxima).toEqual({ tipo: 'degrau', degrau: 0 });
   });
   it('placa: pesada demais com folga de 6 → 2 placas a menos; nunca abaixo da placa 1', () => {
-    expect(calibrar({ carga: { tipo: 'placa', placa: 6 }, reps: 4, rir: 1 }, alvo, { tipo: 'polia' }).proxima).toEqual({ tipo: 'placa', placa: 4 });
-    expect(calibrar({ carga: { tipo: 'placa', placa: 1 }, reps: 4, rir: 1 }, alvo, { tipo: 'polia' }).acao).toBe('manter');
+    expect(calibrar({ carga: { tipo: 'pilha', kg: 30 }, reps: 4, rir: 1 }, alvo, { tipo: 'polia' }).proxima).toEqual({ tipo: 'pilha', kg: 20 });
+    expect(calibrar({ carga: { tipo: 'pilha', kg: 5 }, reps: 4, rir: 1 }, alvo, { tipo: 'polia' }).acao).toBe('manter');
   });
   it('kg conhecido com até 12 repetições somadas: a fórmula para cima, para baixo no inventário', () => {
     // faixa 5–8, RIR 1–2 → A = 8; a tela mostra de 6 a 10; 10 kg × 8 + 3 = 11 (acima) → 10 × 29 / 26 = 11,2 → 11 kg

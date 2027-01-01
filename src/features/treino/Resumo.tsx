@@ -9,7 +9,7 @@ import { aCarga, metaDoExercicio, paraCarga } from '../../domain/sessao/meta';
 import { localDaSessao, programaDe } from '../../storage/esquema';
 import { AvisoSalvar } from '../app/avisos';
 import { agoraIso, fusoDoAparelho, useApp } from '../app/estado';
-import { apagarUltimoTreino, hojeDoTreino, inventarioDoTreino, opcoesDaCarga, podeVoltarDoAlerta, voltarDoAlerta } from './acoes';
+import { apagarUltimoTreino, hojeDoTreino, inventarioDoTreino, opcoesDaCarga, podeVoltarAoTreino, voltarAoTreino } from './acoes';
 import { marcarHojeFoi, semanaDoEstado } from '../acompanhamento/acoes';
 import { Icone } from '../app/icones';
 import { SemanaLeve } from '../acompanhamento/SemanaLeve';
@@ -124,6 +124,11 @@ export function Resumo() {
     setAviso('Compromisso criado. Abra o arquivo para pôr na sua agenda.');
   };
 
+  const voltar = () => {
+    atualizar((e) => voltarAoTreino(e, s.id, agoraIso(), marcados));
+    navigate('/treino', { replace: true });
+  };
+
   return (
     <div className="wrap app">
       <main className="conteudo fim-do-treino">
@@ -152,14 +157,11 @@ export function Resumo() {
         )}
         {/* pacote D2 (22/11/2026, decisão do Gustavo): o toque errado num sinal de alerta se desfaz aqui, depois da
             orientação de segurança, por 15 minutos */}
-        {podeVoltarDoAlerta(estado, s.id, agoraIso()) && (
+        {s.encerradaPorAlerta && podeVoltarAoTreino(estado, s.id, agoraIso()) && (
           <button
             type="button"
             className="link-botao"
-            onClick={() => {
-              atualizar((e) => voltarDoAlerta(e, s.id, agoraIso(), marcados));
-              navigate('/treino', { replace: true });
-            }}
+            onClick={voltar}
           >
             Toquei sem querer. Voltar ao treino
           </button>
@@ -285,9 +287,16 @@ export function Resumo() {
             </div>
           </div>
         ) : (
+          <>
+          {!s.encerradaPorAlerta && podeVoltarAoTreino(estado, s.id, agoraIso()) && (
+            <button type="button" className="link-sec" onClick={voltar}>
+              Terminei sem querer. Voltar ao treino
+            </button>
+          )}
           <button type="button" className="link-sec" onClick={() => setApagar(true)}>
             Apagar este treino
           </button>
+          </>
         )}
         {/* a ação principal do fim do treino fica presa embaixo, à vista sem rolar */}
         <div className="acao-fixa">

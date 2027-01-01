@@ -16,6 +16,14 @@ export const LOCAL = {
   avisoInstalar: 'treino-aviso-instalar',
   /** A resposta ao "quer ser avisado no fim do descanso?" (lote M4): 'sim' ou 'nao'. */
   avisoDescanso: 'treino-aviso-descanso',
+  /** O som do fim do descanso: 'nao' quando a pessoa o desligou (31/12/2026). */
+  somDescanso: 'treino-som-descanso',
+  /**
+   * O treino aberto, para o app fechado no meio voltar igual (31/12/2026): o exercício aberto e a série preenchida, e o
+   * relógio do descanso. A nota de dor nunca entra aqui.
+   */
+  treinoAberto: 'treino-mvp:exercicio-aberto',
+  descanso: 'treino-mvp:descanso',
 } as const;
 
 export type ChaveLocal = (typeof LOCAL)[keyof typeof LOCAL];

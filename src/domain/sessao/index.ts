@@ -5,7 +5,7 @@ import { DEPOIS_DA_ESCADA, escadaDe, nomeDoDegrau, pedeMiniBand } from '../progr
 import { existeNoPasso, janelaDeEstagnacao, noPassoAbaixo, proximaCarga, sugerirProgressao, sugestaoDepoisDeParar, sugestaoPorDor, textoDaCargaSimples, valorDaCarga, type Alvo, type Carga, type OpcoesCarga, type SerieRegistrada, type SessaoExercicio, type Sugestao } from '../progressao';
 import { calibrar, CARGA_NAO_SOBE, emCalibracao, fimDaCalibracao, semCalibracao, type ResultadoCalibracao } from '../progressao/calibracao';
 import { funcoesDoExercicio } from '../gerador/funcoes';
-import { DOR, r, READAPTACAO, type Nivel } from '../regras';
+import { DOR, PROGRESSAO, r, READAPTACAO, type Nivel } from '../regras';
 import { CAPACIDADES, cargasCaneleiras, cargasHalter, cargasKettlebell, ITEM_IDS, MENOR_ANILHA_PADRAO_KG, type Capacidade, type Inventario } from '../taxonomia/equipamentos';
 export * from './bloco';
 
@@ -160,8 +160,8 @@ export function prescricaoNoGuia(
 
 export type TipoCarga = Carga['tipo'];
 
-/** Placas ou menor anilha do item que dá a capacidade do exercício (o 1º do inventário que a dá sozinho). */
-function atributoDoItem(ex: Exercicio | undefined, inv: Inventario, chave: 'placas' | 'menorAnilhaKg' | 'pesoBarraKg'): number | undefined {
+/** Menor anilha ou peso da barra do item que dá a capacidade do exercício (o 1º do inventário que a dá sozinho). */
+function atributoDoItem(ex: Exercicio | undefined, inv: Inventario, chave: 'menorAnilhaKg' | 'pesoBarraKg'): number | undefined {
   if (!ex) return undefined;
   const caps = ex.requer.find((g) => g.every((c) => CAPACIDADES[c](inv))) ?? ex.requer[0]!;
   for (const id of ITEM_IDS) {
@@ -199,7 +199,6 @@ function comPesosUsados(lista: number[], exId: string, u: PesosUsados | undefine
 export function opcoesCarga(exId: string, inventario: Inventario, usados?: PesosUsados): OpcoesCarga & { registro: TipoCarga } {
   const ex = POR_ID[exId];
   let tipo = ex?.carga ?? 'peso-corpo';
-  const placas = atributoDoItem(ex, inventario, 'placas');
   // A carga segue a versão possível do exercício (auditoria, achado 7): a Scott com halteres sobe pela lista dos
   // halteres; o hip thrust no smith, pelas anilhas por lado; e o que é "halter" sem halteres no local (a panturrilha
   // no chão ou no step) sobe pela escada, como o peso do corpo.
@@ -216,13 +215,13 @@ export function opcoesCarga(exId: string, inventario: Inventario, usados?: Pesos
       return { tipo, registro: 'kg', lista: comPesosUsados(cargasCaneleiras(inventario), exId, usados) };
     case 'polia':
     case 'maquina':
-      return { tipo, registro: 'placa', ...(placas ? { placasMax: placas } : {}) };
+      return { tipo, registro: 'pilha' };
     case 'anilha': {
       const menor = atributoDoItem(ex, inventario, 'menorAnilhaKg');
       return { tipo, registro: 'anilha', ...(menor ? { menorAnilhaKg: menor } : {}) };
     }
     case 'assistida':
-      return { tipo, registro: 'contrapeso', ...(placas ? { placasMax: placas } : {}) };
+      return { tipo, registro: 'ajuda' };
     case 'peso-corpo':
     case 'elastico':
       // progressao.escada-por-exercicio e progressao.escada-elastico: a escada do exercício, com as intensidades do local.
@@ -251,14 +250,21 @@ export function textoCarga(c: Carga, exId?: string): string {
 }
 
 /**
- * A carga do exercício depende da máquina (placa da torre, anilhas por lado, contrapeso): a placa 7 de uma torre não
- * pesa o mesmo que a de outra, e o trenó de cada leg press pesa diferente. Halteres, kettlebell, caneleira, barra, peso do corpo
+ * A carga do exercício depende da máquina (quilo da torre, anilhas por lado, ajuda): os 40 kg de uma torre não
+ * pesam o mesmo que os de outra, e o trenó de cada leg press pesa diferente. Halteres, kettlebell, caneleira, barra, peso do corpo
  * e elástico valem igual em qualquer local (kg é kg).
  */
 export const cargaDaMaquina = (exId: string) => {
   const c = POR_ID[exId]?.carga;
   return c === 'polia' || c === 'maquina' || c === 'anilha' || c === 'assistida';
 };
+
+/**
+ * O registro pelo número da placa, de antes da versão 11, fica no histórico e não entra em sugestão nenhuma: o número não
+ * diz o peso. Sem ele, a lista é a mesma (não uma cópia).
+ */
+const antigo = (s: SerieRegistrada) => s.carga.tipo === 'placa' || s.carga.tipo === 'contrapeso';
+const semPlaca = (l: SerieRegistrada[]) => (l.some(antigo) ? l.filter((s) => !antigo(s)) : l);
 
 /**
  * Histórico de um exercício (só sessões em que ele foi feito com séries), do mais antigo ao mais recente. Com o local,
@@ -275,11 +281,13 @@ export function historicoDoExercicio(historico: Sessao[], exId: string, local?: 
     .flatMap((s) => {
       const pedida = filtro.reservaDaVolta?.[s.semana - 1] ?? 0;
       return s.exercicios
-        .filter((e) => e.exId === exId && e.series.length > 0)
+        .filter((e) => e.exId === exId)
+        .map((e) => ({ ...e, series: semPlaca(e.series) }))
+        .filter((e) => e.series.length > 0)
         .map((e) => ({
           series: e.series,
           ...(reservaMaior?.has(s) ? { reservaMaior: true as const } : {}),
-          ...(e.series.some((x) => x.rir < pedida) ? { passouDaReserva: true as const } : {}),
+          ...(e.series.some((x) => x.rir !== undefined && x.rir < pedida) ? { passouDaReserva: true as const } : {}),
         }));
     });
 }
@@ -416,8 +424,8 @@ export const opcoesDeHoje = (hoje: Hoje, diaId?: string): OpcoesSugestao => {
 
 /**
  * Carga da volta de uma pausa (readaptacao.semana1): a última × (1 − redução), sempre para baixo no que o local de hoje
- * tem. Placa: placas × (1 − redução), para baixo; anilhas: no múltiplo da menor anilha; contrapeso: uma placa a mais
- * (mais ajuda); peso do corpo e elástico: um degrau abaixo.
+ * tem. Máquina em quilo: de 5 em 5 kg, para baixo; anilhas: no múltiplo da menor anilha; assistida: 5 kg de ajuda a
+ * mais; peso do corpo e elástico: um degrau abaixo.
  */
 export function cargaDaVolta(c: Carga, reducao: number, o: OpcoesCarga): Carga {
   const f = 1 - reducao;
@@ -429,13 +437,17 @@ export function cargaDaVolta(c: Carga, reducao: number, o: OpcoesCarga): Carga {
       const k = noPassoAbaixo(alvo, o);
       return { tipo: 'kg', kg: existeNoPasso(k, o) ? k : c.kg };
     }
-    case 'placa':
-      return { tipo: 'placa', placa: Math.max(1, Math.floor(c.placa * f + 1e-9)) };
+    case 'pilha': {
+      const p = PROGRESSAO.passoPilhaKg;
+      return { tipo: 'pilha', kg: Math.max(Math.min(c.kg, p), Math.round((c.kg - Math.ceil((c.kg * reducao) / p - 1e-9) * p) * 100) / 100) };
+    }
     case 'anilha': {
       const passo = o.menorAnilhaKg ?? MENOR_ANILHA_PADRAO_KG;
       return { tipo: 'anilha', kgPorLado: Math.max(0, Math.round(Math.floor((c.kgPorLado * f) / passo + 1e-9) * passo * 100) / 100) };
     }
+    case 'placa':
     case 'contrapeso':
+    case 'ajuda':
       return proximaCarga(c, -1, o) ?? c;
     case 'degrau':
       return { tipo: 'degrau', degrau: Math.max(0, c.degrau - 1) };
@@ -459,6 +471,13 @@ export function noInventario(c: Carga, o: OpcoesCarga): { carga: Carga; ajustada
 /** Texto da 1ª vez (progressao.troca-equivalente): nunca mostra a carga do exercício antigo como número. */
 export function textoPrimeiraVez(historico: Sessao[], exId: string, local?: LocalDaCarga): string {
   const comeco = 'comece com uma carga que pareça fácil; a 1ª série acerta a carga.';
+  // só há números de placa de antes: não é a 1ª vez, mas a carga em quilo ainda não se conhece
+  const soPlacas = (s: Sessao) => s.exercicios.some((e) => e.exId === exId && e.series.some(antigo));
+  if (!historicoDoExercicio(historico, exId).length && historico.some(soPlacas)) {
+    const ultimo = [...historico].reverse().find(soPlacas)!.exercicios.find((e) => e.exId === exId)!;
+    const doeu = Math.max(ultimo.dorSemSerie ?? 0, ...ultimo.series.map((x) => x.dor ?? 0)) >= DOR.ajustarDe;
+    return `Agora a carga desta máquina é em quilos${doeu ? ', e da última vez houve dor: comece mais leve do que antes; a 1ª série acerta a carga.' : `: ${comeco}`}`;
+  }
   if (local && cargaDaMaquina(exId) && historicoDoExercicio(historico, exId).length)
     return `1ª vez nesta máquina neste local (a carga de outra máquina não vale aqui): ${comeco}`;
   const funcoes = funcoesDoExercicio(exId);
@@ -664,12 +683,17 @@ export function precisaAquecer(dia: DiaPrograma, indice: number): boolean {
 
 export const REGRA_AQUECIMENTO = r('tempo.aquecimento');
 
-/** Resumo de uma sessão terminada: séries feitas e efetivas por exercício. */
+/**
+ * Resumo de uma sessão terminada. O tempo acaba na última série salva (versão 11): antes, um treino esquecido aberto
+ * contava até a pessoa voltar, e já marcou 2.880 minutos. Os treinos antigos, sem a hora da série, seguem como estavam.
+ */
 export function resumoSessao(s: Sessao) {
   const series = s.exercicios.flatMap((e) => e.series);
+  const ultima = Math.max(...series.map((x) => (x.em ? Date.parse(x.em) : -Infinity)));
+  const acabou = s.fim ? Math.min(Date.parse(s.fim), ultima > -Infinity ? ultima : Infinity) : undefined;
   return {
     exercicios: s.exercicios.filter((e) => e.series.length > 0).length,
     series: series.length,
-    minutos: s.fim ? Math.max(1, Math.round((Date.parse(s.fim) - Date.parse(s.inicio)) / 60_000)) : undefined,
+    minutos: acabou !== undefined ? Math.max(1, Math.round((acabou - Date.parse(s.inicio)) / 60_000)) : undefined,
   };
 }

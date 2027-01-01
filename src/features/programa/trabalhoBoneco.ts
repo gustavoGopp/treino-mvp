@@ -33,13 +33,12 @@ export function animacao(animacaoId: string): Promise<Exercicio | undefined> {
     const pintor = PINTOR_POR_PARES_LIGADO.has(animacaoId)
       ? Promise.all([import('../../engine/novo/pintor-por-pares'), aPonte()]).then(([p, c]) => c.registrarPintorPorPares((itens, id) => p.pintarPorPares(itens, p.opcoesDe(id))))
       : undefined;
-    carregados.set(
-      animacaoId,
-      Promise.all([carregar(), preparo, pintor]).then(
-        ([m]) => Object.values(m).find((x): x is Exercicio => !!x && typeof x === 'object' && (x as Exercicio).ficha?.id === animacaoId),
-        () => undefined,
-      ),
+    const pedido = Promise.all([carregar(), preparo, pintor]).then(([m]) =>
+      Object.values(m).find((x): x is Exercicio => !!x && typeof x === 'object' && (x as Exercicio).ficha?.id === animacaoId),
     );
+    carregados.set(animacaoId, pedido);
+    // a falha (sem rede) não fica guardada: antes, "Tentar de novo" não tentava, e só recarregar a página resolvia
+    pedido.catch(() => carregados.delete(animacaoId));
   }
   return carregados.get(animacaoId)!;
 }

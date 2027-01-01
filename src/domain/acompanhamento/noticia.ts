@@ -2,7 +2,6 @@ import { POR_ID } from '../biblioteca';
 import { igual, valorDaCarga, type SerieRegistrada } from '../progressao';
 import { cargaDaMaquina, doeuNoTreino, textoCarga, treinoFeito, treinosDeVolta, type Sessao } from '../sessao';
 import { blocoAtual } from '../sessao/bloco';
-import { paraCarga } from '../sessao/meta';
 import { valida } from './evolucao';
 
 /** As semanas de volta gradual depois de uma pausa (readaptacao.semana1 e readaptacao.semana2). */
@@ -47,7 +46,7 @@ export function noticiaDoTreino(historico: Sessao[], sessaoId: string, localDe: 
       // voltar a um peso que já saía antes (de uma pausa, de uma redução) não é novidade
       const jaFez = feitos.some((x) => x[0]!.carga.tipo === carga.tipo && valorDaCarga(x[0]!.carga) >= valorDaCarga(carga) - 1e-9 && x[0]!.reps >= minimo);
       if (agora[0]!.reps < minimo || jaFez) return [];
-      const texto = carga.tipo === 'degrau' ? 'subiu de dificuldade' : carga.tipo === 'contrapeso' ? `menos ajuda, ${textoCarga(carga)}` : `subiu ${paraCarga(carga)}`;
+      const texto = carga.tipo === 'degrau' ? 'subiu de dificuldade' : carga.tipo === 'ajuda' ? `menos ajuda: ${textoCarga(anterior[0]!.carga)} → ${textoCarga(carga)}` : `${textoCarga(anterior[0]!.carga, e.exId)} × ${anterior[0]!.reps} → ${textoCarga(carga, e.exId)} × ${agora[0]!.reps}`;
       return [{ exId: e.exId, peso: Infinity, texto: `${nome}: ${texto}.` }];
     }
     const n = Math.min(agora.length, anterior.length);

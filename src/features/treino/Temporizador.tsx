@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { apagarLocal, gravarLocal, lerLocal, LOCAL } from '../app/local';
+import { Icone } from '../app/icones';
 import { desmarcarAviso, estadoDoAviso, ligarAviso, marcarAviso, prepararAviso, recusarAviso } from './aviso';
 
 // Temporizador de descanso, portado do guia original (referencia/guia-execucao-fase1.html):
@@ -46,28 +48,26 @@ export function useTelaAcesa(ligada = true) {
   }, [ligada]);
 }
 
-// O descanso em curso fica guardado na sessão do navegador (só o horário de término e a duração, nada do treino), para
-// sobreviver à ida ao guia e a um recarregar: antes, sair da tela do treino no meio do descanso parava o temporizador.
-// A chave leva o id do treino: o descanso de um treino nunca aparece em outro.
-const CHAVE_DESCANSO = 'treino-mvp:descanso';
+// O descanso em curso fica guardado no aparelho (só o horário de término e a duração, nada do treino), para sobreviver à
+// ida ao guia, a um recarregar e ao app fechado pelo celular. A chave leva o id do treino: o descanso de um treino nunca
+// aparece em outro. Um que acabou há mais de 15 minutos não volta: a pessoa já está em outra coisa.
+const VELHO_MS = 15 * 60_000;
 function lerDescanso(treino: string): Estado {
   try {
-    const d = JSON.parse(sessionStorage.getItem(CHAVE_DESCANSO) ?? 'null') as { treino?: string; fim?: number; dur?: number } | null;
-    return d && d.treino === treino && typeof d.fim === 'number' && typeof d.dur === 'number' ? { fim: d.fim, dur: d.dur } : null;
+    const d = JSON.parse(lerLocal(LOCAL.descanso) || 'null') as { treino?: string; fim?: number; dur?: number } | null;
+    return d && d.treino === treino && typeof d.fim === 'number' && typeof d.dur === 'number' && Date.now() - d.fim < VELHO_MS ? { fim: d.fim, dur: d.dur } : null;
   } catch {
     return null;
   }
 }
 function guardarDescanso(treino: string, e: Estado) {
-  try {
-    if (e) sessionStorage.setItem(CHAVE_DESCANSO, JSON.stringify({ treino, ...e }));
-    else sessionStorage.removeItem(CHAVE_DESCANSO);
-  } catch {
-    // sem sessionStorage: o descanso vale só enquanto a tela estiver aberta, como antes
-  }
+  if (e) gravarLocal(LOCAL.descanso, JSON.stringify({ treino, ...e }));
+  else apagarLocal(LOCAL.descanso);
 }
 
 const SOM_FIM = '/sons/fim-descanso.wav'; // gerado por scripts/som/gerar-fim-descanso.mjs
+/** O som do descanso é escolha da pessoa, lembrada no aparelho. A vibração e a tela que inverte continuam. */
+const somLigado = () => lerLocal(LOCAL.somDescanso) !== 'nao';
 const ATRASO_MAXIMO_MS = 5000;
 const hora = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
@@ -108,7 +108,7 @@ export function useDescanso(treino = '') {
     const fim = Date.now() + Math.max(0, seg) * 1000;
     alarme.current = setTimeout(() => {
       // Página que ficou parada em segundo plano acorda com o relógio atrasado: som fora de hora não avisa nada.
-      if (Date.now() - fim > ATRASO_MAXIMO_MS) return;
+      if (Date.now() - fim > ATRASO_MAXIMO_MS || !somLigado()) return;
       try {
         a.currentTime = 0;
         void a.play().catch(() => {});
@@ -128,7 +128,8 @@ export function useDescanso(treino = '') {
   const ajustar = (d: number) =>
     setEstado((e) => {
       if (!e) return e;
-      const n = { fim: e.fim + d * 1000, dur: Math.max(5, e.dur + d) };
+      // com o tempo já acabado, "+15 s" dá 15 segundos a partir de agora
+      const n = d > 0 && e.fim < Date.now() ? { fim: Date.now() + d * 1000, dur: d } : { fim: e.fim + d * 1000, dur: Math.max(5, e.dur + d) };
       const resta = (n.fim - Date.now()) / 1000;
       if (resta > 0) {
         vibrou.current = false;
@@ -193,11 +194,31 @@ export function useDescanso(treino = '') {
  * Quando o tempo acaba, a tela do treino inteira inverte (quem monta decide) e o rótulo vira "Hora da próxima série":
  * o aviso não depende de cor nem só do som. `children` é o que vem a seguir; `acao`, o botão principal, que fica por último, perto do polegar.
  */
-export function PainelDescanso({ d, children, acao }: { d: ReturnType<typeof useDescanso>; children?: ReactNode; acao?: ReactNode }) {
-  return d.ativo ? <Painel d={d} children={children} acao={acao} /> : null;
+type PropsDoPainel = { d: ReturnType<typeof useDescanso>; children?: ReactNode; acao?: ReactNode; /** O que "Pular" faz; sem isto, só fecha o descanso. */ aoPular?: () => void };
+export function PainelDescanso(p: PropsDoPainel) {
+  return p.d.ativo ? <Painel {...p} /> : null;
 }
 
-function Painel({ d, children, acao }: { d: ReturnType<typeof useDescanso>; children?: ReactNode; acao?: ReactNode }) {
+function BotaoDoSom() {
+  const [ligado, setLigado] = useState(somLigado);
+  return (
+    <button
+      type="button"
+      className="som-descanso"
+      aria-pressed={ligado}
+      aria-label="Som do fim do descanso"
+      onClick={() => {
+        gravarLocal(LOCAL.somDescanso, ligado ? 'nao' : 'sim');
+        setLigado(!ligado);
+      }}
+    >
+      <Icone nome={ligado ? 'volume-2' : 'volume-x'} />
+      {ligado ? 'Som ligado' : 'Som desligado'}
+    </button>
+  );
+}
+
+function Painel({ d, children, acao, aoPular }: PropsDoPainel) {
   // Pacote D2 (22/11/2026): depois de salvar a série, o foco caía no corpo da página (o botão tocado some). Agora vai
   // para o descanso, que é o que tomou a tela: o leitor de tela anuncia "Descanso", e a tecla Tab segue dali.
   const ref = useRef<HTMLElement>(null);
@@ -208,7 +229,10 @@ function Painel({ d, children, acao }: { d: ReturnType<typeof useDescanso>; chil
   return (
     <section ref={ref} tabIndex={-1} className={`descanso${acabou ? ' acabou' : ''}`} aria-label="Descanso">
       <div className="descanso-topo">
-        <span>{acabou ? 'Hora da próxima série' : `Descanso até ${hora.format(d.fim)}`}</span>
+        <div className="descanso-rotulo">
+          <span>{acabou ? 'Hora da próxima série' : `Descanso até ${hora.format(d.fim)}`}</span>
+          <BotaoDoSom />
+        </div>
         <span className="tclock-mini" role="timer" aria-live="off">
           {acabou ? `+${fmt(-d.resta)}` : fmt(Math.ceil(d.resta))}
         </span>
@@ -217,22 +241,19 @@ function Painel({ d, children, acao }: { d: ReturnType<typeof useDescanso>; chil
         </div>
       </div>
       {children && <div className="descanso-seguir">{children}</div>}
-      <div className={`tctl${acabou ? ' so-um' : ''}`}>
-        {!acabou && (
-          <>
-            <button type="button" onClick={() => d.ajustar(-15)}>
-              −15 s
-            </button>
-            <button type="button" onClick={() => d.ajustar(15)}>
-              +15 s
-            </button>
-          </>
-        )}
-        <button type="button" onClick={d.parar}>
+      {/* os três botões ficam no lugar quando o tempo acaba (31/12/2026): antes, "+15 s" virava "Ok" embaixo do dedo */}
+      <div className="tctl">
+        <button type="button" disabled={acabou} onClick={() => d.ajustar(-15)}>
+          −15 s
+        </button>
+        <button type="button" onClick={() => d.ajustar(15)}>
+          +15 s
+        </button>
+        <button type="button" onClick={aoPular ?? d.parar}>
           {acabou ? 'Ok' : 'Pular'}
         </button>
       </div>
-      {acao}
+      {acao && <div className="descanso-acao">{acao}</div>}
       {/* Depois da ação principal: medido em 22/11/2026, acima dela o pedido empurrava o "Série N feita" para fora da tela
           em celular baixo (a 360 × 640, 100 px mais para baixo). Aqui o botão nunca desce (tests/e2e/aviso-descanso.spec.ts). */}
       {!acabou && <PedidoDeAviso />}

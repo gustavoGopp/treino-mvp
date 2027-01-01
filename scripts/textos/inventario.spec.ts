@@ -240,7 +240,7 @@ roteiro('cadastro-ana', 10, 'cadastro', 'ana', async (r, page) => {
     await page.getByLabel('Procurar', { exact: true }).fill('');
   });
   // a folha de detalhes de cada item que tem detalhes, como abre ao marcar
-  const COM_DETALHES = ['Halteres fixos', 'Anilhas e manoplas', 'Polia simples', 'Banco regulável', 'Elásticos', 'Polia dupla (crossover)', 'Multifuncional', 'Kettlebell', 'Caneleiras de peso', 'Mini-band', 'Voador', 'Máquina de tríceps'];
+  const COM_DETALHES = ['Halteres fixos', 'Anilhas e manoplas', 'Polia simples', 'Banco regulável', 'Elásticos', 'Multifuncional', 'Kettlebell', 'Caneleiras de peso', 'Mini-band', 'Voador', 'Máquina de tríceps'];
   for (const item of COM_DETALHES)
     await r.passo(`equipamento, a folha de ${item}`, async () => {
       await marcarItem(page, item);
@@ -249,10 +249,6 @@ roteiro('cadastro-ana', 10, 'cadastro', 'ana', async (r, page) => {
       if (item === 'Halteres fixos') {
         await grupo(page, 'O mais leve').getByLabel('Outro', { exact: true }).check();
         await r.foto('equipamento-folha-halteres-fixos-outro', { titulo: 'Folha de detalhes: Halteres fixos, com "Outro" em "O mais leve"', comoChegar: 'Folha dos halteres → "Outro" em "O mais leve".', tipo: 'folha' });
-      }
-      if (item === 'Polia dupla (crossover)') {
-        await page.getByRole('dialog').locator('summary', { hasText: 'Placas da torre' }).click();
-        await r.foto('equipamento-folha-polia-dupla-placas', { titulo: 'Folha de detalhes: Polia dupla, com "Placas da torre (opcional)" aberto', comoChegar: 'Folha da polia dupla → "Placas da torre (opcional)".', tipo: 'bloco aberto' });
       }
       await r.fecharFolha();
     });
@@ -264,7 +260,7 @@ roteiro('cadastro-ana', 10, 'cadastro', 'ana', async (r, page) => {
     await r.fecharFolha();
     await page.evaluate(() => window.scrollTo(0, 0));
     await r.foto('equipamento-erro-detalhes-por-completar', { titulo: 'Equipamento: "Falta pouco", com os itens marcados "falta completar"', comoChegar: 'Equipamento → 12 itens com detalhes por responder → "Gerar meu programa" → fechar a folha.', tipo: 'erro' });
-    for (const item of COM_DETALHES.filter((x) => x !== primeira && x !== 'Polia dupla (crossover)')) {
+    for (const item of COM_DETALHES.filter((x) => x !== primeira)) {
       await detalhesDo(page, item);
       await r.foto(`equipamento-folha-${nomeDeArquivo(item)}-erro`, { titulo: `Folha de detalhes: ${item}, com o que falta`, comoChegar: `Equipamento com "falta completar" → "Mudar" em ${item}.`, tipo: 'erro' });
       await r.fecharFolha();

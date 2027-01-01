@@ -5,7 +5,7 @@ import { diaNoLocal, possivelNoLocal } from '../../src/domain/locais';
 import type { SerieRegistrada } from '../../src/domain/progressao';
 import { historicoDoExercicio, sugestaoDoExercicio } from '../../src/domain/sessao';
 import type { Inventario } from '../../src/domain/taxonomia/equipamentos';
-import { diaDoTreino, iniciarSessao, opcoesDaCarga, podeVoltarDoAlerta, registrarSerie, terminarSessao, voltarDoAlerta } from '../../src/features/treino/acoes';
+import { diaDoTreino, iniciarSessao, opcoesDaCarga, podeVoltarAoTreino, registrarSerie, terminarSessao, voltarAoTreino } from '../../src/features/treino/acoes';
 import { estadoSchema, estadoVazio, porQueNaoApagarLocal, semLocal, VERSAO_ESTADO, type Estado } from '../../src/storage/esquema';
 import { bruno, brunoAcademiaDoBairro, carla, LOCAIS_DO_BRUNO, PERSONAS } from '../personas';
 
@@ -191,7 +191,7 @@ function treinar(e: Estado, agora: string, fim: string, localId: string, carga: 
   return terminarSessao(s, fim);
 }
 const serieDe = (exId: string): SerieRegistrada =>
-  POR_ID[exId]!.carga === 'polia' ? { carga: { tipo: 'placa', placa: 5 }, reps: 12, rir: 2 } : POR_ID[exId]!.carga === 'peso-corpo' ? { carga: { tipo: 'degrau', degrau: 0 }, reps: 8, rir: 2 } : { carga: { tipo: 'kg', kg: 10 }, reps: 10, rir: 2 };
+  POR_ID[exId]!.carga === 'polia' ? { carga: { tipo: 'pilha', kg: 25 }, reps: 12, rir: 2 } : POR_ID[exId]!.carga === 'peso-corpo' ? { carga: { tipo: 'degrau', degrau: 0 }, reps: 8, rir: 2 } : { carga: { tipo: 'kg', kg: 10 }, reps: 10, rir: 2 };
 
 describe('progressao.troca-equivalente: o Bruno no prédio e na academia do bairro', () => {
   const e0 = estadoBruno();
@@ -230,7 +230,7 @@ describe('progressao.troca-equivalente: o Bruno no prédio e na academia do bair
     const puxada = e2.programa!.programa.dias[0]!.exercicios.find((y) => y.exId === 'puxada-barra-reta')!;
     const s = sugestaoDoExercicio(e2.historico, puxada, bruno.inventario, opcoesDaCarga(e2, { id: T(16), inicio: T(16), localId: 'local-1' }));
     expect(s.acao).not.toBe('calibrar');
-    expect(s.proxima ?? { tipo: 'placa', placa: 5 }).toMatchObject({ tipo: 'placa' });
+    expect(s.proxima ?? { tipo: 'pilha', kg: 25 }).toMatchObject({ tipo: 'pilha' });
   });
 
   it('máquina de outro local: a puxada feita no prédio, numa polia de outra academia, recomeça pela calibração', () => {
@@ -351,21 +351,27 @@ describe('"Toquei sem querer": voltar ao treino encerrado por um sinal de alerta
   const fim = '2026-11-22T10:20:00.000Z';
   const encerrado = terminarSessao(aberto(), fim, true);
   it('dentro de 15 minutos, o treino volta a ficar aberto, com as séries, e o encerramento sai do histórico', () => {
-    expect(podeVoltarDoAlerta(encerrado, 's1', '2026-11-22T10:21:00.000Z')).toBe(true);
-    const depois = voltarDoAlerta(encerrado, 's1', '2026-11-22T10:35:00.000Z');
+    expect(podeVoltarAoTreino(encerrado, 's1', '2026-11-22T10:21:00.000Z')).toBe(true);
+    const depois = voltarAoTreino(encerrado, 's1', '2026-11-22T10:35:00.000Z');
     expect(depois).toEqual(aberto());
     expect(estadoSchema.safeParse(depois).success).toBe(true);
   });
-  it('depois de 15 minutos, com outro treino no meio ou num treino que não foi encerrado por alerta, nada muda', () => {
-    expect(voltarDoAlerta(encerrado, 's1', '2026-11-22T10:35:01.000Z')).toBe(encerrado);
-    expect(voltarDoAlerta(encerrado, 'outro', '2026-11-22T10:21:00.000Z')).toBe(encerrado);
-    const normal = terminarSessao(aberto(), fim);
-    expect(podeVoltarDoAlerta(normal, 's1', '2026-11-22T10:21:00.000Z')).toBe(false);
+  it('depois de 15 minutos, ou com outro treino no meio, nada muda', () => {
+    expect(voltarAoTreino(encerrado, 's1', '2026-11-22T10:35:01.000Z')).toBe(encerrado);
+    expect(voltarAoTreino(encerrado, 'outro', '2026-11-22T10:21:00.000Z')).toBe(encerrado);
     const comOutroAberto = { ...encerrado, sessaoAtual: { ...aberto().sessaoAtual!, id: 's2' } };
-    expect(podeVoltarDoAlerta(comOutroAberto, 's1', '2026-11-22T10:21:00.000Z')).toBe(false);
+    expect(podeVoltarAoTreino(comOutroAberto, 's1', '2026-11-22T10:21:00.000Z')).toBe(false);
+  });
+  it('quem terminou antes da hora também volta, com as séries que tinha', () => {
+    const normal = terminarSessao(aberto(), fim);
+    expect(podeVoltarAoTreino(normal, 's1', '2026-11-22T10:21:00.000Z')).toBe(true);
+    expect(podeVoltarAoTreino(normal, 's1', '2026-11-22T10:35:01.000Z')).toBe(false);
+    const volta = voltarAoTreino(normal, 's1', '2026-11-22T10:21:00.000Z');
+    expect(volta.sessaoAtual).toEqual(aberto().sessaoAtual);
+    expect(volta.historico).toEqual(aberto().historico);
   });
   it('o sinal de atendimento urgente também se desfaz, e a marca dele não fica no treino reaberto', () => {
     const urgente = terminarSessao(aberto(), fim, true, 'cauda-equina');
-    expect(voltarDoAlerta(urgente, 's1', '2026-11-22T10:25:00.000Z').sessaoAtual).toEqual(aberto().sessaoAtual);
+    expect(voltarAoTreino(urgente, 's1', '2026-11-22T10:25:00.000Z').sessaoAtual).toEqual(aberto().sessaoAtual);
   });
 });

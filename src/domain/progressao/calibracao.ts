@@ -61,6 +61,8 @@ export const pareAntes = ([a, b]: Alvo['rir']) => `Pare antes na próxima: deixe
 export function calibrar(s: Pick<SerieRegistrada, 'carga' | 'reps' | 'rir'>, alvo: Alvo, o: OpcoesCarga, opcoes: { soDesce?: boolean | 'parada'; voltaDePausa?: boolean } = {}): ResultadoCalibracao {
   const regraId = r('progressao.calibracao');
   const c = s.carga;
+  // sem "Quantas ainda conseguiria?", não dá para saber se a carga está certa: ela fica (versão 11)
+  if (s.rir === undefined) return { acao: 'manter', proxima: c, perto: false, motivo: 'Sem dizer quantas sobraram, o peso fica o mesmo.', regraId };
   const rr = s.reps + s.rir;
   const a = alvoDaCalibracao(alvo);
   const manter = (motivo: string, perto: boolean): ResultadoCalibracao => ({ acao: 'manter', proxima: c, perto, motivo, regraId });
@@ -114,7 +116,8 @@ export const emCalibracao = (h: SessaoExercicio[]) => semCalibracao(h).length ==
 export function fimDaCalibracao(acertos: Pick<SerieRegistrada, 'carga' | 'reps' | 'rir'>[], alvo: Alvo): ResultadoCalibracao | undefined {
   if (acertos.length < PROGRESSAO.acertosMax) return undefined;
   const a = alvoDaCalibracao(alvo);
-  const dist = (x: Pick<SerieRegistrada, 'reps' | 'rir'>) => Math.abs(x.reps + x.rir - a);
+  const meio = (alvo.rir[0] + alvo.rir[1]) / 2; // a série sem resposta conta com a reserva pedida
+  const dist = (x: Pick<SerieRegistrada, 'reps' | 'rir'>) => Math.abs(x.reps + (x.rir ?? meio) - a);
   const melhor = [...acertos].sort((x, y) => dist(x) - dist(y) || valorDaCarga(x.carga) - valorDaCarga(y.carga))[0]!;
   return {
     acao: 'manter',

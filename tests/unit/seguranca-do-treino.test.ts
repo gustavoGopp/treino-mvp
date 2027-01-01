@@ -58,7 +58,7 @@ describe('pressão alta controlada (seguranca.triagem.pressao)', () => {
 });
 
 describe('a carga depois da dor (seguranca.dor.escala)', () => {
-  const placa = (n: number) => ({ tipo: 'placa' as const, placa: n });
+  const pilha = (kg: number) => ({ tipo: 'pilha' as const, kg });
   const maquina: OpcoesCarga = { tipo: 'maquina' };
 
   it('de 3 a 5, 20 kg vira 16; fora disso, nada', () => {
@@ -68,16 +68,16 @@ describe('a carga depois da dor (seguranca.dor.escala)', () => {
     expect(cargaDepoisDaDor(4, { tipo: 'kg', kg: 12 }, halter)).toBeUndefined();
   });
 
-  it('na placa, de 10 a 20% a partir da 5ª, e sempre pelo menos uma a menos', () => {
-    expect([45, 20, 8, 3].map((n) => cargaDepoisDaDor(4, placa(n), maquina))).toEqual([placa(38), placa(17), placa(7), placa(2)]);
-    expect(cargaDepoisDaDor(4, placa(1), maquina)).toBeUndefined();
-    for (let n = 5; n <= 100; n++) {
-      const c = cargaDepoisDaDor(4, placa(n), maquina)!;
-      const queda = 1 - (c as { placa: number }).placa / n;
-      expect(queda, `placa ${n}`).toBeGreaterThanOrEqual(0.1 - 1e-9);
-      expect(queda, `placa ${n}`).toBeLessThanOrEqual(0.2 + 1e-9);
+  it('na máquina, o múltiplo de 5 kg mais perto de 15% a menos, sempre abaixo; 45 vira 40 (exemplo aprovado em 31/12/2026)', () => {
+    expect([45, 100, 20, 10].map((n) => cargaDepoisDaDor(4, pilha(n), maquina))).toEqual([pilha(40), pilha(85), pilha(15), pilha(5)]);
+    expect(cargaDepoisDaDor(4, pilha(5), maquina)).toBeUndefined();
+    for (let n = 30; n <= 300; n += 2.5) {
+      const queda = 1 - (cargaDepoisDaDor(4, pilha(n), maquina) as { kg: number }).kg / n;
+      expect(queda, `${n} kg`).toBeGreaterThanOrEqual(0.08);
+      expect(queda, `${n} kg`).toBeLessThanOrEqual(0.24);
     }
   });
+
 });
 
 describe('"Errei a nota"', () => {

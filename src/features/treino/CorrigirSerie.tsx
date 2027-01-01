@@ -6,8 +6,8 @@ import { Folha } from '../app/Folha';
 import { Escolha, Numero, numeroOu } from '../app/ui';
 
 // Corrigir uma série já registrada (registro.treino-feito; pedido do Gustavo, 26/11/2026): no treino aberto, pela lista
-// "Séries feitas", e depois dele, pela evolução do exercício. A carga fica no mesmo tipo de registro (kg, placa, anilha
-// por lado, contrapeso ou degrau); a nota de dor, as quedas e a marca de acerto não são mexidas aqui.
+// "Séries feitas", e depois dele, pela evolução do exercício. A carga fica no mesmo tipo de registro (quilo, anilha por
+// lado, degrau ou o número da placa de antes); a nota de dor, as quedas e a marca de acerto não são mexidas aqui.
 
 const SOBRANDO = Array.from({ length: RIR.registroMax + 1 }, (_, i) => ({ id: i, texto: i === RIR.registroMax ? `${i} ou mais` : String(i) }));
 
@@ -16,6 +16,10 @@ function numeroDaCarga(c: Carga): { valor: number; rotulo: string; sufixo?: stri
   switch (c.tipo) {
     case 'kg':
       return { valor: c.kg, rotulo: 'Carga', sufixo: 'kg' };
+    case 'pilha':
+      return { valor: c.kg, rotulo: 'Carga da máquina', sufixo: 'kg' };
+    case 'ajuda':
+      return { valor: c.kg, rotulo: 'Ajuda da máquina', sufixo: 'kg' };
     case 'placa':
       return { valor: c.placa, rotulo: 'Placa' };
     case 'contrapeso':
@@ -31,6 +35,9 @@ function comNumero(c: Carga, n: number): Carga {
   switch (c.tipo) {
     case 'kg':
       return { tipo: 'kg', kg: n };
+    case 'pilha':
+    case 'ajuda':
+      return { tipo: c.tipo, kg: n };
     case 'placa':
       return { tipo: 'placa', placa: Math.round(n) };
     case 'contrapeso':
@@ -70,7 +77,7 @@ export function CorrigirSerie({
 
   const nCarga = numeroOu(carga);
   const nReps = numeroOu(reps);
-  const cargaOk = !doCarga || (nCarga !== undefined && nCarga >= 0 && nCarga <= 1000 && (serie.carga.tipo !== 'kg' || nCarga > 0));
+  const cargaOk = !doCarga || (nCarga !== undefined && nCarga >= 0 && nCarga <= 1000 && (!('kg' in serie.carga) || Math.round(nCarga * 100) > 0) && (!('placa' in serie.carga) || Math.round(nCarga) >= 1));
   const repsOk = nReps !== undefined && Number.isInteger(nReps) && nReps >= 0 && nReps <= 100;
   const nova = (): Carga => (serie.carga.tipo === 'degrau' ? { tipo: 'degrau', degrau } : comNumero(serie.carga, Math.round(nCarga! * 100) / 100));
 
@@ -82,7 +89,7 @@ export function CorrigirSerie({
           ev.preventDefault();
           ev.stopPropagation();
           if (!cargaOk || !repsOk) return;
-          aoGuardar({ carga: nova(), reps: nReps!, rir });
+          aoGuardar({ carga: nova(), reps: nReps!, ...(rir !== undefined ? { rir } : {}) });
         }}
       >
         {doCarga ? (
@@ -98,6 +105,11 @@ export function CorrigirSerie({
         )}
         <Numero rotulo="Repetições" valor={reps} aoMudar={setReps} min={0} passo={1} />
         <Escolha nome="corrigir-sobrando" legenda="Quantas ainda conseguiria?" opcoes={SOBRANDO} valor={rir} aoMudar={setRir} linha />
+        {rir !== undefined && (
+          <button type="button" className="link-botao" onClick={() => setRir(undefined)}>
+            Deixar em branco
+          </button>
+        )}
         <button type="submit" className="btn" disabled={!cargaOk || !repsOk}>
           Guardar a correção
         </button>

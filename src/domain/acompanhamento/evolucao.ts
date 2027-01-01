@@ -13,7 +13,7 @@ export type PontoDaEvolucao = {
   data: string;
   carga: Carga;
   reps: number;
-  rir: number;
+  rir?: number;
   marcas: Marca[];
   /** Sessão só com séries de acerto da calibração: aparece, mas não entra nas marcas. */
   acerto?: boolean;
@@ -49,21 +49,22 @@ export function evolucaoDoExercicio(historico: Sessao[], exId: string, localDe: 
     const lista = linhas.get(chave) ?? [];
     const boas = series.filter(valida);
     const m = melhor(boas.length ? boas : series)!;
-    const anteriores = lista.filter((p) => !p.acerto);
+    // só se compara o mesmo tipo de registro: o número da placa, de antes, não diz quantos quilos eram
+    const anteriores = lista.filter((p) => !p.acerto && p.carga.tipo === m.carga.tipo);
     const marcas: Marca[] = [];
     // Exercício que parou por segurança não ganha marca (28/12/2026): o fim do treino comemorava "subiu a carga" num
     // exercício encerrado por formigamento.
     if (boas.length && anteriores.length && !feitos.some(parouPorSeguranca)) {
-      const ult = anteriores.at(-1)!;
       const v = valorDaCarga(m.carga);
-      if (v > valorDaCarga(ult.carga) + 1e-9) marcas.push('subiu-a-carga');
+      // "subiu a carga" só acima da maior que já saiu: voltar a um peso antigo não é marca (31/12/2026)
+      if (v > Math.max(...anteriores.map((p) => valorDaCarga(p.carga))) + 1e-9) marcas.push('subiu-a-carga');
       else {
         // Recorde: mais repetições do que nunca com esta carga (ou com uma mais difícil).
         const antes = anteriores.filter((p) => valorDaCarga(p.carga) >= v - 1e-9);
         if (antes.length && m.reps > Math.max(...antes.map((p) => p.reps))) marcas.push('recorde');
       }
     }
-    lista.push({ sessaoId: s.id, data: s.inicio, carga: m.carga, reps: m.reps, rir: m.rir, marcas, ...(boas.length ? {} : { acerto: true }) });
+    lista.push({ sessaoId: s.id, data: s.inicio, carga: m.carga, reps: m.reps, ...(m.rir !== undefined ? { rir: m.rir } : {}), marcas, ...(boas.length ? {} : { acerto: true }) });
     linhas.set(chave, lista);
   }
   return [...linhas.entries()].map(([chave, pontos]) => ({ exId, ...(chave ? { localId: chave } : {}), pontos, regraId: r('acompanhamento.evolucao') }));

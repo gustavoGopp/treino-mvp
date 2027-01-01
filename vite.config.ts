@@ -54,9 +54,15 @@ export default defineConfig({
     enxugarDadosDoMotor(),
     react(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // A versão nova espera (31/12/2026): com a troca automática, o arquivo de uma tela ainda não aberta sumia do aparelho
+      // no meio do treino, e o fim do treino caía em "Algo deu errado". Quem registra e decide a hora de trocar é
+      // src/features/app/VersaoNova.tsx.
+      registerType: 'prompt',
+      injectRegister: false,
       includeAssets: ['icon.svg', 'apple-touch-icon.png', 'fonts/OFL.txt', 'licencas/lucide-ISC.txt'],
       workbox: {
+        // a 1ª instalação já cuida da página aberta, para o app funcionar sem rede sem precisar reabrir
+        clientsClaim: true,
         // o wav é o som do fim do descanso (lote M4): tem de tocar sem rede
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,wav}'],
         // lote 5: os 49 desenhos do equipamento (cerca de 860 kB) ficam fora da instalação; são guardados quando aparecem

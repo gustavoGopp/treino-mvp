@@ -141,6 +141,7 @@ export const PROGRESSAO = {
   janelaEstagnacao: { iniciante: 4, intermediario: 8, avancado: 16 } as PorNivel<number>,
   // O programa guardado antes da versão 9 não diz o nível: vale a janela de antes.
   janelaEstagnacaoSemNivel: 3,
+  passoPilhaKg: 5, // progressao.incremento.polia e .assistido (31/12/2026): a máquina com torre anda de 5 em 5 kg
   acertosMax: 3, // progressao.calibracao (R5a): depois de 3 séries de acerto sem cair em A ± 2, a calibração termina
 };
 

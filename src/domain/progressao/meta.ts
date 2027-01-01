@@ -46,7 +46,7 @@ export function metaDoDia(feito: SessaoExercicio[], alvo: Alvo, o: OpcoesCarga, 
   // progressao.criterio-degrau: no peso do corpo e no elástico, as séries depois da 1ª podem ficar até 2 abaixo do topo.
   const alvoDaSerie = (i: number) => (carga.tipo === 'degrau' && i > 0 ? topo - PROGRESSAO.folgaDegrau : topo);
   // só pede mais numa série em que sobrou a reserva da meta, com o movimento inteiro
-  const comFolga = (x: SerieRegistrada) => x.rir >= alvo.rir[0] && x.amplitudeCompleta !== false;
+  const comFolga = (x: SerieRegistrada) => x.rir !== undefined && x.rir >= alvo.rir[0] && x.amplitudeCompleta !== false;
   const mais = (i: number, nota: Meta['nota']): Meta =>
     i >= 0 && i < series
       ? { carga, modo: 'mais', reps: reps.map((n, k) => (k === i ? n + 1 : n)).slice(0, series), nota }
@@ -67,7 +67,7 @@ export function metaDoDia(feito: SessaoExercicio[], alvo: Alvo, o: OpcoesCarga, 
     if (falhouHaPouco(feito, prox, alvo)) return mais(naPrimeira(PROGRESSAO.tetoReps), { tipo: 'pesou', para: prox });
     // repetir o topo ou, se não basta, o que já foi feito; com mais séries hoje do que da última vez, sem promessa
     const repete = tudoNoTopo && (series === Infinity || series <= reps.length) ? [reps.map((n) => Math.min(n, topo)), reps].find(sobeCom) : undefined;
-    if (repete) return { carga, modo: 'repetir', reps: repete.slice(0, series), nota: { tipo: 'sobe', para: prox, reps: antes.reps } };
+    if (repete) return { carga, modo: 'repetir', reps: repete.slice(0, series), ...(ultima.series.some((x) => x.rir === undefined) ? { reserva: alvo.rir } : {}), nota: { tipo: 'sobe', para: prox, reps: antes.reps } };
     if (grande) {
       let n = repsParaOPesoNovo(carga, prox, alvo);
       if (n === undefined) return mais(naPrimeira(PROGRESSAO.tetoReps), { tipo: 'longe', para: prox });

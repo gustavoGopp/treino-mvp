@@ -776,6 +776,11 @@ O que foi feito está no devlog e em `revisoes/melhorias/d3-conferencia/README.m
 ## Da entrega de segurança (31/12/2026)
 
 - **Do lado do Gustavo:** estender o "Pare antes na próxima" a quem tem pressão alta. Hoje, 12 repetições com 0 sobrando, com meta de 2 a 3, dão "Carga certa" e contam para subir.
-- No contrapeso, a redução por dor é de uma placa (45 → 46, cerca de 2%), e a regra pede 10 a 20%.
-- **Quilo anotado onde o app espera placa.** Nas máquinas de torre, o app guarda o número da placa (`tipo: 'placa'`), e há quem anote o quilo. A conta anda de uma em uma: com "45", a dor de 3 a 5 baixa para 44 (cerca de 2%, e a regra pede 10 a 20%) e o topo da faixa sobe para 46. A volta de pausa não sofre, porque usa porcentagem. Falta decidir como guardar o quilo nessas máquinas; muda o formato dos dados e pede o sim do Gustavo.
 - Com a letra do sistema a 200% em 360 px, "Carga" e "Repetições" se encostam e a página passa 9 px da tela. Já existia; o cabeçalho e "Senti algo" cabem.
+
+## De "o treino não tropeça" (31/12/2026)
+
+- O fim da torre: perguntar (ou aprender) o peso máximo da máquina, para não sugerir mais 5 kg a quem já está nele.
+- Máquina leve (até 20 kg): o passo de 5 kg é grande. A pessoa pode digitar o meio-termo, mas a sugestão anda de 5 em 5.
+- As quedas do drop set ainda não salvas se perdem se o app fechar.
+- **Do lado do Gustavo:** conferir num celular de verdade o "voltar", o app fechado no meio do treino e a entrada de uma versão nova.

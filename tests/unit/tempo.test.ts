@@ -45,6 +45,17 @@ describe('tempo.calibracao', () => {
     expect(calibracaoDoTempo(f.programa!.programa, f.historico, { margemAtual: 0.3 })).toBeNull();
   });
 
+  it('com muitos treinos, só os 6 últimos que contam entram, e a conta não cresce com o quadrado do histórico', () => {
+    const e = treinos([1.3, 1.35, 1.3]);
+    const tres = e.historico;
+    const muitos = Array.from({ length: 30 }, () => tres).flat();
+    let lidos = 0;
+    const espiado = muitos.map((s) => new Proxy(s, { get: (alvo, p, r) => (p === 'fim' && lidos++, Reflect.get(alvo, p, r) as unknown) }));
+    expect(calibracaoDoTempo(e.programa!.programa, espiado)!.sessoes).toBe(6);
+    // medido: 1.102 leituras com 90 treinos (6 vezes o histórico, e não 90 vezes, como antes)
+    expect(lidos).toBeLessThan(20 * muitos.length);
+  });
+
   it('treino com menos de 80% das séries feitas não entra na conta', () => {
     let e = estadoDe(bruno);
     for (let i = 0; i < 3; i++) e = comDuracao(treinar(e, i * 2, DIAS[i]!, 'local-1', undefined, () => 1), 0.6);

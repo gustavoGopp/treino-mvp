@@ -16,10 +16,23 @@ export async function tocarEmEntendi(page: Page) {
   });
 }
 
+/**
+ * Ao fechar uma folha, o app tira do histórico o passo dela (voltar.ts), com um "voltar" que leva alguns milissegundos. Um
+ * `page.goto` nesse instante era cancelado por ele (net::ERR_ABORTED). Ninguém digita um endereço tão rápido: o teste espera.
+ */
+async function semPassoPendente(page: Page) {
+  const ir = page.goto.bind(page);
+  page.goto = async (endereco, opcoes) => {
+    if (page.url().startsWith('http')) await page.waitForFunction(() => !!document.querySelector('.folha') || !(window.history.state as { folha?: boolean } | null)?.folha);
+    return ir(endereco, opcoes);
+  };
+}
+
 export const test = base.extend<{ entendi: void }>({
   entendi: [
     async ({ page }, usar) => {
       await tocarEmEntendi(page);
+      await semPassoPendente(page);
       await usar();
     },
     { auto: true },

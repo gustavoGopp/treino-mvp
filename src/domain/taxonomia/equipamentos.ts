@@ -73,7 +73,7 @@ const halteresFixos = z
   .object({ minKg: kg, maxKg: kg.max(HALTER.maxKg), passoKg: kg.min(HALTER.passoMinKg) })
   .refine((h) => h.minKg <= h.maxKg, 'o halter mais leve é mais pesado que o mais pesado')
   .refine((h) => h.maxKg === h.minKg || h.passoKg <= h.maxKg - h.minKg + 1e-9, 'o passo é maior que a diferença entre o mais leve e o mais pesado');
-/** Máquinas e estações com torre de placas (registro por placa; progressao.incremento.polia). */
+/** Máquinas e estações com torre de placas (registro em quilo; progressao.incremento.polia). O número e o peso das placas não são mais perguntados. */
 const torre = z.object({ placas: inteiro.optional(), kgPorPlaca: kg.optional() }).strict();
 /** Máquinas de anilha: o peso do trenó é desconhecido (progressao.incremento.maquina-anilha). */
 const deAnilha = z.object({ menorAnilhaKg: kg.optional() }).strict();

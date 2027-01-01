@@ -27,10 +27,10 @@ export function metaDoExercicio(
   return { ...meta, nota: { tipo: 'antes', carga: meta.carga, reps: trabalho.at(-1)!.series.map((y) => y.reps).slice(0, x.series) } };
 }
 
-/** "a 11 kg", "à placa 6", "ao contrapeso 2": a carga depois de "ir", "volta". */
-export const aCarga = (c: Carga, exId?: string): string => (c.tipo === 'placa' ? 'à ' : c.tipo === 'contrapeso' ? 'ao ' : 'a ') + textoCarga(c, exId);
-/** "para 11 kg", "para a placa 6", "para o contrapeso 2". */
-export const paraCarga = (c: Carga, exId?: string): string => (c.tipo === 'placa' ? 'para a ' : c.tipo === 'contrapeso' ? 'para o ' : 'para ') + textoCarga(c, exId);
+/** "a 11 kg", "a 20 kg de ajuda": a carga depois de "ir", "volta". */
+export const aCarga = (c: Carga, exId?: string): string => `a ${textoCarga(c, exId)}`;
+/** "para 11 kg", "para 20 kg de ajuda". */
+export const paraCarga = (c: Carga, exId?: string): string => `para ${textoCarga(c, exId)}`;
 
 /** A meta em duas linhas curtas: o que fazer hoje e o motivo. */
 export function metaEmPalavras(m: Meta, exId: string): { hoje: string; apoio: string } {

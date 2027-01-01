@@ -145,11 +145,11 @@
   },
   "progressao.subir": {
     "titulo": "Quando subir a carga",
-    "frase": "Em 2 treinos seguidos, todas as séries precisam chegar ao topo da faixa de repetições, com as repetições de reserva pedidas e a carga da 1ª série ou mais (série mais leve não conta). Aí a carga sobe pelo menor aumento disponível, e você volta ao início da faixa."
+    "frase": "Em 2 treinos seguidos, todas as séries precisam chegar ao topo da faixa de repetições, com as repetições de reserva pedidas e a carga da 1ª série ou mais (série mais leve não conta, nem a que ficou sem dizer quantas repetições sobraram). Aí a carga sobe pelo menor aumento disponível, e você volta ao início da faixa."
   },
   "progressao.manter": {
     "titulo": "Quando manter a carga",
-    "frase": "Com as repetições dentro da faixa, a carga continua a mesma e você busca 1 repetição a mais."
+    "frase": "Com as repetições dentro da faixa, a carga continua a mesma e você busca 1 repetição a mais. “Quantas ainda conseguiria?” pode ficar em branco: aí o app também mantém a carga."
   },
   "progressao.reduzir": {
     "titulo": "Quando reduzir a carga",
@@ -161,7 +161,7 @@
   },
   "progressao.incremento.polia": {
     "titulo": "Carga na polia e nas máquinas de placas",
-    "frase": "Na polia e nas máquinas com torre de placas, você registra o número da placa, e não os quilos. A carga sobe de 1 em 1 placa."
+    "frase": "Na polia e nas máquinas com torre de placas, você registra os quilos marcados na torre. O app sobe e desce de 5 em 5 kg, e você pode digitar qualquer peso. O passo de 5 kg é escolha do projeto, não vem de estudo. Os treinos antigos anotados pelo número da placa ficam no histórico e não entram na conta."
   },
   "progressao.incremento.maquina-anilha": {
     "titulo": "Carga nas máquinas de anilha",
@@ -169,7 +169,7 @@
   },
   "progressao.incremento.assistido": {
     "titulo": "Progressão no graviton",
-    "frase": "No graviton (barra e mergulho assistidos), mais placa de contrapeso é mais ajuda. Você registra a placa de contrapeso e progride tirando 1 placa. Sem placa nenhuma, passa para a versão livre: barra fixa ou mergulho."
+    "frase": "No graviton (barra e mergulho assistidos), mais peso é mais ajuda. Você registra os quilos de ajuda e progride tirando 5 kg. Sem ajuda nenhuma, passa para a versão livre: barra fixa ou mergulho."
   },
   "progressao.incremento.peso-corporal": {
     "titulo": "Progressão com peso do corpo e elástico",
@@ -209,11 +209,11 @@
   },
   "progressao.calibracao": {
     "titulo": "Acerto da carga, série a série",
-    "frase": "Vale na 1ª vez de um exercício, na 1ª vez de uma máquina de placa, anilhas ou contrapeso num local e na volta de pausa de mais de 26 semanas. A cada série, o app soma repetições e reserva: 1) dentro da faixa que a tela mostra (do mínimo de repetições com a menor reserva ao máximo com a maior), mantém; 2) abaixo dela, a carga está pesada e desce; 3) acima, está leve e sobe, no máximo 25% e no mínimo 1 passo. A conta mira o meio da faixa. Na semana 1 da volta de pausa, a carga só desce. Após 3 séries sem chegar perto, fica a carga mais próxima do alvo (no empate, a mais leve). Com dor de nota 3 ou mais, quem manda é a regra da dor."
+    "frase": "Vale na 1ª vez de um exercício, na 1ª vez de uma máquina num local e na volta de pausa de mais de 26 semanas. A cada série, o app soma repetições e reserva: 1) dentro da faixa que a tela mostra (do mínimo de repetições com a menor reserva ao máximo com a maior), mantém; 2) abaixo dela, a carga está pesada e desce; 3) acima, está leve e sobe, no máximo 25% e no mínimo 1 passo. A conta mira o meio da faixa. Na semana 1 da volta de pausa, a carga só desce. Após 3 séries sem chegar perto, fica a carga mais próxima do alvo (no empate, a mais leve). Sem dizer quantas repetições sobraram, a carga fica a mesma. Com dor de nota 3 ou mais, quem manda é a regra da dor."
   },
   "progressao.troca-equivalente": {
     "titulo": "Ao trocar por um exercício equivalente",
-    "frase": "Continuam a semana, a fase (aprendizado ou volta de pausa), as séries, as repetições de reserva, o descanso, as séries do músculo na semana e o histórico. A carga do exercício novo, e a de cada máquina de placa, anilhas ou contrapeso num local novo, recomeça pelo acerto da carga: o app nunca converte carga entre aparelhos nem mostra a do exercício antigo como número. Carga em quilos conhecidos e degrau seguem em qualquer local."
+    "frase": "Continuam a semana, a fase (aprendizado ou volta de pausa), as séries, as repetições de reserva, o descanso, as séries do músculo na semana e o histórico. A carga do exercício novo, e a de cada máquina num local novo, recomeça pelo acerto da carga: o app nunca converte carga entre aparelhos nem mostra a do exercício antigo como número. Carga em quilos conhecidos e degrau seguem em qualquer local."
   },
   "progressao.criterios-invalidos": {
     "titulo": "O que não conta para progredir",
@@ -233,7 +233,7 @@
   },
   "readaptacao.semana1": {
     "titulo": "Semana 1 da volta de pausa",
-    "frase": "Na 1ª semana depois de uma pausa de 3 semanas ou mais: cerca de 50 a 60% das séries, com 3 a 4 repetições de reserva. A carga parte da última do exercício no histórico (nas máquinas, a do local de hoje), 10% menor (pausa de 3 a 8 semanas) ou 15% menor (de 8 a 26 semanas), arredondada para baixo até uma carga que você tem. Na torre de placas, a mesma redução vale para o número da placa, arredondado para baixo. No peso do corpo e no elástico: um degrau abaixo. No contrapeso: uma placa a mais. Sem registro: acerto da carga na 1ª série, em que a carga só desce. Pausa informada no cadastro, sem histórico: comece leve. Se você parar com menos sobrando do que o pedido, a carga fica, e o treino não conta para subir."
+    "frase": "Na 1ª semana depois de uma pausa de 3 semanas ou mais: cerca de 50 a 60% das séries, com 3 a 4 repetições de reserva. A carga parte da última do exercício no histórico (nas máquinas, a do local de hoje), 10% menor (pausa de 3 a 8 semanas) ou 15% menor (de 8 a 26 semanas), arredondada para baixo até uma carga que você tem. Na máquina, arredondada para baixo de 5 em 5 kg. No peso do corpo e no elástico: um degrau abaixo. No graviton: 5 kg de ajuda a mais. Sem registro: acerto da carga na 1ª série, em que a carga só desce. Pausa informada no cadastro, sem histórico: comece leve. Se você parar com menos sobrando do que o pedido, a carga fica, e o treino não conta para subir."
   },
   "readaptacao.semana2": {
     "titulo": "Semana 2 da volta de pausa",
@@ -261,7 +261,7 @@
   },
   "acompanhamento.evolucao": {
     "titulo": "Evolução de cada exercício",
-    "frase": "Mostra a melhor série de cada treino (carga, repetições e reserva), com as marcas “subiu a carga” (mais carga que no treino anterior) e “recorde” (mais repetições do que nunca com aquela carga ou com uma mais pesada). Séries de acerto da carga e de amplitude encurtada não contam como recorde. Não estima carga máxima: acima de 12 repetições, as fórmulas divergem de 15 a 52 pontos percentuais. Nas máquinas, é separada por local. A alternativa tem evolução própria."
+    "frase": "Mostra a melhor série de cada treino (carga, repetições e reserva), com as marcas “subiu a carga” (mais carga do que nunca) e “recorde” (mais repetições do que nunca com aquela carga ou com uma mais pesada). Séries de acerto da carga e de amplitude encurtada não contam como recorde. Não estima carga máxima: acima de 12 repetições, as fórmulas divergem de 15 a 52 pontos percentuais. Nas máquinas, é separada por local. A alternativa tem evolução própria."
   },
   "selecao.equivalencia-equipamento": {
     "titulo": "Máquina, peso livre, polia ou halter",
@@ -354,6 +354,10 @@
   "selecao.vaga-sem-equipamento": {
     "titulo": "Quando falta equipamento para um exercício",
     "frase": "O lugar sem exercício possível com o seu equipamento recebe 1 exercício de outra função do mesmo músculo (sem a extensora: afundo ou agachamento), primeiro de uma função que o dia ainda não tem. Só vale se o músculo estiver abaixo da meta semanal, sem passar do máximo de séries da semana nem dos exercícios que cabem nos minutos, e nunca como 3º empurrar de um dia sem puxar. Sem opção, fica vazio e o aviso diz o que falta."
+  },
+  "selecao.troca-sempre": {
+    "titulo": "Trocar um exercício para sempre",
+    "frase": "Depois de trocar um exercício no treino, “Trocar sempre” deixa a alternativa no lugar dele nesse dia do programa, a partir do próximo treino. Só vale uma alternativa que o próprio programa oferece, com as mesmas séries e a mesma reserva. O programa guardado não muda, e um toque volta ao de antes."
   },
   "selecao.preferencia": {
     "titulo": "O botão “Prefiro este”",
@@ -525,7 +529,7 @@
   },
   "tempo.calibracao": {
     "titulo": "Ajuste do tempo estimado ao seu ritmo",
-    "frase": "Após 3 treinos terminados com 80% ou mais das séries, o app compara o tempo real com o estimado e, se a diferença for de 5 min ou mais, propõe uma margem pessoal de −10% a +50%. Se você aceitar, substitui os 10% da fila."
+    "frase": "Após 3 treinos terminados com 80% ou mais das séries, o app compara o tempo real (até a última série) com o estimado e, se a diferença for de 5 min ou mais, propõe uma margem pessoal de −10% a +50%. Se você aceitar, substitui os 10% da fila."
   },
   "tempo.exercicios-por-sessao": {
     "titulo": "Quantos exercícios cabem no treino",
@@ -601,7 +605,7 @@
   },
   "seguranca.dor.escala": {
     "titulo": "Nota de dor de 0 a 10",
-    "frase": "A nota de dor, de 0 a 10, é dada em “Senti algo”, a qualquer momento do treino; o app não pergunta em cada série. De 0 a 2, o treino segue. De 3 a 5: reduzir a carga em 10 a 20%, encurtar a amplitude ou ir mais devagar, e trocar o exercício se a dor não cair; sem carga menor (na placa 1, no halter mais leve e no 1º degrau), o app não manda reduzir. Acima de 5, ou dor aguda: o exercício é encerrado. Se a dor piora ou dura mais de 1 a 2 semanas, procure avaliação: o app não mede isso sozinho. A nota fica na última série feita ou, sem série, no exercício: no próximo treino, a 1ª sugestão do exercício reduz a carga (nota de 3 a 5) ou indica a alternativa (acima de 5). Nota de 3 ou mais no mesmo exercício em 2 treinos seguidos traz um aviso de dor e de avaliação; se alguma passou de 5, o aviso indica a alternativa. Com nota de 3 a 5, a próxima série já vem com a carga menor, e você pode mudar. Vale a maior nota do exercício no treino; “Errei a nota” desfaz o engano por 15 minutos, até a próxima série ou troca."
+    "frase": "A nota de dor, de 0 a 10, é dada em “Senti algo”, a qualquer momento do treino; o app não pergunta em cada série. De 0 a 2, o treino segue. De 3 a 5: reduzir a carga em 10 a 20%, encurtar a amplitude ou ir mais devagar, e trocar o exercício se a dor não cair; sem carga menor (no menor peso da máquina, no halter mais leve e no 1º degrau), o app não manda reduzir. Acima de 5, ou dor aguda: o exercício é encerrado. Se a dor piora ou dura mais de 1 a 2 semanas, procure avaliação: o app não mede isso sozinho. A nota fica na última série feita ou, sem série, no exercício: no próximo treino, a 1ª sugestão do exercício reduz a carga (nota de 3 a 5) ou indica a alternativa (acima de 5). Nota de 3 ou mais no mesmo exercício em 2 treinos seguidos traz um aviso de dor e de avaliação; se alguma passou de 5, o aviso indica a alternativa. Com nota de 3 a 5, a próxima série já vem com a carga menor, e você pode mudar. Vale a maior nota do exercício no treino; “Errei a nota” desfaz o engano por 15 minutos, até a próxima série ou troca."
   },
   "seguranca.dor.dupla": {
     "titulo": "Dor durante a dupla",
@@ -613,7 +617,7 @@
   },
   "registro.treino-feito": {
     "titulo": "O que conta como treino feito",
-    "frase": "Só treino com pelo menos 1 série conta para a rotação dos dias, a semana, a pausa e a semana leve. “Terminar” sem nenhuma série oferece “Descartar este treino” ou “Guardar mesmo assim” (guardado, ele não conta). O último treino pode ser apagado, com confirmação. Qualquer série, do treino de hoje ou de um antigo, pode ser corrigida ou apagada."
+    "frase": "Só treino com pelo menos 1 série conta para a rotação dos dias, a semana, a pausa e a semana leve. “Terminar” sem nenhuma série oferece “Descartar este treino” ou “Guardar mesmo assim” (guardado, ele não conta). O último treino pode ser apagado, com confirmação. O treino acaba na última série feita, mesmo que você só termine depois. Qualquer série, do treino de hoje ou de um antigo, pode ser corrigida ou apagada."
   },
   "tecnica.flexao.punho": {
     "titulo": "Dor no punho nas flexões",

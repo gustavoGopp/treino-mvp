@@ -4,7 +4,8 @@ import { DOR } from '../../domain/regras';
 import { alertaPendente, hojeDaSessao, hojeNoPrograma, opcoesDeHoje, parouPorSeguranca, proximoDia, type Hoje, type OpcoesSugestao, type Sessao } from '../../domain/sessao';
 import { comHalterMaisPesado, type Inventario } from '../../domain/taxonomia/equipamentos';
 import { avaliarDor, type Sinal } from '../../domain/triagem';
-import { comInventario, localDoPrograma, localDoTreino, localPorId, perfilDe, programaDe, type Estado } from '../../storage/esquema';
+import { maquinasAnotadas, sessaoEmQuilo } from '../../domain/sessao/quilo';
+import { comInventario, localDaSessao, localDoPrograma, localDoTreino, localPorId, perfilDe, programaDe, type Estado } from '../../storage/esquema';
 
 // Ações sobre o treino em andamento (estado → estado). Puras: quem chama passa a data de agora e o fuso do aparelho.
 
@@ -17,7 +18,7 @@ export function hojeDoEstado(e: Estado, agora: string, fusoMin = 0): Hoje | null
 
 /** A prescrição de uma sessão, refeita com o histórico de antes dela. */
 export const hojeDoTreino = (e: Estado, s: Pick<Sessao, 'id' | 'inicio' | 'semanaLeve'>, fusoMin = 0): Hoje | null => {
-  const programa = programaDe(e);
+  const programa = programaDe(e, s);
   return programa ? hojeDaSessao(programa, e.historico, s, fusoMin) : null;
 };
 
@@ -80,7 +81,8 @@ export function iniciarSessao(e: Estado, agora: string, diaId?: string, localId?
   const lista: { exId: string; noLugarDe?: string }[] = d?.dia.exercicios ?? hoje.dias.find((x) => x.id === id)!.exercicios;
   const exercicios: Sessao['exercicios'] = lista.map((x) => ({ exId: x.exId, ...(x.noLugarDe ? { noLugarDe: x.noLugarDe } : {}), series: [] }));
   const sessaoAtual: Sessao = { id: agora, diaId: id, semana: hoje.semana, inicio: agora, ...(local ? { localId: local.id } : {}), ...leve, exercicios };
-  return { ...e, sessaoAtual, ...(local && (e.locais?.length ?? 0) > 1 ? { ultimoLocalId: local.id } : {}) };
+  // as trocas que já acabaram só serviam ao treino anterior
+  return { ...comTrocas(e, (e.trocasSempre ?? []).filter((t) => !t.ate)), sessaoAtual, ...(local && (e.locais?.length ?? 0) > 1 ? { ultimoLocalId: local.id } : {}) };
 }
 
 /** "Prefiro este" (selecao.preferencia): um toque marca; tocar de novo desfaz. Uma preferência por função. */
@@ -247,6 +249,76 @@ export function trocarExercicio(e: Estado, i: number, alternativa: string): Esta
   return { ...e, sessaoAtual: { ...e.sessaoAtual, exercicios } };
 }
 
+/** O que a troca tirou, para o "Desfazer" dela: a lista de antes. Vale enquanto a alternativa não tem nada anotado. */
+export type TrocaFeita = { entrou: string; antes: Sessao['exercicios'] };
+export function desfazerTroca(e: Estado, t: TrocaFeita): Estado {
+  const s = e.sessaoAtual;
+  const nova = s?.exercicios.find((x) => x.exId === t.entrou && x.noLugarDe);
+  if (!s || !nova || nova.series.length || nova.interrompido || nova.dorSemSerie !== undefined) return e;
+  // só a vaga trocada volta; o resto da lista fica como está agora
+  const k = s.exercicios.indexOf(nova);
+  const ficou = s.exercicios.length > t.antes.length;
+  const exercicios = ficou ? s.exercicios.filter((_, i) => i !== k) : s.exercicios.map((x, i) => (i === k ? t.antes[k]! : x));
+  return { ...e, sessaoAtual: { ...s, exercicios } };
+}
+
+type Troca = NonNullable<Estado['trocasSempre']>[number];
+const doDia = (diaId: string) => (t: Troca) => t.diaId === diaId;
+const comTrocas = (e: Estado, trocas: Troca[]): Estado => {
+  const { trocasSempre: _, ...resto } = e;
+  void _;
+  return trocas.length ? { ...resto, trocasSempre: trocas } : resto;
+};
+/** A troca "sempre" em vigor que pôs `exId` no dia. */
+export const trocaEmVigor = (e: Estado, diaId: string, exId: string) => e.trocasSempre?.filter(doDia(diaId)).find((t) => t.entra === exId && !t.ate);
+/**
+ * "Trocar sempre" (selecao.troca-sempre): a alternativa fica na vaga em todos os treinos do dia, a partir do próximo. `vaga`:
+ * o exercício que estava nela; se ele mesmo já era uma troca, vale o do programa. A linha de antes não some: ganha a hora
+ * em que acabou, porque o treino aberto começou com ela.
+ */
+export function trocarSempre(e: Estado, diaId: string, vaga: string, entra: string, agora: string): Estado {
+  const sai = trocaEmVigor(e, diaId, vaga)?.sai ?? vaga;
+  const antes = (e.trocasSempre ?? []).map((t) => (t.diaId === diaId && t.sai === sai && !t.ate ? { ...t, ate: agora } : t));
+  return comTrocas(e, entra === sai ? antes : [...antes, { diaId, sai, entra, desde: agora }]);
+}
+/** "Só neste treino": desfaz o "Trocar sempre" tocado neste treino, e volta a valer a troca que ele tinha encerrado. */
+export function soNesteTreino(e: Estado, diaId: string, vaga: string, entra: string): Estado {
+  const nova = trocaEmVigor(e, diaId, entra);
+  const sai = nova?.sai ?? entra;
+  const encerrada = (e.trocasSempre ?? []).filter((t) => t.diaId === diaId && t.sai === sai && t.entra === vaga && t.ate && (!nova || t.ate === nova.desde)).at(-1);
+  return comTrocas(
+    e,
+    (e.trocasSempre ?? []).flatMap((t) => {
+      if (t === nova) return [];
+      if (t !== encerrada) return [t];
+      const { ate: _, ...viva } = t;
+      void _;
+      return [viva];
+    }),
+  );
+}
+/** "Voltar ao de antes", no programa: a vaga volta ao exercício do programa a partir do próximo treino. */
+export const voltarAoDoPrograma = (e: Estado, diaId: string, entra: string, agora: string): Estado =>
+  comTrocas(e, (e.trocasSempre ?? []).map((t) => (t.diaId === diaId && t.entra === entra && !t.ate ? { ...t, ate: agora } : t)));
+const estaNoDia = (e: Estado, diaId: string, exId: string) => !!programaDe(e)?.dias.find((d) => d.id === diaId)?.exercicios.some((x) => x.exId === exId);
+/**
+ * O que a tela do treino oferece a uma alternativa que entrou hoje: 'sempre' (ela já fica nos próximos), 'pode' (o toque faz
+ * efeito) ou 'nao' (o programa não a oferece para esta vaga, como numa troca feita em outro local: a tela não promete).
+ */
+export function trocaNosProximos(e: Estado, diaId: string, vaga: string, entra: string, agora: string): 'sempre' | 'pode' | 'nao' {
+  const fica = (x: Estado) => estaNoDia(x, diaId, entra) && !estaNoDia(x, diaId, vaga);
+  return fica(e) ? 'sempre' : fica(trocarSempre(e, diaId, vaga, entra, agora)) ? 'pode' : 'nao';
+}
+
+/** As máquinas em que o número anotado já era quilo (versão 11): converte os treinos e não pergunta de novo. */
+export function responderMaquinas(e: Estado, eramQuilo: { exId: string; localId: string }[], agora: string): Estado {
+  const converter = (s: Sessao) => sessaoEmQuilo(s, eramQuilo, (x) => localDaSessao(e, x));
+  return { ...e, historico: e.historico.map(converter), ...(e.sessaoAtual ? { sessaoAtual: converter(e.sessaoAtual) } : {}), maquinasEmKgEm: agora };
+}
+/** O que perguntar: as máquinas anotadas pelo número da placa, enquanto a pessoa não respondeu. */
+export const maquinasAPerguntar = (e: Estado) =>
+  e.maquinasEmKgEm ? [] : maquinasAnotadas([...e.historico, ...(e.sessaoAtual ? [e.sessaoAtual] : [])], (s) => localDaSessao(e, s));
+
 /** Termina o treino: vai para o histórico. Exercícios sem série nenhuma continuam registrados (sem séries). */
 export function terminarSessao(e: Estado, agora: string, porAlerta = false, alerta?: Sessao['alerta']): Estado {
   if (!e.sessaoAtual) return e;
@@ -256,24 +328,24 @@ export function terminarSessao(e: Estado, agora: string, porAlerta = false, aler
   return { ...resto, historico: [...e.historico, feita] };
 }
 
-/** Por quanto tempo depois do encerramento por um sinal de alerta a tela oferece "Toquei sem querer" ([opinião] do projeto). */
+/** Por quanto tempo depois do fim do treino a tela oferece voltar a ele: no fim comum e no de um sinal de alerta ("Toquei sem querer") ([opinião] do projeto). */
 export const MINUTOS_PARA_VOLTAR_DO_ALERTA = 15;
 
 /**
  * "Toquei sem querer. Voltar ao treino" (pacote D2; decisão do Gustavo de 22/11/2026, a saída C do pedido 7): o sinal de
  * alerta continua encerrando o treino com um toque, e a orientação de segurança aparece primeiro; nessa tela, por 15
- * minutos, a pessoa pode desfazer um toque errado. O treino volta a ficar aberto, com as séries que já tinha, e o
+ * minutos, a pessoa pode desfazer um toque errado. Desde 31/12/2026 vale também para quem tocou em "Terminar" antes da hora. O treino volta a ficar aberto, com as séries que já tinha, e o
  * encerramento por alerta sai do histórico (não bloqueia o próximo treino).
  */
-export function podeVoltarDoAlerta(e: Estado, sessaoId: string, agora: string): boolean {
+export function podeVoltarAoTreino(e: Estado, sessaoId: string, agora: string): boolean {
   const ult = e.historico.at(-1);
-  if (e.sessaoAtual || !ult || ult.id !== sessaoId || !ult.encerradaPorAlerta || !ult.fim) return false;
+  if (e.sessaoAtual || !ult || ult.id !== sessaoId || !ult.fim) return false;
   const minutos = (Date.parse(agora) - Date.parse(ult.fim)) / 60000;
   return minutos >= 0 && minutos <= MINUTOS_PARA_VOLTAR_DO_ALERTA;
 }
 /** `marcados`: os exercícios que o sinal tocado sem querer tinha encerrado (só o de dormência entre as pernas marca: o aberto ou, na dupla, os dois); eles reabrem. */
-export function voltarDoAlerta(e: Estado, sessaoId: string, agora: string, marcados: number | number[] = []): Estado {
-  if (!podeVoltarDoAlerta(e, sessaoId, agora)) return e;
+export function voltarAoTreino(e: Estado, sessaoId: string, agora: string, marcados: number | number[] = []): Estado {
+  if (!podeVoltarAoTreino(e, sessaoId, agora)) return e;
   const { fim, encerradaPorAlerta, alerta, ...aberta } = e.historico.at(-1)!;
   void fim;
   void encerradaPorAlerta;

@@ -84,6 +84,11 @@ export const MIGRACOES: Record<number, Migracao> = {
   // a tinha continua valendo); quem tem só pressão alta refaz a triagem quando quiser. A versão sobe para um app da
   // versão 9 recusar o dado novo, em vez de jogar fora o "sim" da pressão e liberar o programa sem as perguntas.
   9: (anterior) => ({ ...anterior }),
+  // 10 → 11 (entrega "o treino não tropeça"; ok do Gustavo em 31/12/2026): a máquina passa a ser registrada em quilo
+  // (cargas `pilha` e `ajuda`), a reserva pode ficar em branco, a série guarda a hora, e entram `trocasSempre` e
+  // `maquinasEmKgEm`. Nada é inventado nem convertido aqui: o número da placa já anotado fica como está, e só a pessoa
+  // diz se ele era quilo (domain/sessao/quilo.ts). A versão sobe para um app antigo recusar o dado, em vez de perdê-lo.
+  10: (anterior) => ({ ...anterior }),
 };
 
 /** 8 → 9: grava no programa salvo o nível do cadastro, quando o programa foi gerado com o cadastro de agora. */

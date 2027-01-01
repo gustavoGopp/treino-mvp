@@ -65,8 +65,8 @@ export const exercicioSchema = z
     tags: z.array(z.string()),
     /**
      * Como a carga sobe (pesquisa-v2/08, seção 1.1): halter, kettlebell e caneleira pela lista de pesos; barra em kg;
-     * polia e máquina com torre pela placa; anilha = máquina de anilhas (kg por lado); assistida = contrapeso
-     * (mais placa = mais fácil); peso do corpo e elástico pela escada de dificuldade.
+     * polia e máquina com torre pelos quilos marcados; anilha = máquina de anilhas (kg por lado); assistida = quilos de ajuda
+     * (mais peso = mais fácil); peso do corpo e elástico pela escada de dificuldade.
      */
     carga: z.enum(['halter', 'kettlebell', 'caneleira', 'polia', 'peso-corpo', 'elastico', 'barra', 'maquina', 'anilha', 'assistida']),
     animacaoId: z.string().nullable(),

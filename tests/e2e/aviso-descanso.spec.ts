@@ -1,6 +1,6 @@
 import { expect, test, type Page } from './base';
 import { criterios } from './criterios';
-import { ana } from './jornada';
+import { ana, lerAntesDeTocar } from './jornada';
 
 // Lote M4, passo 2: o aviso de fim do descanso com a tela bloqueada. O pedido aparece no descanso, até a pessoa
 // responder. Recusar não muda nada no resto do app; aceitar só manda algo ao servidor quando a pessoa sai do app.
@@ -13,6 +13,7 @@ async function primeiroDescanso(page: Page) {
   await page.getByRole('radio', { name: '2', exact: true }).check();
   await page.getByRole('button', { name: /^Série feita/ }).click();
   await expect(page.getByRole('region', { name: 'Descanso' })).toBeVisible();
+  await lerAntesDeTocar(page);
 }
 
 /** Conta e guarda o que o app manda a /api/descanso. */

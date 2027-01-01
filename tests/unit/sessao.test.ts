@@ -92,11 +92,11 @@ describe('rotação e semana', () => {
 });
 
 describe('carga conforme o equipamento', () => {
-  it('halter usa só as cargas do inventário; polia, placa; peso do corpo e elástico, degrau', () => {
+  it('halter usa só as cargas do inventário; polia, quilo da pilha; peso do corpo e elástico, degrau', () => {
     const h = opcoesCarga('remada-unilateral-halter', ana.inventario);
     expect(h.registro).toBe('kg');
     expect(h.lista).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
-    expect(opcoesCarga('crucifixo-polia-baixo', { estacao_polia_dupla: { placas: 12 } })).toMatchObject({ registro: 'placa', placasMax: 12 });
+    expect(opcoesCarga('crucifixo-polia-baixo', { estacao_polia_dupla: { placas: 12 } })).toMatchObject({ registro: 'pilha' });
     expect(opcoesCarga('flexao', {}).registro).toBe('degrau');
     expect(opcoesCarga('leg-press', {}).registro).toBe('anilha');
     expect(opcoesCarga('nao-existe', {}).registro).toBe('degrau');
@@ -115,14 +115,14 @@ describe('carga conforme o equipamento', () => {
     expect(textoCarga({ tipo: 'contrapeso', placa: 6 })).toBe('contrapeso 6');
   });
 
-  it('os 5 tipos de carga (pesquisa-v2/08, seção 1.1): máquina com torre por placa, máquina de anilha por lado, graviton por contrapeso, kettlebell pela lista', () => {
-    expect(opcoesCarga('cadeira-extensora', { cadeira_extensora: { placas: 15 } })).toMatchObject({ registro: 'placa', placasMax: 15 });
+  it('os 5 tipos de carga (pesquisa-v2/08, seção 1.1): máquina com torre em quilo, máquina de anilha por lado, graviton pela ajuda em quilo, kettlebell pela lista', () => {
+    expect(opcoesCarga('cadeira-extensora', { cadeira_extensora: { placas: 15 } })).toMatchObject({ registro: 'pilha' });
     // A estação do multifuncional dá as placas da torre dele.
-    expect(opcoesCarga('cadeira-extensora', { multifuncional: { extensora: true, placas: 10 } })).toMatchObject({ registro: 'placa', placasMax: 10 });
-    expect(opcoesCarga('puxada-frente', { estacao_puxada: { placas: 18 } })).toMatchObject({ registro: 'placa', placasMax: 18 });
+    expect(opcoesCarga('cadeira-extensora', { multifuncional: { extensora: true, placas: 10 } })).toMatchObject({ registro: 'pilha' });
+    expect(opcoesCarga('puxada-frente', { estacao_puxada: { placas: 18 } })).toMatchObject({ registro: 'pilha' });
     expect(opcoesCarga('hack', { hack: { menorAnilhaKg: 1.25 } })).toMatchObject({ registro: 'anilha', menorAnilhaKg: 1.25 });
     expect(opcoesCarga('hack', { hack: {} })).toEqual({ tipo: 'anilha', registro: 'anilha' });
-    expect(opcoesCarga('barra-fixa-graviton', { graviton: { placas: 12 } })).toMatchObject({ registro: 'contrapeso', placasMax: 12 });
+    expect(opcoesCarga('barra-fixa-graviton', { graviton: { placas: 12 } })).toMatchObject({ registro: 'ajuda' });
     expect(opcoesCarga('goblet-kettlebell', { kettlebell: { pesosKg: [16, 8, 12] } })).toMatchObject({ registro: 'kg', lista: [8, 12, 16] });
     expect(opcoesCarga('remada-suspensao', { suspensao: {} }).registro).toBe('degrau');
   });

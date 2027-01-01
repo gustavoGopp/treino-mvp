@@ -34,19 +34,21 @@ const mediana = (xs: number[]) => {
 /** A proposta de ajuste do tempo estimado, ou null (poucos treinos, diferença pequena ou já ajustado). */
 export function calibracaoDoTempo(programa: Programa, historico: Sessao[], o: { margemAtual?: number; fusoMin?: number } = {}): CalibracaoDoTempo | null {
   const atual = colchaoDe({ ...(o.margemAtual !== undefined ? { margemTempo: o.margemAtual } : {}) });
-  const medidas = historico
-    .filter((s) => treinoFeito(s) && !s.encerradaPorAlerta)
-    .flatMap((s) => {
-      const dia = hojeDaSessao(programa, historico, s, o.fusoMin).dias.find((d) => d.id === s.diaId);
-      const real = resumoSessao(s).minutos;
-      if (!dia || real === undefined) return [];
-      const prescritas = dia.exercicios.reduce((t, x) => t + x.series, 0);
-      const feitas = s.exercicios.reduce((t, e) => t + e.series.length, 0);
-      if (!prescritas || feitas / prescritas < TEMPO_CALIBRACAO.feitoMin) return [];
-      const base = minutos(dia.exercicios, 0);
-      return base > 0 ? [{ real, base }] : [];
-    })
-    .slice(-TEMPO_CALIBRACAO.ultimas);
+  // Do mais recente para trás, só até ter os que contam (31/12/2026): reler o histórico inteiro a cada toque deixava a
+  // troca de dia lenta com os anos (0,9 s com 450 treinos).
+  const medidas: { real: number; base: number }[] = [];
+  for (let i = historico.length - 1; i >= 0 && medidas.length < TEMPO_CALIBRACAO.ultimas; i--) {
+    const s = historico[i]!;
+    const real = resumoSessao(s).minutos;
+    if (real === undefined || !treinoFeito(s) || s.encerradaPorAlerta) continue;
+    const dia = hojeDaSessao(programa, historico, s, o.fusoMin).dias.find((d) => d.id === s.diaId);
+    if (!dia) continue;
+    const prescritas = dia.exercicios.reduce((t, x) => t + x.series, 0);
+    const feitas = s.exercicios.reduce((t, e) => t + e.series.length, 0);
+    if (!prescritas || feitas / prescritas < TEMPO_CALIBRACAO.feitoMin) continue;
+    const base = minutos(dia.exercicios, 0);
+    if (base > 0) medidas.unshift({ real, base });
+  }
   if (medidas.length < TEMPO_CALIBRACAO.sessoesMin) return null;
   const margem = Math.round(Math.min(TEMPO_CALIBRACAO.margemMax, Math.max(TEMPO_CALIBRACAO.margemMin, mediana(medidas.map((m) => m.real / m.base)) - 1)) * 100) / 100;
   const diferenca = Math.round(medidas.reduce((t, m) => t + (m.real - m.base * (1 + atual)), 0) / medidas.length);

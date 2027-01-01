@@ -32,23 +32,34 @@ export type Ciclo = { id: number; animacaoId: string; vista: string; modo: strin
 export type QuadroGuia = any;
 
 const prontos = new Map<string, Promise<unknown>>();
-const esperando = new Map<number, (d: unknown) => void>();
+const esperando = new Map<number, { ok: (d: unknown) => void; falhou: (e: Error) => void }>();
+/** Um arquivo do motor não baixou: o navegador pode guardar essa falha no Worker, e só um Worker novo tenta de verdade. */
+let workerComFalha = false;
 let worker: Worker | null | undefined;
 let n = 0;
 let cicloPedido = 0;
 let aoQuadroDoCiclo: ((i: number, q: QuadroGuia) => void) | null = null;
 
 function oWorker(): Worker | null {
+  if (worker && workerComFalha && !esperando.size) {
+    worker.terminate();
+    worker = undefined;
+    workerComFalha = false;
+  }
   if (worker === undefined) {
     try {
       worker = new Worker(new URL('./boneco.worker.ts', import.meta.url), { type: 'module' });
-      worker.onmessage = (e: MessageEvent<{ n: number; q: unknown } | { ciclo: number; i: number; q: QuadroGuia }>) => {
+      worker.onmessage = (e: MessageEvent<{ n: number; q?: unknown; falhou?: true } | { ciclo: number; i: number; q: QuadroGuia }>) => {
         if ('ciclo' in e.data) {
           if (e.data.ciclo === cicloPedido) aoQuadroDoCiclo?.(e.data.i, e.data.q);
           return;
         }
-        esperando.get(e.data.n)?.(e.data.q);
+        const pedido = esperando.get(e.data.n);
         esperando.delete(e.data.n);
+        if (e.data.falhou) {
+          workerComFalha = true;
+          pedido?.falhou(new Error('o motor do Boneco não baixou'));
+        } else pedido?.ok(e.data.q);
       };
     } catch {
       worker = null;
@@ -74,8 +85,8 @@ export function pedirAoBoneco<T = unknown>(pedido: Pedido, guardar = true): Prom
   if (!guardar || !prontos.has(chave)) {
     const w = typeof Worker !== 'undefined' ? oWorker() : null;
     const resposta: Promise<unknown> = w
-      ? new Promise((ok) => {
-          esperando.set(++n, ok as (d: unknown) => void);
+      ? new Promise((ok, falhou) => {
+          esperando.set(++n, { ok, falhou });
           w.postMessage({ n, pedido });
         })
       : import('./trabalhoBoneco').then((m) => m.responder(pedido));
@@ -100,9 +111,18 @@ export function useDesenho(pedido: Pedido | null): Desenho {
   useEffect(() => {
     if (!pedido) return;
     let vivo = true;
-    desenhar(pedido).then((q) => vivo && setD({ chave, q }));
+    // sem rede, o lugar fica vazio, e o desenho chega sozinho quando ela volta
+    const pedir = () => {
+      window.removeEventListener('online', pedir);
+      desenhar(pedido).then(
+        (q) => vivo && setD({ chave, q }),
+        () => vivo && window.addEventListener('online', pedir),
+      );
+    };
+    pedir();
     return () => {
       vivo = false;
+      window.removeEventListener('online', pedir);
     };
     // a chave resume o pedido
     // eslint-disable-next-line react-hooks/exhaustive-deps

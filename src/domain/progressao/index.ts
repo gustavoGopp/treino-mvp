@@ -6,19 +6,27 @@ import { MENOR_ANILHA_PADRAO_KG } from '../taxonomia/equipamentos';
 // Dupla progressão (progressao.*): primeiro as repetições sobem dentro da faixa; com todas as séries
 // no topo, no RIR alvo, em 2 sessões seguidas, a carga sobe na sessão seguinte.
 
-// Os 5 tipos de carga da pesquisa-v2/08, seção 1.1: kg conhecido, placa da torre, anilhas numa máquina
-// (kg por lado; o peso do trenó é desconhecido), contrapeso (mais placa = mais fácil) e degrau.
+// Os tipos de carga: kg conhecido, o quilo marcado na torre da máquina ou da polia (`pilha`), anilhas numa máquina
+// (kg por lado; o peso do trenó é desconhecido), o quilo de ajuda da máquina assistida (`ajuda`; mais ajuda = mais fácil)
+// e degrau. O quilo da torre fica separado do `kg`: o de uma máquina não vale na outra, e ele anda de 5 em 5.
+// `placa` e `contrapeso` são o registro de antes da versão 11 (31/12/2026), pelo número da placa: só aparecem no
+// histórico de quem anotava assim, e nenhuma sugestão sai deles.
 export type Carga =
   | { tipo: 'kg'; kg: number }
-  | { tipo: 'placa'; placa: number }
+  | { tipo: 'pilha'; kg: number } // progressao.incremento.polia
   | { tipo: 'anilha'; kgPorLado: number } // progressao.incremento.maquina-anilha
-  | { tipo: 'contrapeso'; placa: number } // progressao.incremento.assistido: progredir = tirar placa
+  | { tipo: 'ajuda'; kg: number } // progressao.incremento.assistido: progredir = tirar ajuda
+  | { tipo: 'placa'; placa: number }
+  | { tipo: 'contrapeso'; placa: number }
   | { tipo: 'degrau'; degrau: number }; // peso do corpo ou elástico: degraus da escada de dificuldade
 
 export type SerieRegistrada = {
   carga: Carga;
   reps: number;
-  rir: number;
+  /** Ausente (versão 11): a pessoa deixou "Quantas ainda conseguiria?" em branco. A carga fica, e o treino não conta para subir. */
+  rir?: number;
+  /** Quando a série foi salva (versão 11): o tempo do treino acaba na última. */
+  em?: string;
   amplitudeCompleta?: boolean;
   dor?: number;
   /** Quedas do drop set (tempo.drop-set): registradas, mas fora da progressão, que usa só a série principal. */
@@ -60,7 +68,6 @@ export type OpcoesCarga = {
   tipo: Exercicio['carga'];
   /** Cargas possíveis, em ordem crescente: por halter (taxonomia/cargasHalter) ou de kettlebell (cargasKettlebell). */
   lista?: number[];
-  placasMax?: number;
   /** Menor anilha das máquinas de anilha (kg); sem ela, o padrão do projeto [opinião]. */
   menorAnilhaKg?: number;
   /** Degraus do peso do corpo e do elástico (progressao.escada-por-exercicio); sem eles, a escada genérica. */
@@ -110,7 +117,10 @@ export const valorDaCarga = (c: Carga) => valor(c);
 const valor = (c: Carga) => {
   switch (c.tipo) {
     case 'kg':
+    case 'pilha':
       return c.kg;
+    case 'ajuda':
+      return -c.kg;
     case 'placa':
       return c.placa;
     case 'anilha':
@@ -132,7 +142,10 @@ const arred = (x: number) => Math.round(x * 100) / 100;
 export function textoDaCargaSimples(c: Carga): string | undefined {
   switch (c.tipo) {
     case 'kg':
+    case 'pilha':
       return `${numeroBr(c.kg)} kg`;
+    case 'ajuda':
+      return `${numeroBr(c.kg)} kg de ajuda`;
     case 'placa':
       return `placa ${c.placa}`;
     case 'anilha':
@@ -151,9 +164,17 @@ const textoDaCarga = (c: Carga) => {
 const passoAnilha = (o: OpcoesCarga) => o.menorAnilhaKg ?? MENOR_ANILHA_PADRAO_KG;
 
 export function proximaCarga(c: Carga, passos: number, o: OpcoesCarga): Carga | undefined {
-  if (c.tipo === 'placa') {
-    const p = c.placa + passos;
-    return o.placasMax && p > o.placasMax ? undefined : { tipo: 'placa', placa: Math.max(1, p) };
+  // registro de antes da versão 11: sem carga para sugerir
+  if (c.tipo === 'placa' || c.tipo === 'contrapeso') return undefined;
+  if (c.tipo === 'pilha') {
+    // progressao.incremento.polia: de 5 em 5 kg, a partir do que a pessoa usou
+    const k = arred(c.kg + passos * PROGRESSAO.passoPilhaKg);
+    return k > 0 ? { tipo: 'pilha', kg: k } : undefined;
+  }
+  if (c.tipo === 'ajuda') {
+    // progressao.incremento.assistido: subir = tirar 5 kg de ajuda; sem ajuda, vira a versão livre.
+    const k = arred(c.kg - passos * PROGRESSAO.passoPilhaKg);
+    return k > 0 ? { tipo: 'ajuda', kg: k } : undefined;
   }
   if (c.tipo === 'degrau') {
     const n = (o.degraus ?? ESCADA_GENERICA).length;
@@ -166,12 +187,6 @@ export function proximaCarga(c: Carga, passos: number, o: OpcoesCarga): Carga | 
     // progressao.incremento.maquina-anilha: o menor par de anilhas, um de cada lado.
     const k = arred(c.kgPorLado + passos * passoAnilha(o));
     return k < 0 ? undefined : { tipo: 'anilha', kgPorLado: k };
-  }
-  if (c.tipo === 'contrapeso') {
-    // progressao.incremento.assistido: subir = tirar placa de contrapeso; sem placa, vira a versão livre.
-    const p = c.placa - passos;
-    if (p < 1) return undefined;
-    return o.placasMax && p > o.placasMax ? undefined : { tipo: 'contrapeso', placa: p };
   }
   const lista = o.lista ?? [];
   if (lista.length) {
@@ -210,9 +225,14 @@ function cargaReduzida(c: Carga, fator: number, o: OpcoesCarga): Carga | undefin
     const k = Math.min(c.kgPorLado - passo, Math.floor((c.kgPorLado * (1 - fator)) / passo + 1e-9) * passo);
     return k < 0 ? (c.kgPorLado > 0 ? { tipo: 'anilha', kgPorLado: 0 } : undefined) : { tipo: 'anilha', kgPorLado: arred(k) };
   }
-  // seguranca.dor.escala (31/12/2026): com o número da placa alto, uma placa a menos é quase nada (45 → 44 = 2%); a dor
-  // pede 10 a 20%. Nos números baixos, uma placa já é isso ou mais.
-  if (c.tipo === 'placa' && fator >= REDUCAO.dor) return { tipo: 'placa', placa: Math.max(1, Math.min(c.placa - 1, Math.round(c.placa * (1 - fator)))) };
+  // Máquina em quilo: o múltiplo de 5 mais perto da redução pedida, e pelo menos 5 kg (dor em 45: 40; em 100: 85). Na
+  // assistida é ao contrário: mais ajuda.
+  if (c.tipo === 'pilha' || c.tipo === 'ajuda') {
+    const p = PROGRESSAO.passoPilhaKg;
+    const tira = Math.max(p, Math.round((c.kg * fator) / p) * p);
+    if (c.tipo === 'ajuda') return { tipo: 'ajuda', kg: arred(c.kg + tira) };
+    return c.kg > tira ? { tipo: 'pilha', kg: arred(c.kg - tira) } : undefined;
+  }
   if (c.tipo !== 'kg') return proximaCarga(c, -1, o);
   const lista = o.lista ?? [];
   const alvo = c.kg * (1 - fator);
@@ -232,9 +252,10 @@ function cargaReduzida(c: Carga, fator: number, o: OpcoesCarga): Carga | undefin
  * pedida. Antes, quem parava sempre com 4 ou mais sobrando nunca recebia carga maior.
  */
 export const semSobra = (h: SessaoExercicio[], a: Alvo): SessaoExercicio[] =>
-  h.map((s) => (s.reservaMaior ? s : { ...s, series: s.series.map((x) => (x.rir > a.rir[1] ? { ...x, rir: a.rir[1] } : x)) }));
+  h.map((s) => (s.reservaMaior ? s : { ...s, series: s.series.map((x) => (x.rir !== undefined && x.rir > a.rir[1] ? { ...x, rir: a.rir[1] } : x)) }));
 
-/** O salto de uma carga para a outra passa de ~10% (progressao.salto-grande). Só dá para medir em kg. */
+/** O salto de uma carga para a outra passa de ~10% (progressao.salto-grande). Só no kg conhecido: na torre da
+ * máquina, o passo é sempre de 5 kg. */
 export const saltoGrande = (de: Carga, para: Carga): boolean => de.tipo === 'kg' && para.tipo === 'kg' && (para.kg - de.kg) / de.kg > PROGRESSAO.saltoGrande + 1e-9;
 
 /**
@@ -249,7 +270,7 @@ export function pesoNovoCabe(primeira: Pick<SerieRegistrada, 'carga' | 'reps' | 
   const de = primeira.carga;
   if (!saltoGrande(de, para) || de.tipo !== 'kg' || para.tipo !== 'kg') return true;
   if (primeira.reps >= PROGRESSAO.tetoReps && teto(de.kg, para.kg)) return true;
-  return primeira.reps + primeira.rir >= pedeParaCaber(de.kg, para.kg, a) - 1e-9;
+  return primeira.rir !== undefined && primeira.reps + primeira.rir >= pedeParaCaber(de.kg, para.kg, a) - 1e-9;
 }
 
 /** As repetições da 1ª série, com a menor reserva pedida, que levam ao peso novo; sem número quando o salto é grande demais. */
@@ -262,7 +283,7 @@ export function repsParaOPesoNovo(de: Carga, para: Carga, a: Alvo): number | und
 const validas = (s: SessaoExercicio) => s.series.filter((x) => x.amplitudeCompleta !== false);
 /** As repetições e o RIR de todas as séries chegaram ao topo da faixa (sem olhar a carga de cada série). */
 const repsNoTopo = (s: SessaoExercicio, a: Alvo) => {
-  if (s.passouDaReserva || !s.series.length || !s.series.every((x) => x.amplitudeCompleta !== false && x.rir <= a.rir[1])) return false;
+  if (s.passouDaReserva || !s.series.length || !s.series.every((x) => x.amplitudeCompleta !== false && x.rir !== undefined && x.rir <= a.rir[1])) return false;
   // progressao.criterio-degrau: no peso do corpo e no elástico, a 1ª série no topo e as outras a até 2 repetições dele.
   if (s.series[0]!.carga.tipo === 'degrau') return s.series[0]!.reps >= a.reps[1] && s.series.every((x) => x.reps >= a.reps[1] - PROGRESSAO.folgaDegrau);
   return s.series.every((x) => x.reps >= a.reps[1]);
@@ -399,7 +420,7 @@ export function sugerirProgressao(feito: SessaoExercicio[], alvo: Alvo, o: Opcoe
 
   // Carga leve demais: 1ª série passou do topo por 2+ repetições no RIR alvo → 2 incrementos, se o salto total ficar
   // em até ~10% (só dá para medir em kg); senão, 1 incremento (progressao.carga-leve, progressao.salto-grande).
-  if (primeira && !ultima.passouDaReserva && primeira.reps >= alvo.reps[1] + 2 && primeira.rir <= alvo.rir[1]) {
+  if (primeira && !ultima.passouDaReserva && primeira.reps >= alvo.reps[1] + 2 && primeira.rir !== undefined && primeira.rir <= alvo.rir[1]) {
     const um = proximaCarga(carga, 1, o);
     // Na lista de halteres, pedir 2 degraus com um só acima devolve esse um: só são "dois" se forem cargas diferentes.
     const segundo = proximaCarga(carga, 2, o);
@@ -418,10 +439,10 @@ export function sugerirProgressao(feito: SessaoExercicio[], alvo: Alvo, o: Opcoe
   // Topo da faixa em 2 sessões seguidas, com a mesma carga → subir
   if (noTopo(ultima, alvo) && anterior && noTopo(anterior, alvo) && igual(anterior.series[0]!.carga, carga)) {
     const prox = proximaCarga(carga, 1, o);
-    if (!prox && carga.tipo === 'contrapeso')
+    if (!prox && carga.tipo === 'ajuda')
       return {
         acao: 'subir',
-        motivo: 'Topo da faixa com a última placa de contrapeso: passe para a versão livre (barra fixa ou mergulho), sem ajuda.',
+        motivo: 'Topo da faixa com a menor ajuda: passe para a versão livre (barra fixa ou mergulho), sem ajuda.',
         regraId: r('progressao.incremento.assistido'),
       };
     if (!prox && carga.tipo === 'degrau' && o.depois)
@@ -453,6 +474,11 @@ export function sugerirProgressao(feito: SessaoExercicio[], alvo: Alvo, o: Opcoe
       motivo: `Para subir, faça todas as séries com ${textoDaCarga(carga).replace(/^./, (l) => l.toLowerCase())}: a série mais leve não conta como topo da faixa.`,
       regraId: r('progressao.subir'),
     };
+
+  // Topo, mas sem dizer quantas sobraram: a resposta é o que falta para subir, e não uma melhora (progressao.subir)
+  const respondida = { ...ultima, series: ultima.series.map((s) => ({ ...s, rir: s.rir ?? alvo.rir[0] })) };
+  if (ultima.series.some((s) => s.rir === undefined) && noTopo(respondida, alvo))
+    return { acao: 'manter', motivo: 'Topo da faixa. Para a carga subir, diga quantas ainda conseguiria em cada série.', regraId: r('progressao.subir') };
 
   // Estagnação (progressao.estagnacao): `janela` sessões seguidas, mesma carga, sem ganhar nenhuma repetição no total.
   // A janela vem do nível (4, 8 ou 16); sem nível (programa guardado antes da versão 9), 3.
@@ -527,4 +553,4 @@ export function sugerirSemanaLeve(sinais: { exerciciosEstagnados: number; pesado
 }
 
 /** Série efetiva (rir.serie-efetiva): série de trabalho com até 4 repetições de reserva. */
-export const serieEfetiva = (s: SerieRegistrada) => s.rir <= RIR.serieEfetivaMax && s.amplitudeCompleta !== false;
+export const serieEfetiva = (s: SerieRegistrada) => (s.rir ?? 0) <= RIR.serieEfetivaMax && s.amplitudeCompleta !== false;

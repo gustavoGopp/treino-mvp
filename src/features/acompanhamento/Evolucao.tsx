@@ -49,7 +49,11 @@ export function Evolucao() {
                   <span className="pe-serie">
                     {textoCarga(p.carga, exId)} × {p.reps}
                     <small>
-                      <span className="pe-ponto"> · </span>sobrando {textoDoRir(p.rir, RIR.registroMax)}
+                      {p.rir !== undefined && (
+                        <>
+                          <span className="pe-ponto"> · </span>sobrando {textoDoRir(p.rir, RIR.registroMax)}
+                        </>
+                      )}
                     </small>
                   </span>
                   <span className="pe-marcas">
@@ -108,7 +112,7 @@ function SeriesDoTreino({ sessaoId, exId, aoCorrigir, aoFechar }: { sessaoId: st
                 <span>
                   {n + 1}ª série: {textoCarga(s.carga, exId)} × {s.reps}
                   <small className="ajuda">
-                    sobrando {textoDoRir(s.rir, RIR.registroMax)}
+                    {s.rir === undefined ? 'sem dizer quantas sobraram' : `sobrando ${textoDoRir(s.rir, RIR.registroMax)}`}
                     {s.calibracao ? ' · acertando o peso' : ''}
                     {s.dor ? ` · dor ${s.dor}` : ''}
                   </small>

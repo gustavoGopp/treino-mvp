@@ -51,10 +51,14 @@ function efetiva(c: Carga, caso: Caso): number {
   switch (c.tipo) {
     case 'kg':
       return c.kg + (caso.corpoKg ?? 0);
+    case 'pilha':
+      return c.kg;
     case 'placa':
       return c.placa * KG_PLACA;
     case 'anilha':
       return TRENO + 2 * c.kgPorLado;
+    case 'ajuda':
+      return CORPO - c.kg;
     case 'contrapeso':
       return CORPO - c.placa * KG_PLACA;
     case 'degrau':
@@ -70,12 +74,12 @@ function cargaInicial(caso: Caso, reps: [number, number], rir: number): Carga {
       ? op.lista?.length
         ? op.lista.map((kg) => ({ tipo: 'kg', kg }))
         : Array.from({ length: 80 }, (_, i) => ({ tipo: 'kg', kg: (caso.barraKg ?? 0) + i * 2.5 }))
-      : op.registro === 'placa'
-        ? Array.from({ length: op.placasMax ?? 20 }, (_, i) => ({ tipo: 'placa', placa: i + 1 }))
+      : op.registro === 'pilha'
+        ? Array.from({ length: 20 }, (_, i) => ({ tipo: 'pilha', kg: (i + 1) * KG_PLACA }))
         : op.registro === 'anilha'
           ? Array.from({ length: 40 }, (_, i) => ({ tipo: 'anilha', kgPorLado: i * (op.menorAnilhaKg ?? 2) }))
-          : op.registro === 'contrapeso'
-            ? Array.from({ length: op.placasMax ?? 10 }, (_, i) => ({ tipo: 'contrapeso', placa: (op.placasMax ?? 10) - i }))
+          : op.registro === 'ajuda'
+            ? Array.from({ length: 10 }, (_, i) => ({ tipo: 'ajuda', kg: (10 - i) * KG_PLACA }))
             : [0, 1, 2, 3].map((degrau) => ({ tipo: 'degrau', degrau }));
   if (op.registro === 'kg' && !op.lista?.length && caso.corpoKg !== undefined) return { tipo: 'kg', kg: 0 };
   return [...cands].sort((a, b) => valorDaCarga(b) - valorDaCarga(a)).find(cabe) ?? cands[0]!;

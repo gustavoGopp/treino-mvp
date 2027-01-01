@@ -121,10 +121,16 @@ export async function maisOpcoes(page: Page) {
   await folhaPronta(page);
   return page.getByRole('dialog', { name: 'Mais opções' });
 }
+/**
+ * O tempo de uma pessoa ler o que abriu antes de tocar. O app ignora de propósito um 2º toque no mesmo lugar em menos de
+ * meio segundo, quando a tela trocou embaixo do dedo (TOQUE_DUPLO em Treino.tsx).
+ */
+export const lerAntesDeTocar = (page: Page) => page.waitForTimeout(550);
 /** Termina o treino pelo "⋯", confirmando (sem série, "Guardar mesmo assim"; registro.treino-feito). */
 export async function terminarTreino(page: Page) {
   await (await maisOpcoes(page)).getByRole('button', { name: 'Terminar o treino agora' }).click();
   await folhaPronta(page);
+  await lerAntesDeTocar(page);
   await page.getByRole('dialog', { name: 'Terminar o treino agora?' }).getByRole('button', { name: /^(Terminar o treino|Guardar mesmo assim)$/ }).click();
 }
 /** Abre a folha de troca do exercício pelo "⋯". */

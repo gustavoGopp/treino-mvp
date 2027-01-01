@@ -1,6 +1,6 @@
 import { pararNoSupino, supinoDoDiaSeguinte } from './apoio/parada';
 import { expect, test } from './base';
-import { ana, proximoExercicio, terminarTreino } from './jornada';
+import { ana, lerAntesDeTocar, proximoExercicio, terminarTreino } from './jornada';
 
 // Defeito de 28/12/2026: o app parava o exercício na hora certa e esquecia no treino seguinte ("Hoje: mesma carga", ou
 // mais). A Ana (fictícia) tem o supino reto nos dias A e B: para no A e o reencontra no B.
@@ -52,6 +52,7 @@ test('parar antes da 1ª série e trocar pela alternativa não apaga o aviso; na
   await page.getByRole('button', { name: /^Mais opções/ }).click();
   await page.getByRole('button', { name: 'Terminar o treino agora' }).click();
   await expect(page.getByRole('button', { name: 'Descartar este treino' })).toHaveCount(0);
+  await lerAntesDeTocar(page);
   await page.getByRole('button', { name: 'Terminar o treino', exact: true }).click();
   await page.goto('/programa');
   await page.getByRole('button', { name: /^Começar o treino/ }).click();
