@@ -73,7 +73,7 @@ export async function ana(
   await minutosPorTreino(page, minutos);
   await page.getByLabel('Pernas', { exact: true }).check();
   await page.getByLabel('Glúteos', { exact: true }).check();
-  // A divisão saiu do cadastro (design v2, item E): é escolhida depois, em "Meus dados".
+  // A divisão saiu do cadastro (design v2, item E): é escolhida depois, em "Ajustes".
   await p();
   await page.getByRole('button', { name: 'Continuar' }).click();
 
@@ -89,14 +89,21 @@ export async function ana(
   await p();
   // lote 3 do redesign: o "Tudo certo?" saiu; o equipamento gera o programa
   await page.getByRole('button', { name: 'Gerar meu programa' }).click();
-  await expect(page.getByRole('heading', { name: 'Seu treino', exact: true })).toBeVisible();
+  await verOTreino(page);
   if (divisao) await escolherDivisao(page, divisao);
 }
 
-/** Escolhe a divisão em "Meus dados" → "Rotina e divisão" e aceita a versão nova do programa. */
+/** O fim do cadastro: "Seu treino está pronto", e dali o treino de hoje (visual novo, parte C). */
+export async function verOTreino(page: Page) {
+  await expect(page.getByRole('heading', { name: 'Seu treino está pronto' })).toBeVisible();
+  await page.getByRole('link', { name: 'Ver o treino de hoje' }).click();
+  await expect(page.getByRole('heading', { name: 'Seu treino', exact: true })).toBeVisible();
+}
+
+/** Escolhe a divisão em "Ajustes" → "Divisão e foco" e aceita a versão nova do programa. */
 export async function escolherDivisao(page: Page, divisao: string) {
   await page.goto('/dados');
-  await page.getByRole('link', { name: 'Rotina e divisão' }).click();
+  await page.getByRole('link', { name: 'Divisão e foco' }).click();
   await grupo(page, /Como prefere dividir/).getByLabel(divisao).check();
   await page.getByRole('button', { name: 'Salvar' }).click();
   await expect(page.getByRole('heading', { name: 'Seu treino', exact: true })).toBeVisible();
@@ -104,7 +111,8 @@ export async function escolherDivisao(page: Page, divisao: string) {
   if (await atualizar.isVisible()) await atualizar.click();
 }
 
-// Treino (redesign, lote 2): anterior, próximo, trocar e terminar ficam no "⋯" do exercício; terminar pede confirmação.
+// Treino (o visual "Ficha de treino"): a lista do treino, no alto, leva a qualquer exercício e termina o treino (com
+// confirmação); "Trocar" fica ao lado do nome do exercício.
 /**
  * Espera a folha aberta terminar de subir (200 ms), para o toque não cair no meio do movimento. Olha as folhas que estão
  * na página a cada instante (26/11/2026): antes, esperava a animação do elemento achado no começo, e se a tela redesenhava
@@ -115,35 +123,90 @@ export async function folhaPronta(page: Page) {
   await page.locator('.folha').last().waitFor();
   await page.waitForFunction(() => Array.from(document.querySelectorAll('.folha')).every((f) => f.getAnimations().every((a: Animation) => a.playState !== 'running')));
 }
-/** Abre o "⋯" (Mais opções) do exercício e devolve a folha. */
-export async function maisOpcoes(page: Page) {
-  await page.getByRole('button', { name: /^Mais opções/ }).click();
+/** O botão do alto que abre a lista do treino ("1 de 6"). */
+export const botaoDaLista = (page: Page) => page.getByRole('button', { name: /ver a lista do treino$/ });
+/** Abre a lista do treino e devolve a folha. */
+export async function listaDoTreino(page: Page) {
+  await botaoDaLista(page).click();
   await folhaPronta(page);
-  return page.getByRole('dialog', { name: 'Mais opções' });
+  return page.getByRole('dialog');
 }
+/** Vai, pela lista, ao exercício da posição `n` (a 1ª é 1) ou ao de antes/depois do aberto (`+1`, `-1` em `passo`). */
+export async function irAoExercicio(page: Page, n: number) {
+  await (await listaDoTreino(page)).getByRole('listitem').nth(n - 1).getByRole('button').click();
+}
+export async function andarNaLista(page: Page, passo: 1 | -1) {
+  const folha = await listaDoTreino(page);
+  const abertos = await folha.getByRole('listitem').evaluateAll((l) => l.flatMap((e, k) => (e.querySelector('[aria-current]') ? [k] : [])));
+  const de = passo > 0 ? Math.max(...abertos) : Math.min(...abertos);
+  await folha.getByRole('listitem').nth(de + passo).getByRole('button').click();
+}
+/** O ladrilho do peso (ou da dificuldade) e o das repetições da série. */
+export const pesoDaSerie = (page: Page) => page.locator('.registro > .ladrilhos .peso-da-serie');
+export const repsDaSerie = (page: Page) => page.locator('.registro > .ladrilhos .reps-da-serie');
+/** Espera o peso preenchido na série ("8", "22,5"). */
+export const esperaPeso = (page: Page, kg: string) => expect(pesoDaSerie(page)).toHaveAccessibleName(new RegExp(`: ${kg} kg`));
+/** Escolhe o peso na estante: pelo número, ou o n-ésimo dela (a partir de 1). */
+export async function escolherPeso(page: Page, qual: string | { index: number }) {
+  await pesoDaSerie(page).click();
+  await folhaPronta(page);
+  const estante = page.getByRole('dialog').getByRole('group', { name: 'Pesos' });
+  await (typeof qual === 'string' ? estante.getByRole('button', { name: `${qual} kg`, exact: true }) : estante.getByRole('button').nth(qual.index - 1)).click();
+}
+/** Escolhe um peso só se a tela ainda pede um. */
+export async function pesoSeFaltar(page: Page, qual: string | { index: number } = { index: 1 }) {
+  if (/escolher o peso/.test((await pesoDaSerie(page).getAttribute('aria-label')) ?? '')) await escolherPeso(page, qual);
+}
+/** Soma (ou tira) repetições na série. */
+export async function mudarReps(page: Page, mais: number) {
+  const agora = Number(/(\d+)$/.exec((await repsDaSerie(page).getAttribute('aria-label'))!)![1]);
+  await repsDaSerie(page).click();
+  await folhaPronta(page);
+  await page.getByRole('dialog').getByRole('group', { name: 'Repetições' }).getByRole('button', { name: String(agora + mais), exact: true }).click();
+}
+/** "Fiz a série" e, se o descanso abriu, "Quantas ainda conseguiria?" (na dupla, a mesma resposta para os dois). */
+export async function fizASerie(page: Page, sobrando = '2') {
+  // logo depois de "Começar agora", o botão está embaixo do mesmo dedo: o app ignora o toque duplo
+  await lerAntesDeTocar(page);
+  await page.getByRole('button', { name: 'Fiz a série' }).click();
+  await page.getByText(/^Série \d+ (salva|anotada)/).or(page.getByText('Séries completas.')).first().waitFor();
+  await responderReserva(page, sobrando);
+}
+export async function responderReserva(page: Page, sobrando: string) {
+  for (const notas of await page.locator('.reserva-notas:visible').all()) await notas.getByRole('radio', { name: sobrando === '4' ? '4 ou mais' : sobrando, exact: true }).check();
+}
+/** O guia completo do exercício aberto no treino: o "Como fazer" e, dentro dele, o guia inteiro. */
+export async function abrirGuiaCompleto(page: Page) {
+  // no descanso, o desenho de "a seguir" abre o mesmo "Como fazer"
+  await page.getByRole('button', { name: /^(Como fazer|Ver o movimento)/ }).click();
+  await folhaPronta(page);
+  await page.getByRole('dialog', { name: 'Como fazer' }).getByRole('link', { name: 'Ver o guia completo' }).click();
+}
+/** O botão principal do descanso: "Começar agora", "Próximo exercício" ou "Fazer o que faltou". */
+export const seguirDoDescanso = (page: Page) => page.locator('.descanso-acao').getByRole('button');
 /**
  * O tempo de uma pessoa ler o que abriu antes de tocar. O app ignora de propósito um 2º toque no mesmo lugar em menos de
  * meio segundo, quando a tela trocou embaixo do dedo (TOQUE_DUPLO em Treino.tsx).
  */
 export const lerAntesDeTocar = (page: Page) => page.waitForTimeout(550);
-/** Termina o treino pelo "⋯", confirmando (sem série, "Guardar mesmo assim"; registro.treino-feito). */
+/** Termina o treino pela lista, confirmando (sem série, "Guardar mesmo assim"; registro.treino-feito). */
 export async function terminarTreino(page: Page) {
-  await (await maisOpcoes(page)).getByRole('button', { name: 'Terminar o treino agora' }).click();
+  await (await listaDoTreino(page)).getByRole('button', { name: 'Terminar o treino agora' }).click();
   await folhaPronta(page);
   await lerAntesDeTocar(page);
   await page.getByRole('dialog', { name: 'Terminar o treino agora?' }).getByRole('button', { name: /^(Terminar o treino|Guardar mesmo assim)$/ }).click();
 }
-/** Abre a folha de troca do exercício pelo "⋯". */
+/** Abre a folha de troca do exercício. */
 export async function abrirTrocar(page: Page) {
-  await (await maisOpcoes(page)).getByRole('button', { name: 'Trocar exercício' }).click();
+  await page.getByRole('button', { name: 'Trocar', exact: true }).click();
   await folhaPronta(page);
   return page.getByRole('region', { name: 'Trocar exercício' });
 }
-/** Vai ao próximo exercício: pelo botão que aparece quando o exercício acabou, ou pelo "⋯". */
+/** Vai ao próximo exercício: pelo botão que aparece quando o exercício acabou, ou pela lista. */
 export async function proximoExercicio(page: Page) {
   const fora = page.getByRole('navigation', { name: 'Exercícios' }).getByRole('button', { name: 'Próximo exercício' });
   if (await fora.isVisible()) return fora.click();
-  await (await maisOpcoes(page)).getByRole('button', { name: 'Próximo', exact: true }).click();
+  await andarNaLista(page, 1);
 }
 
 // Sessão de textos (16/11/2026, decisão do Gustavo): a explicação saiu das telas e mora em "Entenda o treino" (Meus
@@ -174,9 +237,8 @@ export async function abrirExercicio(page: Page, nome: string | RegExp) {
   await page.getByRole('tabpanel').getByRole('button', { name: nome }).first().click();
   await folhaPronta(page);
   const folha = page.getByRole('dialog').last();
-  // sessão de textos (16/11/2026): as alternativas e o "prefiro este" ficam a um toque; os motivos do exercício
-  // saíram da folha e estão em "Entenda o treino" → "Os exercícios"
-  const bloco = folha.locator('summary', { hasText: /^Alternativas \(\d+\)$/ });
+  // o "prefiro este" fica a um toque, embaixo das trocas; os motivos do exercício estão em "Entenda o treino"
+  const bloco = folha.locator('summary', { hasText: 'Dizer qual você prefere' });
   if (await bloco.count()) await bloco.click();
   return folha;
 }

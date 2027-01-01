@@ -1,6 +1,6 @@
 // Frontend novo (bloco A do pedido): confere que o espaço, a altura e o canto da interface saem só dos tokens.
 // A escala de espaço é 4 · 8 · 16 · 24 · 32 · 48 · 64 (--s4 … --s64); as alturas de toque são 48, 56 e 64 (--h48,
-// --h56, --h64); os cantos são --r8, --r16 e --rp. Falha (saída 1) quando aparece outro valor em src/styles.css ou um
+// --h56, --h64); os cantos são --r8, --r16, --r24, --r34 e --rp. Falha (saída 1) quando aparece outro valor em src/styles.css ou um
 // estilo escrito dentro de um componente em src/features/.
 // Uso: npm run conferir:tokens            (lista o que está fora e falha se houver algo)
 //      npm run conferir:tokens -- --resumo (só a contagem, por propriedade)
@@ -23,7 +23,7 @@ const FINO = new Set(['0', '1px', '2px', '-1px', '-2px']);
 /** Um valor está nos tokens quando, tirando o que é permitido, não sobra nenhum número com px ou rem. */
 function fora(valor, tipo) {
   let v = valor
-    .replace(/var\(--(s4|s8|s16|s24|s32|s48|s64|h48|h56|h64|r8|r16|rp|proto)\)/g, ' ')
+    .replace(/var\(--(s4|s8|s16|s24|s32|s48|s64|h48|h56|h64|r8|r16|r24|r34|rp|proto)\)/g, ' ')
     .replace(/env\([^()]*\)/g, ' ')
     .replace(/!important/g, ' ');
   // o que não é da grade: relativo ao texto, à tela ou ao contêiner

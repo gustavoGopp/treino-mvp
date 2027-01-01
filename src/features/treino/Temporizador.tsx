@@ -4,7 +4,7 @@ import { Icone } from '../app/icones';
 import { desmarcarAviso, estadoDoAviso, ligarAviso, marcarAviso, prepararAviso, recusarAviso } from './aviso';
 
 // Temporizador de descanso, portado do guia original (referencia/guia-execucao-fase1.html):
-// três bipes (desde o lote M4, um som de arquivo), vibração e ±15 s. A tela ligada vale para o treino todo (useTelaAcesa, abaixo).
+// um som de arquivo (lote M4), vibração e "+15 s". A tela ligada vale para o treino todo (useTelaAcesa, abaixo).
 // Conta pelo horário de término, não por tique: continua certo se a tela bloquear (docs/pesquisa/10-decisoes-m5.md, 8).
 
 type Estado = { fim: number; dur: number } | null;
@@ -189,12 +189,13 @@ export function useDescanso(treino = '') {
 }
 
 /**
- * O descanso toma a tela (frontend novo, 12/11/2026): o relógio é o maior elemento, para ler com o celular no chão.
- * O rótulo diz a hora do fim ("Descanso até 14:32", lote M4): quem olha o celular bloqueado ou outro app sabe quando voltar.
- * Quando o tempo acaba, a tela do treino inteira inverte (quem monta decide) e o rótulo vira "Hora da próxima série":
- * o aviso não depende de cor nem só do som. `children` é o que vem a seguir; `acao`, o botão principal, que fica por último, perto do polegar.
+ * O descanso toma a tela (frontend novo, 12/11/2026): o relógio é o maior elemento, para ler com o celular no chão, e a cor
+ * do músculo desce com o tempo (Treino.tsx, `.nivel`). O rótulo diz a hora do fim ("Descanso até 14:32", lote M4): quem olha
+ * o celular bloqueado ou outro app sabe quando voltar. Quando o tempo acaba, a tela do treino inteira inverte (quem monta
+ * decide) e o rótulo vira "Hora da próxima série": o aviso não depende de cor nem só do som. `children` é a pergunta e o que
+ * vem a seguir; `acao`, o botão principal, perto do polegar.
  */
-type PropsDoPainel = { d: ReturnType<typeof useDescanso>; children?: ReactNode; acao?: ReactNode; /** O que "Pular" faz; sem isto, só fecha o descanso. */ aoPular?: () => void };
+type PropsDoPainel = { d: ReturnType<typeof useDescanso>; children: ReactNode; acao: ReactNode };
 export function PainelDescanso(p: PropsDoPainel) {
   return p.d.ativo ? <Painel {...p} /> : null;
 }
@@ -213,12 +214,11 @@ function BotaoDoSom() {
       }}
     >
       <Icone nome={ligado ? 'volume-2' : 'volume-x'} />
-      {ligado ? 'Som ligado' : 'Som desligado'}
     </button>
   );
 }
 
-function Painel({ d, children, acao, aoPular }: PropsDoPainel) {
+function Painel({ d, children, acao }: PropsDoPainel) {
   // Pacote D2 (22/11/2026): depois de salvar a série, o foco caía no corpo da página (o botão tocado some). Agora vai
   // para o descanso, que é o que tomou a tela: o leitor de tela anuncia "Descanso", e a tecla Tab segue dali.
   const ref = useRef<HTMLElement>(null);
@@ -231,31 +231,21 @@ function Painel({ d, children, acao, aoPular }: PropsDoPainel) {
       <div className="descanso-topo">
         <div className="descanso-rotulo">
           <span>{acabou ? 'Hora da próxima série' : `Descanso até ${hora.format(d.fim)}`}</span>
-          <BotaoDoSom />
+          <span className="descanso-botoes">
+            <button type="button" onClick={() => d.ajustar(15)}>
+              +15 s
+            </button>
+            <BotaoDoSom />
+          </span>
         </div>
         <span className="tclock-mini" role="timer" aria-live="off">
           {acabou ? `+${fmt(-d.resta)}` : fmt(Math.ceil(d.resta))}
         </span>
-        <div className="tbar" aria-hidden="true">
-          <i style={{ width: `${acabou ? 100 : (100 * (1 - d.resta / d.dur)).toFixed(1)}%` }} />
-        </div>
       </div>
-      {children && <div className="descanso-seguir">{children}</div>}
-      {/* os três botões ficam no lugar quando o tempo acaba (31/12/2026): antes, "+15 s" virava "Ok" embaixo do dedo */}
-      <div className="tctl">
-        <button type="button" disabled={acabou} onClick={() => d.ajustar(-15)}>
-          −15 s
-        </button>
-        <button type="button" onClick={() => d.ajustar(15)}>
-          +15 s
-        </button>
-        <button type="button" onClick={aoPular ?? d.parar}>
-          {acabou ? 'Ok' : 'Pular'}
-        </button>
-      </div>
-      {acao && <div className="descanso-acao">{acao}</div>}
-      {/* Depois da ação principal: medido em 22/11/2026, acima dela o pedido empurrava o "Série N feita" para fora da tela
-          em celular baixo (a 360 × 640, 100 px mais para baixo). Aqui o botão nunca desce (tests/e2e/aviso-descanso.spec.ts). */}
+      <div className="descanso-seguir">{children}</div>
+      <div className="descanso-acao">{acao}</div>
+      {/* Depois da ação principal: medido em 22/11/2026, acima dela o pedido empurrava o botão para fora da tela em celular
+          baixo (a 360 × 640, 100 px mais para baixo). Aqui o botão nunca desce (tests/e2e/aviso-descanso.spec.ts). */}
       {!acabou && <PedidoDeAviso />}
       {acabou && (
         <p className="sr" role="status">

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from './base';
-import { ana } from './jornada';
+import { abrirGuiaCompleto, ana } from './jornada';
 
 test('do início ao guia: troca de exercício, modo e vista', async ({ page }) => {
   // lote 3 do redesign: a boas-vindas não tem mais o atalho; o guia abre pelo endereço
@@ -29,7 +29,7 @@ test('rota direta funciona e id desconhecido volta para o primeiro exercício', 
   await expect(page).toHaveURL(/\/guia\/supino-inclinado$/);
 });
 
-test('o cinza é o padrão, o cor de pele fica em Meus dados e os desenhos de antes saíram do app', async ({ page }) => {
+test('o cinza é o padrão, o cor de pele fica em Ajustes e os desenhos de antes saíram do app', async ({ page }) => {
   await page.goto('/guia/goblet');
   // o desenho é o do motor novo, no cinza
   await expect(page.locator('.stage svg')).toHaveClass(/\bnovo\b.*\bcinza\b/);
@@ -37,21 +37,20 @@ test('o cinza é o padrão, o cor de pele fica em Meus dados e os desenhos de an
   await page.getByRole('button', { name: 'Músculos' }).click();
   await expect(page.locator('.stage svg path.b-mp').first()).toBeAttached();
 
-  // lote 5 do redesign: o estilo fica numa folha de Meus dados, com a prévia de cada desenho
+  // visual novo, parte C: o estilo fica à vista em Ajustes ("No treino"), com a prévia de cada desenho
   await page.goto('/dados');
-  await page.getByRole('button', { name: 'Estilo do Boneco' }).click();
-  // sessão de textos (16/11/2026): a folha são os dois bonecos, cada um com um nome de uma palavra embaixo
-  const folha = page.getByRole('dialog', { name: 'Estilo do Boneco' });
+  // sessão de textos (16/11/2026): os dois bonecos, cada um com um nome de uma palavra embaixo
+  const folha = page.locator('.box', { has: page.getByRole('radiogroup', { name: 'Estilo do Boneco' }) });
   const grupo = folha.getByRole('radiogroup', { name: 'Estilo do Boneco' });
   await expect(grupo.getByRole('radio', { name: 'Manequim', exact: true })).toBeChecked();
   await expect(grupo.getByRole('radio')).toHaveCount(2);
-  // à vista, só o título, o "Fechar" e os dois nomes: nenhuma frase de explicação nem descrição
+  // à vista, só o título e os dois nomes: nenhuma frase de explicação nem descrição
   await expect.poll(() => folha.evaluate((f) => {
     const anda = document.createTreeWalker(f, NodeFilter.SHOW_TEXT);
     let palavras = 0;
     for (let no = anda.nextNode(); no; no = anda.nextNode()) if (!no.parentElement!.closest('.sr, svg') && no.parentElement!.checkVisibility()) palavras += (no.textContent ?? '').trim().split(/\s+/).filter(Boolean).length;
     return palavras;
-  })).toBe(6);
+  })).toBe(5);
   await expect(grupo.getByRole('radio', { name: /Clássico|Silhueta|Boneco \(padrão\)/ })).toHaveCount(0);
   await expect(grupo.locator('svg.pele path.b-mp').first()).toBeAttached();
   await expect(grupo.locator('svg.cinza path.b-mp').first()).toBeAttached();
@@ -121,7 +120,7 @@ test('o guia tem a página principal marcada e os exercícios do catálogo como 
 test('no guia aberto pelo treino, "Senti algo" volta ao treino com a folha de segurança aberta', async ({ page }) => {
   await ana(page);
   await page.getByRole('button', { name: /^Começar o treino/ }).click();
-  await page.getByRole('link', { name: 'Ver como fazer' }).click();
+  await abrirGuiaCompleto(page);
   await expect(page).toHaveURL(/\/guia\//);
   await page.getByRole('button', { name: 'Senti algo' }).click();
   await expect(page).toHaveURL(/\/treino$/);

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from './base';
-import { abrirExercicio, abrirLista, ana, detalhesDo, folhaPronta, marcarItem, minutosPorTreino, porQueDaSugestao, pronto, sobreOPrograma, terminarTreino, triagem, triagemNenhuma, verAvisos } from './jornada';
+import { abrirExercicio, abrirLista, ana, detalhesDo, escolherPeso, esperaPeso, folhaPronta, marcarItem, minutosPorTreino, pesoDaSerie, porQueDaSugestao, pronto, sobreOPrograma, terminarTreino, triagem, triagemNenhuma, verAvisos, verOTreino } from './jornada';
 
 test('do zero ao programa em menos de 5 minutos (persona Ana)', async ({ page }) => {
   const inicio = Date.now();
@@ -33,7 +33,7 @@ test('do zero ao programa em menos de 5 minutos (persona Ana)', async ({ page })
   await expect(painel.getByRole('button', { name: /Stiff com halteres/ })).toBeVisible();
   await page.getByRole('tab', { name: 'Corpo todo A', exact: true }).click();
   folha = await abrirExercicio(page, /Agachamento goblet/);
-  await folha.getByRole('link', { name: 'Ver como fazer' }).click();
+  await folha.getByRole('link', { name: 'Ver como fazer', exact: true }).click();
   await expect(page).toHaveURL(/\/guia\/goblet\?de=programa&dia=corpo-a&ex=goblet$/);
   await expect(page.getByRole('heading', { name: 'Agachamento goblet com calcanhar elevado' })).toBeVisible();
 
@@ -51,11 +51,11 @@ test('do zero ao programa em menos de 5 minutos (persona Ana)', async ({ page })
   await expect(exercicio.locator('.selo').first()).toBeVisible();
 });
 
-test('divisão: escolhida em Meus dados, sem nada marcado, com a recomendada explicada, e a escolha vira o programa', async ({ page }) => {
+test('divisão: escolhida em Ajustes, sem nada marcado, com a recomendada explicada, e a escolha vira o programa', async ({ page }) => {
   await ana(page, { minutos: '60' });
   // Saiu do cadastro (design v2, item E): no cadastro não aparece.
   await page.goto('/dados');
-  await page.getByRole('link', { name: 'Rotina e divisão' }).click();
+  await page.getByRole('link', { name: 'Divisão e foco' }).click();
   const divisao = page.getByRole('group', { name: /Como prefere dividir/ });
   await expect(divisao).toBeVisible();
   for (const r of await divisao.getByRole('radio').all()) await expect(r).not.toBeChecked();
@@ -82,7 +82,7 @@ test('divisão sem nada para puxar: a recomendada é a de corpo todo, como o pro
   // Superior/Inferior, e o programa saía em Corpo todo 4x.
   await ana(page, { equipamentoExtra: (p) => marcarItem(p, 'Halteres fixos', false).then(() => undefined) });
   await page.goto('/dados');
-  await page.getByRole('link', { name: 'Rotina e divisão' }).click();
+  await page.getByRole('link', { name: 'Divisão e foco' }).click();
   await page.getByRole('group', { name: /Quantos dias/ }).getByLabel('4 dias').check();
   const divisao = page.getByRole('group', { name: /Como prefere dividir/ });
   await expect(divisao.locator('label', { hasText: 'Corpo todo 4x' }).getByText('Recomendada', { exact: true })).toBeVisible();
@@ -92,6 +92,28 @@ test('divisão sem nada para puxar: a recomendada é a de corpo todo, como o pro
   await page.getByRole('group', { name: /Quantos dias/ }).getByLabel('6 dias').check();
   await expect(divisao.getByText('Recomendada', { exact: true })).toHaveCount(0);
 });
+
+// 01/01/2027, no GitHub (PR 13): havia um vão de 48 px embaixo da barra; quando a rolagem chegava ao fim, a barra subia e o
+// toque em "Continuar" caía fora do botão.
+for (const [width, height] of [[206, 420], [360, 640], [412, 839]] as const)
+  test(`"Continuar" fica no mesmo lugar até o fim da rolagem (${width} px)`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Começar', exact: true }).click();
+    await triagemNenhuma(page);
+    await page.getByLabel('Menos de 6 meses').check();
+    await page.getByLabel(/^Estou treinando/).check();
+    await page.getByLabel('Sim', { exact: true }).check();
+    await expect(page.getByRole('button', { name: 'Continuar' })).toBeVisible();
+    const lugares = await page.evaluate(() => {
+      const fim = document.documentElement.scrollHeight - window.innerHeight;
+      return [fim - 120, fim - 24, fim].map((y) => {
+        window.scrollTo({ top: y, behavior: 'instant' });
+        return Math.round(document.querySelector('.acao-fixa button')!.getBoundingClientRect().top);
+      });
+    });
+    expect(new Set(lugares).size, `o botão andou: ${lugares.join(', ')}`).toBe(1);
+  });
 
 test('triagem com "sim" bloqueia, e confirmar a liberação desbloqueia', async ({ page }) => {
   await page.goto('/');
@@ -275,10 +297,10 @@ for (const lugar of ['Academia completa', 'Condomínio com multifuncional', 'Cas
     await page.getByRole('button', { name: lugar }).click();
     await page.getByRole('button', { name: 'Gerar meu programa' }).click();
     // o programa sai na hora: nenhuma folha de detalhe, nenhum "falta pouco"
-    await expect(page.getByRole('heading', { name: 'Seu treino', exact: true })).toBeVisible();
+    await verOTreino(page);
     const { toques, caracteres } = await contagem();
     expect(caracteres).toBe(0);
-    // Começar, "Não, nenhuma", 3 no nível, Continuar, 3 dias, 45 min, Pernas, Glúteos, Continuar, o lugar e "Gerar": 13
+    // Começar, "Não, nenhuma", 3 no nível, Continuar, 3 dias, 45 min, Pernas, Glúteos, Continuar, o lugar, "Gerar" e "Ver o treino de hoje": 14
     expect(toques).toBeLessThanOrEqual(15);
   });
 
@@ -287,8 +309,10 @@ test('"Nunca treinei" não pergunta da pausa nem da técnica, chega ao programa 
   await ateOEquipamento(page, 'nunca');
   await page.getByRole('button', { name: 'Condomínio com multifuncional' }).click();
   await page.getByRole('button', { name: 'Gerar meu programa' }).click();
-  await expect(page.getByRole('heading', { name: 'Seu treino', exact: true })).toBeVisible();
+  // visual novo, parte C (01/01/2027): o programa fica pronto com os mesmos 11 toques; "Ver o treino de hoje" é o 12º
+  await expect(page.getByRole('heading', { name: 'Seu treino está pronto' })).toBeVisible();
   expect((await contagem()).toques).toBeLessThanOrEqual(11);
+  await verOTreino(page);
   // nenhum exercício com 1 série (a volta de pausa dava "1 ×" a quem nunca tinha treinado)
   const series = await page.locator('.treino-lista li, [role="tabpanel"] li').allTextContents();
   expect(series.length).toBeGreaterThan(0);
@@ -306,18 +330,22 @@ test('kit típico de casa: o programa diz que supôs o kit, e "Meus pesos são o
   await ateOEquipamento(page, 'treina');
   await page.getByRole('button', { name: 'Casa com halteres e elásticos' }).click();
   await page.getByRole('button', { name: 'Gerar meu programa' }).click();
-  await expect(page.getByRole('heading', { name: 'Seu treino', exact: true })).toBeVisible();
+  await verOTreino(page);
   const linha = page.locator('.aviso-linha');
   await expect(linha).toContainText('Montado para um kit típico de casa.');
   await linha.getByRole('button', { name: 'Ajustar', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Editar: Meu local' })).toBeVisible();
-  await expect(page.getByRole('region', { name: /^Marcados \(2\)/ })).toContainText('Halteres fixos');
+  await expect(page.getByRole('button', { name: 'Marcados (2)' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('list', { name: 'Marcados' })).toContainText('Halteres fixos');
   await page.goto('/programa');
   await page.getByRole('button', { name: /^Começar/ }).click();
-  // a lista de cargas é a do kit (2 a 10 kg, de 2 em 2), com as saídas no fim ("Outro peso…" desde 26/11/2026)
-  const carga = page.getByLabel('Carga', { exact: true });
-  await expect(carga.locator('option')).toHaveText(['Escolha', '2 kg', '4 kg', '6 kg', '8 kg', '10 kg', 'Outro peso…', 'Meus pesos são outros…']);
-  await carga.selectOption({ label: 'Meus pesos são outros…' });
+  // a estante é a do kit (2 a 10 kg, de 2 em 2), com as saídas embaixo
+  const pesos = page.getByRole('group', { name: 'Pesos' }).getByRole('button');
+  await pesoDaSerie(page).click();
+  await folhaPronta(page);
+  await expect(pesos).toHaveText(['2 kg', '4 kg', '6 kg', '8 kg', '10 kg']);
+  await expect(page.getByRole('button', { name: 'Digitar outro peso' })).toBeVisible();
+  await page.getByRole('button', { name: 'Meus pesos são outros' }).click();
   const folha = page.getByRole('dialog', { name: 'Seus halteres' });
   await folhaPronta(page);
   await expect(folha).toContainText('O app supôs halteres até 10 kg.');
@@ -325,36 +353,40 @@ test('kit típico de casa: o programa diz que supôs o kit, e "Meus pesos são o
   await folha.getByLabel('16 kg', { exact: true }).check();
   await folha.getByRole('button', { name: 'Guardar' }).click();
   await expect(folha).toHaveCount(0);
-  await expect(carga.locator('option')).toHaveText(['Escolha', '2 kg', '4 kg', '6 kg', '8 kg', '10 kg', '12 kg', '14 kg', '16 kg', 'Outro peso…', 'Meus pesos são outros…']);
+  await pesoDaSerie(page).click();
+  await expect(pesos).toHaveText(['2 kg', '4 kg', '6 kg', '8 kg', '10 kg', '12 kg', '14 kg', '16 kg']);
   // a correção ficou no local: o programa deixa de dizer "kit típico", e a lista de cargas continua a nova depois de recarregar
   await page.reload();
-  await expect(page.getByLabel('Carga', { exact: true }).locator('option')).toHaveCount(11);
+  await pesoDaSerie(page).click();
+  await expect(pesos).toHaveCount(8);
+  await page.keyboard.press('Escape');
   await terminarTreino(page);
   await page.goto('/programa');
   await expect(page.getByText('Montado para um kit típico')).toHaveCount(0);
 });
 
 // Peso livre (pedido do Gustavo, 26/11/2026; progressao.incremento.halteres): a lista de halteres "de 2 em 2" não tinha 9,
-// e nada passava do mais pesado. Agora "Outro peso…" aceita qualquer valor, e ele entra na lista.
-test('"Outro peso…" registra qualquer carga, fora do passo e acima do mais pesado da lista', async ({ page }) => {
+// e nada passava do mais pesado. "Digitar outro peso" aceita qualquer valor, e ele entra na lista.
+test('"Digitar outro peso" registra qualquer carga, fora do passo e acima do mais pesado da lista', async ({ page }) => {
   await ateOEquipamento(page, 'treina');
   await page.getByRole('button', { name: 'Casa com halteres e elásticos' }).click();
   await page.getByRole('button', { name: 'Gerar meu programa' }).click();
+  await verOTreino(page);
   await page.getByRole('button', { name: /^Começar/ }).click();
-  const carga = page.getByLabel('Carga', { exact: true });
-  for (const [digitado, kg] of [['9', '9 kg'], ['35', '35 kg'], ['22.5', '22,5 kg']] as const) {
-    await carga.selectOption({ label: 'Outro peso…' });
-    const folha = page.getByRole('dialog', { name: 'Carga' });
+  const folha = page.getByRole('dialog', { name: 'Qual peso?' });
+  for (const [digitado, kg] of [['9', '9'], ['35', '35'], ['22.5', '22,5']] as const) {
+    await pesoDaSerie(page).click();
     await folhaPronta(page);
+    await folha.getByRole('button', { name: 'Digitar outro peso' }).click();
     await folha.getByLabel('Carga usada').fill(digitado);
     await folha.getByRole('button', { name: 'Pronto' }).click();
     await expect(folha).toHaveCount(0);
-    // o número aparece no seletor, como uma opção da lista, e fica escolhido
-    await expect(carga.locator('option:checked')).toHaveText(kg);
+    await esperaPeso(page, kg);
   }
-  // o menos anda a partir do valor digitado, para o peso da lista logo abaixo
-  await page.getByRole('button', { name: 'Menos carga' }).click();
-  await expect(carga.locator('option:checked')).toHaveText('10 kg');
+  // o peso digitado entra na estante, no lugar dele, e vem marcado
+  await pesoDaSerie(page).click();
+  await expect(folha.getByRole('group', { name: 'Pesos' }).getByRole('button')).toHaveText(['2 kg', '4 kg', '6 kg', '8 kg', '10 kg', '22,5 kg']);
+  await expect(folha.getByRole('button', { name: '22,5 kg' })).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('atalho "academia completa": nada vem marcado, o toque marca o conjunto e os detalhes vêm com valores típicos', async ({ page }) => {
@@ -370,7 +402,7 @@ test('atalho "academia completa": nada vem marcado, o toque marca o conjunto e o
   await expect(page.locator('.supos')).toContainText(/\d+ itens marcados/);
   // a Ana já tinha itens, então a lista já vem aberta (no cadastro novo, "Conferir os N itens ›" abre)
   await abrirLista(page);
-  const marcados = page.getByRole('region', { name: /^Marcados/ });
+  const marcados = page.getByRole('list', { name: 'Marcados' });
   await expect(marcados).toContainText('Leg press');
   // O que a Ana já tinha marcado continua marcado.
   await expect(marcados).toContainText('Halteres fixos');
@@ -386,11 +418,11 @@ test('atalho "academia completa": nada vem marcado, o toque marca o conjunto e o
   await pronto(page);
   await expect((await detalhesDo(page, 'Banco regulável')).getByRole('group', { name: /O banco também declina/ }).getByLabel('Não')).toBeChecked();
   await pronto(page);
-  // "Tirar" desmarca na hora
-  await page.getByRole('button', { name: 'Tirar Leg press' }).click();
-  await expect(marcados).not.toContainText('Leg press');
+  // tocar de novo desmarca na hora
+  await marcarItem(page, 'Leg press', false);
+  await expect(marcados.getByLabel('Leg press', { exact: true })).not.toBeChecked();
   await page.getByRole('button', { name: 'Gerar meu programa' }).click();
-  await expect(page.getByRole('heading', { name: 'Seu treino', exact: true })).toBeVisible();
+  await verOTreino(page);
 });
 
 test('academia completa: a menor anilha fica em "Meus locais", e no treino a carga por anilha aceita qualquer valor digitado', async ({ page }) => {
@@ -398,7 +430,7 @@ test('academia completa: a menor anilha fica em "Meus locais", e no treino a car
   await page.getByRole('button', { name: 'Academia completa' }).click();
   await expect(page.getByRole('group', { name: 'Qual a menor anilha?' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Gerar meu programa' }).click();
-  await expect(page.getByRole('heading', { name: 'Seu treino', exact: true })).toBeVisible();
+  await verOTreino(page);
   // em "Meus locais" a pergunta continua, sem resposta marcada
   await page.goto('/locais/local-1');
   const anilha = page.getByRole('group', { name: 'Qual a menor anilha?' });
@@ -408,18 +440,18 @@ test('academia completa: a menor anilha fica em "Meus locais", e no treino a car
   await page.goto('/programa');
   await page.getByRole('button', { name: /^Começar/ }).click();
   await expect(page.getByRole('heading', { name: 'Leg press' })).toBeVisible();
-  const livre = page.getByRole('button', { name: 'Digitar o total de anilhas' });
-  await expect(livre).toContainText('—');
-  await livre.click();
-  const folha = page.getByRole('dialog', { name: 'Carga' });
+  await expect(pesoDaSerie(page)).toHaveAccessibleName(/escolher o peso/);
+  await pesoDaSerie(page).click();
+  const folha = page.getByRole('dialog', { name: 'Qual peso?' });
   await folhaPronta(page);
+  await folha.getByRole('button', { name: 'Digitar outro peso' }).click();
   await folha.getByLabel('Total de anilhas, somando os dois lados').fill('15');
   await folha.getByRole('button', { name: 'Pronto' }).click();
   await expect(folha).toHaveCount(0);
-  await expect(livre).toContainText('15 kg');
-  // o mais põe um par da menor anilha (2 kg de cada lado)
-  await page.getByRole('button', { name: 'Mais um par de anilhas' }).click();
-  await expect(livre).toContainText('19 kg');
+  await esperaPeso(page, '15');
+  // a estante anda de par em par da menor anilha (2 kg de cada lado)
+  await escolherPeso(page, '16');
+  await esperaPeso(page, '16');
 });
 
 test('lote 3: a busca acha o item pelo nome em qualquer categoria, e o detalhe que falta abre sozinho ao gerar', async ({ page }) => {
@@ -436,7 +468,7 @@ test('lote 3: a busca acha o item pelo nome em qualquer categoria, e o detalhe q
   await polia.getByRole('button', { name: 'Fechar' }).click();
   await page.getByRole('button', { name: 'Gerar meu programa' }).click();
   await expect(page.getByRole('dialog', { name: 'Polia simples' })).toBeVisible();
-  await expect(page.getByRole('region', { name: /^Marcados/ }).getByText('falta completar')).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Marcados' }).getByText('falta completar')).toBeVisible();
   // lote M1: ela já tinha fechado esta folha sem responder, então o campo diz o que falta
   await expect(page.getByRole('dialog', { name: 'Polia simples' }).locator('.erro')).toHaveText('Diga onde fica a polia (no alto, embaixo ou regulável).');
 });
@@ -464,9 +496,9 @@ test('o erro do detalhe só aparece no campo que a pessoa mexeu ou tentou fechar
   await expect(page.getByRole('alert')).toHaveCount(0);
   await folha.getByRole('button', { name: 'Pronto' }).click();
   await expect(folha).toHaveCount(0);
-  await expect(page.getByRole('region', { name: /^Marcados/ }).getByText('falta completar')).toHaveCount(0);
+  await expect(page.getByRole('list', { name: 'Marcados' }).getByText('falta completar')).toHaveCount(0);
   await page.getByRole('button', { name: 'Gerar meu programa' }).click();
-  await expect(page.getByRole('heading', { name: 'Seu treino', exact: true })).toBeVisible();
+  await verOTreino(page);
 });
 
 test('escolher uma opção calculada gera o programa de novo com o novo perfil', async ({ page }) => {
@@ -507,11 +539,11 @@ test('recarregar a página mantém perfil, inventário e programa', async ({ pag
   await expect(page).toHaveURL(/\/programa$/);
   // E as respostas continuam nas telas do perfil.
   await page.goto('/comecar/inventario');
-  await expect(page.getByRole('region', { name: /^Marcados/ })).toContainText('Halteres fixos');
+  await expect(page.getByRole('list', { name: 'Marcados' })).toContainText('Halteres fixos');
   await expect((await detalhesDo(page, 'Halteres fixos')).getByRole('group', { name: 'O mais pesado' }).getByLabel('12 kg', { exact: true })).toBeChecked();
 });
 
-test('Meus dados mostra a versão do app e a data da publicação', async ({ page }) => {
+test('Ajustes mostra a versão do app e a data da publicação', async ({ page }) => {
   // R3: para a pessoa conferir se o celular já está com a versão nova.
   await page.goto('/dados');
   await expect(page.getByText(/^Versão ([0-9a-f]{7}|local) · \d{2}\/\d{2}\/\d{4}$/)).toBeVisible();
@@ -520,7 +552,7 @@ test('Meus dados mostra a versão do app e a data da publicação', async ({ pag
 test('exportar, apagar e importar devolve o mesmo estado', async ({ page }) => {
   await ana(page);
   const programa = await page.locator('main').innerText();
-  await page.getByRole('link', { name: 'Meus dados' }).click();
+  await page.getByRole('link', { name: 'Ajustes' }).click();
 
   // lote 5 do redesign: guardar, trazer e apagar abrem em folhas
   await page.getByRole('button', { name: 'Guardar uma cópia' }).click();
@@ -582,7 +614,7 @@ test('equipamento por toque: anilhas com contador e valor fora da lista em "Outr
   await expect(detalhes.getByLabel('Quantidade de anilhas de 5 kg')).toHaveText('4');
   await pronto(page);
   await page.getByRole('button', { name: 'Gerar meu programa' }).click();
-  await expect(page.getByRole('heading', { name: 'Seu treino', exact: true })).toBeVisible();
+  await verOTreino(page);
   await page.goto('/comecar/inventario');
   await detalhesDo(page, 'Halteres de montar');
   await expect(page.getByLabel('Peso de cada manopla: outro valor')).toHaveValue('1.8');
@@ -616,24 +648,22 @@ test('catálogo do R0c: equipamento novo sem desenho, estações do multifuncion
   const cartao = await abrirExercicio(page, /Agachamento no hack/);
   await expect(cartao.getByText('Montagem segura')).toBeVisible();
   await expect(cartao.getByText(/solte a trava de segurança/)).toBeVisible();
-  // sessão de textos (16/11/2026): as alternativas ficam a um toque, todas de uma vez (antes: 3 à vista e "ver mais")
-  await expect(cartao.locator('summary', { hasText: /^Alternativas \(\d+\)$/ })).toBeVisible();
-  await expect(cartao.getByText(/^Ver mais \d+ opç/)).toHaveCount(0);
+  // as alternativas ficam à vista, e um toque troca (01/01/2027)
+  await expect(cartao.locator('.opcoes-de-troca li > button').first()).toBeVisible();
   await cartao.getByRole('button', { name: 'Fechar' }).click();
   // A extensora vem da estação do multifuncional (no dia B).
   await page.getByRole('tab', { name: 'Corpo todo B', exact: true }).click();
   await expect(painel.getByRole('button', { name: /Cadeira extensora/ })).toBeVisible();
 });
 
-test('lote 3: "algo a evitar" fica em Meus dados e gera o programa de novo sem o exercício escolhido', async ({ page }) => {
+test('lote 3: "o que evitar" fica em Ajustes e gera o programa de novo sem o exercício escolhido', async ({ page }) => {
   await ana(page);
   // Pacote 2 (15/11/2026): o exercício a evitar é o goblet, que está no programa da Ana (antes, o búlgaro, que saiu dele:
   // com o búlgaro, a última verificação passaria sem provar nada).
   await expect(page.getByRole('tabpanel').getByRole('button', { name: /Agachamento goblet com calcanhar elevado/ })).toHaveCount(1);
-  await page.getByRole('navigation', { name: 'Seções' }).getByRole('link', { name: 'Meus dados' }).click();
-  await page.getByRole('link', { name: 'Algo a evitar' }).click();
-  await expect(page.getByRole('heading', { name: 'Algo a evitar' })).toBeVisible();
-  await page.getByText('Exercícios a evitar', { exact: true }).click();
+  await page.getByRole('navigation', { name: 'Seções' }).getByRole('link', { name: 'Ajustes' }).click();
+  await page.getByRole('link', { name: 'O que evitar' }).click();
+  await expect(page.getByRole('heading', { name: 'O que evitar' })).toBeVisible();
   await page.getByLabel('Agachamento goblet com calcanhar elevado', { exact: true }).check();
   await page.getByRole('button', { name: 'Salvar e gerar o programa' }).click();
   await expect(page.getByRole('heading', { name: 'Seu treino', exact: true })).toBeVisible();

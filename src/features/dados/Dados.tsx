@@ -1,6 +1,9 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { POR_ID } from '../../domain/biblioteca';
 import { textoUltimaCopia } from '../../domain/dados';
+import { NOME_GRUPO } from '../../domain/gerador';
+import { NOME_CURTO } from '../onboarding/inventarioForm';
 import type { Estado } from '../../storage/esquema';
 import { lerCopia, type CopiaLida } from '../../storage/arquivo';
 import { consultarPersistencia, lerBruto, lerIlegivel } from '../../storage/idb';
@@ -11,27 +14,34 @@ import { agoraIso, useApp } from '../app/estado';
 import { apagarLocal, apagarTodosLocais, dataCurta, gravarLocal, lerLocal, LOCAL } from '../app/local';
 import { AvisarProblema, TextoAvisoCurto, TextoFotoCurto } from '../app/privacidade';
 import { AVISO_CHAVE, avisoDisponivel, desligarAviso, estadoDoAviso, ligarAviso } from '../treino/aviso';
+import { aplicarTema, definirTema, useTema } from '../app/cor';
 import { Icone } from '../app/icones';
 import { NavInferior, PorQue, Titulo, Topo } from '../app/ui';
 import { Folha } from '../app/Folha';
 import { EscolhaEstiloBoneco } from './EstiloBoneco';
-import { apagarEstiloBoneco, useEstiloBoneco } from '../app/estiloBoneco';
+import { definir3d } from '../app/boneco3d';
+import { apagarEstiloBoneco } from '../app/estiloBoneco';
 
-// Meus dados: exportar e importar em JSON, apagar tudo e refazer a triagem. Nada sai do aparelho sem a pessoa.
+// Ajustes: exportar e importar em JSON, apagar tudo e refazer a triagem. Nada sai do aparelho sem a pessoa.
 // R5c: a data da última cópia (dados.copia), o aviso quando o navegador nega o armazenamento persistente
 // (dados.persistente), a autorização da foto (privacidade.foto), os termos e o "Avisar um problema".
-// Lote 5 do redesign: 3 grupos de linhas (Programa, Cópia de segurança, Saúde e privacidade) e "Apagar todos os dados"
-// por último, confirmado num diálogo.
+// Visual novo, parte C (01/01/2027): o plano em blocos no alto, e embaixo "No treino", "Meus dados" e "Saúde e ajuda".
+// "Apagar todos os dados" continua por último, confirmado num diálogo.
+const CORES = [
+  ['light', 'Claras'],
+  ['dark', 'Escuras'],
+  ['', 'Do celular'],
+] as const;
 const OBJETIVO = { cutting: 'Manter o músculo enquanto perco peso', forca: 'Ficar mais forte', saude: 'Saúde e disposição', hipertrofia: 'Ganhar músculo' } as const;
 export function Dados() {
   const { estado, carregado, persistente, erroCarga, cargaFalhou, substituir, limpar } = useApp();
   const navigate = useNavigate();
-  const estilo = useEstiloBoneco();
   const arquivo = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState('');
   const [erro, setErro] = useState('');
-  // lote 5 do redesign: cópia, estilo e apagar abrem em folhas; apagar é o único diálogo de confirmação
-  const [folha, setFolha] = useState<'estilo' | 'guardar' | 'trazer' | 'foto' | 'aviso' | 'apagar' | null>(null);
+  // lote 5 do redesign: a cópia e o apagar abrem em folhas; apagar é o único diálogo de confirmação
+  const tema = useTema();
+  const [folha, setFolha] = useState<'guardar' | 'trazer' | 'foto' | 'aviso' | 'apagar' | null>(null);
   const [aviso, setAviso] = useState(estadoDoAviso);
   const [nomeArquivo, setNomeArquivo] = useState('');
   const [copiaLida, setCopiaLida] = useState<CopiaLida | null>(null);
@@ -142,8 +152,10 @@ export function Dados() {
   const apagar = async () => {
     await limpar();
     apagarTodosLocais();
+    aplicarTema();
     void desligarAviso(); // o endereço de aviso deste aparelho também some
     apagarEstiloBoneco();
+    definir3d(true);
     setFolha(null);
     // a abertura diz que apagou (pacote D2): antes a pessoa caía nela sem nenhuma palavra sobre o que aconteceu
     navigate('/', { state: { apagou: true } });
@@ -151,42 +163,31 @@ export function Dados() {
 
   const r = estado.rotina;
   const locais = estado.locais ?? [];
-  const evitando = (estado.restricoes?.evitarExercicios.length ?? 0) + (estado.restricoes?.evitarEquipamentos.length ?? 0);
+  const evitando = [...(estado.restricoes?.evitarEquipamentos ?? []).map((i) => NOME_CURTO[i]), ...(estado.restricoes?.evitarExercicios ?? []).map((i) => POR_ID[i]?.nome ?? i)];
   const erroNaPagina = erro && folha !== 'trazer';
 
   return (
-    <div className={estado.programa ? 'wrap app com-nav' : 'wrap app'}>
-      <Topo direita={estado.programa ? undefined : <Link to="/">Início</Link>} />
+    <div className={estado.programa ? 'wrap app com-nav ajustes' : 'wrap app ajustes'} data-cor="peito">
+      {!estado.programa && <Topo direita={<Link to="/">Início</Link>} />}
       <main className="conteudo dados">
-        <AvisoSalvar />
-        <Titulo>Meus dados</Titulo>
-        <p className="ajuda">
-          Tudo fica guardado só neste aparelho.{' '}
-          {/* o texto da foto, com o selo dele (a regra e a fonte), vem inteiro de privacidade.tsx */}
-          <PorQue essencial regras={[]} titulo="O que sai deste aparelho" rotulo="o que sai daqui">
-            <p>
-              <TextoFotoCurto />
-            </p>
-            {AVISO_CHAVE && (
-              <p>
-                <TextoAvisoCurto />
-              </p>
-            )}
-          </PorQue>
-        </p>
-        {guardaPermanente === false && (
-          <div className="warnbox" role="note">
-            <p>
-              <b>Este navegador pode apagar seus dados.</b> Guarde uma cópia.{' '}
-              <PorQue essencial regras={['dados.persistente']} titulo="O navegador e os seus dados">
-                <p>
-                  Este navegador não garantiu guardar seus dados de forma permanente: ele pode apagá-los se faltar espaço. Instalar o app na
-                  tela inicial ajuda; exportar uma cópia protege.
-                </p>
-              </PorQue>
-            </p>
+        {r ? (
+          <div className="alto-do-plano">
+            <Titulo>Meu plano</Titulo>
+            <ul className="blocos" aria-label="Meu plano">
+              <Bloco para="/comecar/rotina?de=dados" valor={`${r.diasSemana} dias`} titulo="por semana" desenho={<DesenhoDias dias={r.diasSemana} />} />
+              <Bloco para="/comecar/rotina?de=dados&foco=minutos" valor={`${r.minutosSessao} min`} titulo="por treino" desenho={<DesenhoMinutos minutos={r.minutosSessao} />} />
+              <Bloco para="/comecar/rotina?de=dados&foco=objetivo" valor={OBJETIVO[r.objetivo ?? 'hipertrofia']} titulo="Objetivo" desenho={<DesenhoAlvo />} />
+              {locais.length > 0 && <Bloco para="/locais" valor={locais.map((l) => l.nome).join(', ')} titulo="Meus locais" desenho={<Icone nome="map-pin" />} />}
+              {estado.programa && (
+                <Bloco para="/comecar/rotina?de=dados&foco=divisao" valor="Divisão e foco" titulo={[estado.programa.programa.divisao, ...r.prioridades.map((g) => NOME_GRUPO[g])].join(', ')} largo />
+              )}
+              {estado.programa && <Bloco para="/comecar/restricoes" valor="O que evitar" titulo={evitando.length ? resumoDoQueEvita(evitando) : 'Nada marcado'} largo />}
+            </ul>
           </div>
+        ) : (
+          <Titulo>Ajustes</Titulo>
         )}
+        <AvisoSalvar />
         {erroCarga && (
           <div className="caixa-erro" role="alert">
             {erroCarga}
@@ -209,56 +210,81 @@ export function Dados() {
           </div>
         )}
 
-        <GrupoLinhas rotulo="Programa">
-            {r && (
-              <LinhaDados para="/comecar/rotina?de=dados" titulo="Rotina e divisão">
-                {r.diasSemana} × {r.minutosSessao} min{estado.programa ? ` · ${estado.programa.programa.divisao}` : ''}
+        <Grupo rotulo="No treino">
+          {avisoDisponivel() && (
+            <ul className="linhas-dados">
+              <LinhaDados aoTocar={() => setFolha('aviso')} titulo="Aviso do descanso">
+                {aviso === 'ligado' ? 'Ligado' : 'Desligado'}
               </LinhaDados>
-            )}
-            {r && (
-              <LinhaDados para="/comecar/rotina?de=dados&foco=objetivo" titulo="Objetivo">
-                {OBJETIVO[r.objetivo ?? 'hipertrofia']}
-              </LinhaDados>
-            )}
-            {estado.programa && (
-              <LinhaDados para="/comecar/restricoes" titulo="Algo a evitar">
-                {evitando ? `${evitando} ${evitando === 1 ? 'marcado' : 'marcados'}` : 'Nada marcado'}
-              </LinhaDados>
-            )}
-            {locais.length > 0 && (
-              <LinhaDados para="/locais" titulo="Meus locais">
-                {locais.map((l) => l.nome).join(', ')}
-              </LinhaDados>
-            )}
+            </ul>
+          )}
+          <fieldset className="campo cores-da-tela">
+            <legend>Cores da tela</legend>
+            <div className="escolha-junta">
+              {CORES.map(([t, nome]) => (
+                <label key={t}>
+                  <input type="radio" name="cores" checked={tema === t} onChange={() => definirTema(t)} />
+                  <span>{nome}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <EscolhaEstiloBoneco />
+        </Grupo>
+
+        <Grupo rotulo="Meus dados">
+          <p>
+            <b>Tudo fica guardado só neste aparelho.</b>{' '}
+            {/* o texto da foto, com o selo dele (a regra e a fonte), vem inteiro de privacidade.tsx */}
+            <PorQue essencial regras={[]} titulo="O que sai deste aparelho" rotulo="o que sai daqui">
+              <p>
+                <TextoFotoCurto />
+              </p>
+              {AVISO_CHAVE && (
+                <p>
+                  <TextoAvisoCurto />
+                </p>
+              )}
+            </PorQue>
+          </p>
+          {guardaPermanente === false && (
+            <div className="warnbox" role="note">
+              <p>
+                <b>Este navegador pode apagar seus dados.</b> Guarde uma cópia.{' '}
+                <PorQue essencial regras={['dados.persistente']} titulo="O navegador e os seus dados">
+                  <p>
+                    Este navegador não garantiu guardar seus dados de forma permanente: ele pode apagá-los se faltar espaço. Instalar o app na
+                    tela inicial ajuda; exportar uma cópia protege.
+                  </p>
+                </PorQue>
+              </p>
+            </div>
+          )}
+          <p className="ajuda">Última cópia: {textoUltimaCopia(ultimaCopia || undefined, agoraIso())}</p>
+          <div className="dois-botoes">
+            <button type="button" className="btn sec" aria-haspopup="dialog" onClick={() => setFolha('guardar')}>
+              Guardar uma cópia
+            </button>
+            <button type="button" className="btn sec" aria-haspopup="dialog" onClick={() => setFolha('trazer')}>
+              Trazer uma cópia
+            </button>
+          </div>
+        </Grupo>
+
+        <Grupo rotulo="Saúde e ajuda">
+          <ul className="linhas-dados">
+            <LinhaDados para="/comecar/triagem" titulo="Refazer as perguntas de saúde" />
             <LinhaDados para="/entenda" titulo="Entenda o treino">
               O porquê e as fontes
             </LinhaDados>
-            <LinhaDados aoTocar={() => setFolha('estilo')} titulo="Estilo do Boneco">
-              {estilo === 'pele' ? 'Pessoa' : 'Manequim'}
-            </LinhaDados>
-          </GrupoLinhas>
-
-        <GrupoLinhas rotulo="Cópia de segurança">
-          <LinhaDados aoTocar={() => setFolha('guardar')} titulo="Guardar uma cópia">
-            Última cópia: {textoUltimaCopia(ultimaCopia || undefined, agoraIso())}
-          </LinhaDados>
-          <LinhaDados aoTocar={() => setFolha('trazer')} titulo="Trazer uma cópia" />
-        </GrupoLinhas>
-
-        <GrupoLinhas rotulo="Saúde e privacidade">
-          <LinhaDados para="/comecar/triagem" titulo="Refazer a triagem" />
-          {fotoEm && (
-            <LinhaDados aoTocar={() => setFolha('foto')} titulo="Foto do equipamento">
-              Autorizada em {dataCurta(fotoEm)}
-            </LinhaDados>
-          )}
-          {avisoDisponivel() && (
-            <LinhaDados aoTocar={() => setFolha('aviso')} titulo="Aviso do descanso">
-              {aviso === 'ligado' ? 'Ligado' : 'Desligado'}
-            </LinhaDados>
-          )}
-          <LinhaDados para="/termos" titulo="Termos de uso e privacidade" />
-        </GrupoLinhas>
+            {fotoEm && (
+              <LinhaDados aoTocar={() => setFolha('foto')} titulo="Foto do equipamento">
+                Autorizada em {dataCurta(fotoEm)}
+              </LinhaDados>
+            )}
+            <LinhaDados para="/termos" titulo="Termos de uso e privacidade" />
+          </ul>
+        </Grupo>
 
         <AvisarProblema />
 
@@ -270,11 +296,6 @@ export function Dados() {
           Versão {__VERSAO__} · {new Date(__DATA_BUILD__).toLocaleDateString('pt-BR')}
         </p>
 
-        {folha === 'estilo' && (
-          <Folha titulo="Estilo do Boneco" aoFechar={() => setFolha(null)}>
-            <EscolhaEstiloBoneco />
-          </Folha>
-        )}
         {folha === 'guardar' && (
           <Folha titulo="Guardar uma cópia" aoFechar={() => setFolha(null)}>
             <p>
@@ -442,18 +463,57 @@ function emTreinos(e: Estado): string {
   return `${n === 0 ? 'nenhum treino' : n === 1 ? '1 treino' : `${n} treinos`}${e.sessaoAtual ? ' e 1 em andamento' : ''}`;
 }
 
-/** Um grupo de linhas com rótulo (lote 5 do redesign; agente 4, seção 4.11): linhas de 56 px, a 2ª linha explica. */
-function GrupoLinhas({ rotulo, children }: { rotulo: string; children: ReactNode }) {
+/** Um assunto de Ajustes: o título e uma caixa com o que se muda ali. */
+function Grupo({ rotulo, children }: { rotulo: string; children: ReactNode }) {
   const id = useId();
   return (
     <section className="grupo-dados" aria-labelledby={id}>
-      <h2 id={id} className="rotulo">
+      <h2 id={id} className="secao">
         {rotulo}
       </h2>
-      <ul className="linhas-dados">{children}</ul>
+      <div className="caixa-dados">{children}</div>
     </section>
   );
 }
+
+/** Um bloco do plano: o que vale hoje, em letra grande, e um toque para mudar. */
+function Bloco({ para, valor, titulo, desenho, largo }: { para: string; valor: string; titulo: string; desenho?: ReactNode; largo?: boolean }) {
+  return (
+    <li className={largo ? 'largo' : undefined}>
+      <Link to={para}>
+        {desenho && <span className="bloco-desenho">{desenho}</span>}
+        <span>
+          <b>{valor}</b> <small>{titulo}</small>
+        </span>
+        <Icone nome={largo ? 'chevron-right' : 'pencil'} />
+      </Link>
+    </li>
+  );
+}
+
+const resumoDoQueEvita = (nomes: string[]) => nomes.slice(0, 2).join(', ') + (nomes.length > 2 ? ` e mais ${nomes.length - 2}` : '');
+
+/** Sete traços, um por dia; os cheios são quantos a pessoa treina, não quais. */
+const DesenhoDias = ({ dias }: { dias: number }) => (
+  <svg viewBox="0 0 74 28" aria-hidden="true">
+    {Array.from({ length: 7 }, (_, i) => (
+      <rect key={i} x={i * 11} width="8" height="28" rx="3" className={i < dias ? 'cheio' : undefined} />
+    ))}
+  </svg>
+);
+/** Uma volta é uma hora; acima disso o anel fica inteiro. */
+const DesenhoMinutos = ({ minutos }: { minutos: number }) => (
+  <svg viewBox="0 0 44 44" aria-hidden="true">
+    <circle cx="22" cy="22" r="17" className="anel" />
+    <circle cx="22" cy="22" r="17" className="anel cheio" pathLength="60" strokeDasharray={`${Math.min(60, minutos)} 60`} transform="rotate(-90 22 22)" />
+  </svg>
+);
+const DesenhoAlvo = () => (
+  <svg viewBox="0 0 44 44" aria-hidden="true">
+    <circle cx="22" cy="22" r="18" className="alvo" />
+    <circle cx="22" cy="22" r="8" className="alvo" />
+  </svg>
+);
 
 function LinhaDados({ titulo, children, para, aoTocar }: { titulo: string; children?: ReactNode; para?: string; aoTocar?: () => void }) {
   const corpo = (

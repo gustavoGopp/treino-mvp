@@ -22,7 +22,7 @@ export function Locais() {
   const locais = estado.locais ?? [];
   return (
     <div className="wrap app com-nav">
-      <Topo voltar={{ para: '/dados', rotulo: 'Meus dados' }} />
+      <Topo voltar={{ para: '/dados', rotulo: 'Ajustes' }} />
       <main className="conteudo">
         <Titulo>Meus locais</Titulo>
         <p role="status" className="status">

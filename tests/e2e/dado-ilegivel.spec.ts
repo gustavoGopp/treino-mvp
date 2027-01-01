@@ -2,7 +2,7 @@ import { expect, test, type Page } from './base';
 
 // Dado guardado que o app não consegue ler (formato inválido): o app abre vazio e avisa. Antes, o primeiro toque que
 // salvava algo trocava o dado antigo pelo estado vazio, e o histórico sumia. Agora o dado antigo é guardado à parte
-// antes do primeiro salvar, e "Meus dados" deixa exportá-lo.
+// antes do primeiro salvar, e "Ajustes" deixa exportá-lo.
 const ILEGIVEL = { versao: 7, historico: 'isto não é uma lista', marca: 'dado-antigo' };
 
 async function guardado(page: Page, chave: string): Promise<unknown> {
@@ -37,7 +37,7 @@ test('dado ilegível não é apagado pelo primeiro salvar: fica guardado à part
   }, ILEGIVEL);
 
   await page.goto('/');
-  await expect(page.getByRole('alert')).toContainText('Meus dados');
+  await expect(page.getByRole('alert')).toContainText('Ajustes');
   // antes de qualquer toque, o dado antigo segue na chave principal e já pode ser exportado
   await page.goto('/dados');
   const exportar = page.getByRole('button', { name: 'Exportar esses dados' });
@@ -52,7 +52,7 @@ test('dado ilegível não é apagado pelo primeiro salvar: fica guardado à part
   await expect.poll(() => guardado(page, 'estado-ilegivel')).toMatchObject({ marca: 'dado-antigo' });
   await expect.poll(async () => ((await guardado(page, 'estado')) as { avisoAceitoEm?: string } | undefined)?.avisoAceitoEm).toBeTruthy();
 
-  // e continua exportável em Meus dados
+  // e continua exportável em Ajustes
   await page.goto('/dados');
   const [depois] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Exportar esses dados' }).click()]);
   expect(Buffer.concat(await (await depois.createReadStream()).toArray()).toString('utf8')).toContain('dado-antigo');

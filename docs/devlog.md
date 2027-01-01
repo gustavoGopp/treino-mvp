@@ -2863,3 +2863,58 @@ A nota de dor, as quedas do drop set e a marca de "acertando o peso" ficam na s�
 **Decisões.** Nenhum treino antigo muda sem a pessoa dizer quais números eram quilo. O passo de 5 kg é escolha do projeto, sem estudo. A versão nova do app entra só fora do treino, e espera a tela assentar: pedida na hora, a troca falhava em 1 de cada 5 testes.
 
 **Rascunho de post.** "O campo pedia o número da placa. A pessoa anotava quilo. Com dor, o app baixava de 45 para 44 e achava que tinha ajudado. O defeito não estava na conta, estava na pergunta."
+
+
+---
+
+## O visual novo, parte A: o treino (01/01/2027)
+
+**De onde veio.** O Gustavo recusou quatro mudanças suaves de visual e achou cinco protótipos criativos, mas pouco práticos. O sexto, a "Ficha de treino", foi aprovado depois de cinco versões. Esta parte leva ao app o início, a série, o descanso, a dupla e o fim (`revisoes/visual-novo`).
+
+**O que mudou para quem usa.** Cada grupo muscular tem uma cor. O peso e as repetições são dois números grandes, e um toque abre todas as opções. "Quantas ainda conseguiria?" passou para o descanso. Antes de começar, dá para trocar um exercício, fazer primeiro ou não fazer hoje. No treino, a lista inteira fica a um toque, e o aparelho ocupado vai para o fim dela. Dá para escolher cores claras ou escuras.
+
+![As telas do treino no celular](revisoes/visual-novo/feito-celular.png)
+
+**Decisões.** Os textos de saúde não mudaram uma palavra, nem o formato dos dados. A cor nunca é o único sinal. O Boneco continua o mesmo, num componente fácil de trocar pela versão 3D.
+
+**Rascunho de post.** "Mostrei cinco visuais criativos. Nota dez, e nenhum servia para quem está com o halter na mão. O que foi para o app responde a três perguntas: qual exercício, quanto pegar, como mudar."
+
+---
+
+## A pessoa em 3D (01/01/2027)
+
+**De onde veio.** O Gustavo não queria mais animação no estilo antigo e pediu a melhor versão possível. Depois de três protótipos, escolheu a pessoa em 3D com o músculo aceso, e os 171 exercícios passaram por seis revisores e uma conferência por medida (`animacao-3d.md`, `revisoes/boneco-3d`).
+
+**O que mudou para quem usa.** A série, o guia e as listas mostram uma pessoa em 3D, que gira com o dedo. Em "Músculos", o corpo aparece por dentro, com o músculo do exercício aceso. Quem preferir o Boneco escolhe em "Meus dados".
+
+![A pessoa em 3D no celular](revisoes/boneco-3d/feito-celular.png)
+
+**Decisões.** O movimento continua saindo do motor de regras: o 3D só o veste. Tudo é calculado antes, e o celular só mistura posições vizinhas. Onde o 3D não roda, fica o desenho de antes.
+
+**Rascunho de post.** "Troquei o boneco do meu app por uma pessoa em 3D. O teste mais simples foi o que mais ajudou: em 58 exercícios, a aba de erros mostrava o movimento certo. Bonito e errado passa fácil pelo olho; por um teste, não."
+
+---
+
+## O visual novo, parte B: a semana e o progresso (01/01/2027)
+
+**De onde veio.** Segunda parte da "Ficha de treino". O Gustavo achou sem graça a semana que só empilhava barras, e aprovou o corpo que enche de cor (`revisoes/visual-novo`).
+
+**O que mudou para quem usa.** A semana é um corpo de frente e de costas: cada série enche o músculo, até a meta. Um toque no dia ou no músculo explica o que foi feito e o que falta. A evolução mostra os últimos treinos em degraus. A aba "Exercícios" reúne os 171, com busca.
+
+![A semana, a evolução e os exercícios no celular](revisoes/visual-novo/feito-parte-b.png)
+
+**Decisões.** Nenhuma conta mudou: é o mesmo número de séries, desenhado. Os números continuam escritos, porque cor sozinha não informa todo mundo.
+
+**Rascunho de post.** "A tela da semana tinha dez barras, e ninguém lê dez barras. Virou um corpo que enche de cor. Em um segundo, dá para ver que faltou ombro."
+
+## O visual novo, parte C: o cadastro e os ajustes (01/01/2027)
+
+**De onde veio.** Última parte da "Ficha de treino". O Gustavo disse que a tela "Eu" estava básica e difícil de navegar (`revisoes/visual-novo`).
+
+**O que mudou para quem usa.** O cadastro pergunta uma coisa por vez, com botões grandes, e termina em "Seu treino está pronto", com o corpo que o programa trabalha. "Meus dados" virou "Ajustes": cada bloco já mostra a escolha de hoje e abre direto na pergunta. "O que evitar" ganhou desenho.
+
+![O cadastro, os ajustes e o que evitar no celular](revisoes/visual-novo/feito-parte-c.png)
+
+**Decisões.** Nenhuma regra e nenhuma pergunta de saúde mudou.
+
+**Rascunho de post.** "A tela de ajustes escondia as respostas: era preciso abrir cada linha para lembrar o que você tinha escolhido. Agora a resposta é o botão."

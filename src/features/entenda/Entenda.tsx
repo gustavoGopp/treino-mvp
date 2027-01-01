@@ -20,7 +20,7 @@ import { hojeDoEstado, opcoesDaCarga } from '../treino/acoes';
 
 // "Entenda o treino" (sessão de textos, 16/11/2026; decisão do Gustavo: "quero bem menos que isso"). As telas ficam só
 // com o que se usa para treinar; a explicação de cada coisa, o nível de evidência e as fontes moram aqui, num lugar só
-// (Meus dados → Entenda o treino). É a única página em que o selo e o "por quê?" aparecem (<Explicacoes>).
+// (Ajustes → Entenda o treino). É a única página em que o selo e o "por quê?" aparecem (<Explicacoes>).
 // O que veio para cá: "Como ler o seu treino" e "Sobre o programa" (do início), "Por que este exercício" (da folha do
 // exercício), o motivo da carga sugerida (do treino e do fim do treino), a mensagem da semana e da volta, os "por quê?"
 // do cadastro, o texto de segurança do guia e, no fim, todas as regras do app com as fontes.
@@ -132,7 +132,7 @@ export function Entenda() {
   const linhas = programa ? (Object.entries(programa.metas) as [Musculo, number][]).map(([m, meta]) => ({ m, meta, v: programa.volumeSemanal[m] ?? 0 })) : [];
   return (
     <div className={programa ? 'wrap app com-nav' : 'wrap app'}>
-      <Topo voltar={{ para: '/dados', rotulo: 'Meus dados' }} />
+      <Topo voltar={{ para: '/dados', rotulo: 'Ajustes' }} />
       <main className="conteudo entenda">
         <Titulo>Entenda o treino</Titulo>
         <Explicacoes>
@@ -304,9 +304,9 @@ export function Entenda() {
                   indireta vale meia. {semana?.metaPrescrita ? 'Nesta semana, a meta é o que o programa prescreveu para ela.' : 'A meta é a do seu programa.'}
                 </Frase>
                 <Frase regra="acompanhamento.semana">
-                  A barra é o que foi feito; o traço tracejado é a meta. Cheio: na meta · médio: crescendo ({VOLUME.minimoEficazPiso} séries ou mais) ·
-                  claro: mantendo · vazio: ainda sem treino na semana. A semana conta os treinos de qualquer local.
-                </Frase>
+                  O músculo enche de cor até a meta. Com {VOLUME.minimoEficazPiso} séries ou mais, dá para crescer; com menos, dá para manter. A semana
+                  conta os treinos de qualquer local.
+                  </Frase>
                 <Frase regra="deload.semana-leve">
                   A semana leve é sugerida quando o treino pesa demais ou para de progredir; é opcional e serve para descansar, não para crescer.
                 </Frase>
@@ -374,7 +374,7 @@ export function Entenda() {
               </Frase>
               <Frase regra="dados.copia">
                 Os dados ficam só neste aparelho, e o navegador pode apagá-los. A cópia exportada tem tudo o que está aqui e pode ser importada
-                depois, em “Meus dados”.
+                depois, em “Ajustes”.
               </Frase>
               <Frase regra="dados.persistente">
                 O app pede ao navegador para não apagar os dados por falta de espaço; o navegador decide e pode negar. Instalar o app ajuda;

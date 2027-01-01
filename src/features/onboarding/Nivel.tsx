@@ -72,8 +72,8 @@ export function Nivel() {
   };
 
   return (
-    <Passo id="nivel" titulo="Experiência">
-      <form onSubmit={enviar} noValidate className="form">
+    <Passo id="nivel" titulo="Experiência" tituloSoLeitor>
+      <form onSubmit={enviar} noValidate className="form perguntas">
         {tentou && <Erros erros={erros} />}
         <Escolha
           nome="tempo"

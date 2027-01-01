@@ -51,7 +51,7 @@ export function AvisoInstalar() {
         <li>Toque em “Adicionar à Tela de Início”.</li>
         <li>Abra o app pelo ícone novo.</li>
       </ol>
-      <p className="ajuda">Já tem treinos aqui? Exporte uma cópia antes, em “Meus dados”.</p>
+      <p className="ajuda">Já tem treinos aqui? Exporte uma cópia antes, em “Ajustes”.</p>
       <button
         type="button"
         className="btn sec pequeno"

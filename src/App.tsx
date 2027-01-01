@@ -22,6 +22,8 @@ const Treino = tela(() => import('./features/treino/Treino'), 'Treino');
 const Resumo = tela(() => import('./features/treino/Resumo'), 'Resumo');
 const Semana = tela(() => import('./features/acompanhamento/Semana'), 'Semana');
 const Evolucao = tela(() => import('./features/acompanhamento/Evolucao'), 'Evolucao');
+const Exercicios = tela(() => import('./features/exercicios/Exercicios'), 'Exercicios');
+const Pronto = tela(() => import('./features/onboarding/Pronto'), 'Pronto');
 const Dados = tela(() => import('./features/dados/Dados'), 'Dados');
 const Guia = tela(() => import('./features/guia/Guia'), 'Guia');
 const Termos = tela(() => import('./features/termos/Termos'), 'Termos');
@@ -59,6 +61,7 @@ export function App() {
             <Route path="/comecar/rotina" element={<Rotina />} />
             <Route path="/comecar/inventario" element={<Inventario />} />
             <Route path="/comecar/restricoes" element={<Restricoes />} />
+            <Route path="/pronto" element={<Pronto />} />
             <Route path="/programa" element={<Programa />} />
             <Route path="/locais" element={<Locais />} />
             <Route path="/locais/:id" element={<EditarLocal />} />
@@ -66,6 +69,7 @@ export function App() {
             <Route path="/treino/fim" element={<Resumo />} />
             <Route path="/semana" element={<Semana />} />
             <Route path="/evolucao/:exId" element={<Evolucao />} />
+            <Route path="/exercicios" element={<Exercicios />} />
             <Route path="/dados" element={<Dados />} />
             <Route path="/guia" element={<Navigate to="/guia/supino-inclinado" replace />} />
             <Route path="/guia/:id" element={<GuiaComLimite />} />

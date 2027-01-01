@@ -6,7 +6,7 @@ import { Folha } from '../app/Folha';
 import { AvisoInstalar, AvisoSalvar } from '../app/avisos';
 import { TextoFotoCurto } from '../app/privacidade';
 import { Icone } from '../app/icones';
-import { PorQue, Titulo, Topo } from '../app/ui';
+import { PorQue, Titulo } from '../app/ui';
 
 // O Boneco da abertura é baixado à parte, depois que a tela aparece: fora do pacote inicial, que a tela do programa
 // também baixa (tests/e2e/orcamento.spec.ts; medido em 22/11/2026, com ele dentro o programa passava do limite por 9 bytes).
@@ -26,7 +26,7 @@ export function BoasVindas() {
   const { estado, carregado, erroCarga, atualizar } = useApp();
   const navigate = useNavigate();
   const [privacidade, setPrivacidade] = useState(false);
-  // quem acabou de apagar tudo em "Meus dados" chega aqui: a tela diz que apagou (pacote D2, 22/11/2026)
+  // quem acabou de apagar tudo em "Ajustes" chega aqui: a tela diz que apagou (pacote D2, 22/11/2026)
   const apagou = !!(useLocation().state as { apagou?: boolean } | null)?.apagou;
   if (!carregado) return null;
   if (estado.programa && !primeiroPassoPendente(estado)) return <Navigate to="/programa" replace />;
@@ -37,22 +37,22 @@ export function BoasVindas() {
   };
 
   return (
-    <div className="wrap app">
-      <Topo direita={<Link to="/dados">Meus dados</Link>} />
+    <div className="wrap app tela-boas" data-cor="peito">
       <main className="conteudo boas">
-        {/* o Boneco ao lado do título: ele é alto e estreito, e assim não tira altura do aviso, que fica inteiro à vista */}
+        {/* visual novo, parte C: o alto verde com o Boneco ocupa a altura que sobrar; o aviso e o "Começar" vêm primeiro */}
         <div className="boas-topo">
+          <Link to="/dados">Ajustes</Link>
           {cabeOBoneco() && (
             <Suspense fallback={<div className="boneco-abertura stage esperando" />}>
               <BonecoAbertura />
             </Suspense>
           )}
-          <Titulo>Treine onde estiver, com o que tiver</Titulo>
         </div>
+        <Titulo>Treine onde estiver, com o que tiver</Titulo>
         <p className="lede">{O_QUE_RECEBE}</p>
         {erroCarga && (
           <div className="caixa-erro" role="alert">
-            {erroCarga} Em <Link to="/dados">Meus dados</Link> você pode importar um backup.
+            {erroCarga} Em <Link to="/dados">Ajustes</Link> você pode importar um backup.
           </div>
         )}
         <AvisoSalvar />
@@ -86,7 +86,7 @@ export function BoasVindas() {
           <Folha titulo="Seus dados ficam no aparelho" aoFechar={() => setPrivacidade(false)}>
             <p>
               O seu perfil, as respostas de saúde, o programa e os treinos ficam guardados só neste aparelho. <TextoFotoCurto /> Você pode
-              exportar ou apagar tudo quando quiser em “Meus dados”.
+              exportar ou apagar tudo quando quiser em “Ajustes”.
             </p>
           </Folha>
         )}

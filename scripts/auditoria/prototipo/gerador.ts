@@ -593,7 +593,7 @@ function fechar(programa: Programa, triagem: ResultadoTriagem): Resultado {
         }
       : {
           regraId: r('selecao.dia-sem-principal'),
-          texto: 'Com o seu equipamento e o que você pediu para evitar, nenhum exercício é possível, e o app não monta o programa. Revise "Algo a evitar" ou o equipamento.',
+          texto: 'Com o seu equipamento e o que você pediu para evitar, nenhum exercício é possível, e o app não monta o programa. Revise "O que evitar" ou o equipamento.',
         },
   };
 }
@@ -901,7 +901,7 @@ function montarPrograma(perfil: Perfil, inventarioOriginal: Inventario, triagem:
       // Nem o abdominal: o dia fica sem exercício e sai do programa (`fechar`). Antes, o texto dizia "só o abdominal".
       avisos.push({
         regraId: r('selecao.dia-sem-principal'),
-        texto: `${d.dia.nome}: ${causa}, nenhum exercício é possível neste dia, e ele sai do programa. ${semCausa ? 'Revise "Algo a evitar" ou o equipamento.' : 'Quando a dor baixar, atualize a nota na triagem e o dia volta.'}`,
+        texto: `${d.dia.nome}: ${causa}, nenhum exercício é possível neste dia, e ele sai do programa. ${semCausa ? 'Revise "O que evitar" ou o equipamento.' : 'Quando a dor baixar, atualize a nota na triagem e o dia volta.'}`,
       });
     else if (soCore)
       avisos.push({

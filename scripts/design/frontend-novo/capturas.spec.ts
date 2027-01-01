@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { folhaPronta, maisOpcoes, marcarItem, minutosPorTreino, pronto, terminarTreino, triagemNenhuma } from '../../../tests/e2e/jornada';
+import { folhaPronta, escolherPeso, listaDoTreino, seguirDoDescanso, marcarItem, minutosPorTreino, pronto, terminarTreino, triagemNenhuma, verOTreino } from '../../../tests/e2e/jornada';
 
 // Fotografa o app de hoje, tela por tela, com a persona fictícia Ana (tests/personas): iniciante, halteres fixos de 1 a
 // 12 kg e banco reto, 3 x 45 min, prioridade pernas e glúteos. Cada projeto do playwright.config.ts é um tamanho e um
@@ -154,7 +154,7 @@ test('o app de hoje, tela por tela, com a Ana', async ({ page }, info) => {
   await page.getByRole('button', { name: 'Gerar meu programa' }).click();
 
   // ---- início ----
-  await expect(page.getByRole('heading', { name: 'Seu treino', exact: true })).toBeVisible();
+  await verOTreino(page);
   await foto('06-inicio', { acao: /^Começar o treino/, inteira: true });
   await passo('início, folha do exercício', async () => {
     // sem o apoio dos testes (que abre os blocos para conferi-los): a foto é da folha como ela abre
@@ -173,7 +173,7 @@ test('o app de hoje, tela por tela, com a Ana', async ({ page }, info) => {
   // ---- treino ----
   await page.getByRole('button', { name: /^Começar o treino/ }).click();
   await expect(page).toHaveURL(/\/treino$/);
-  await foto('08-treino-serie-vazia', { acao: /^Série feita/, inteira: true });
+  await foto('08-treino-serie-vazia', { acao: 'Fiz a série', inteira: true });
   await passo('treino, guia', async () => {
     await page.getByRole('link', { name: 'Ver como fazer' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
@@ -186,11 +186,10 @@ test('o app de hoje, tela por tela, com a Ana', async ({ page }, info) => {
     await page.goBack();
     await expect(page).toHaveURL(/\/treino$/);
   });
-  await page.getByLabel('Carga', { exact: true }).selectOption({ index: 3 });
+  await escolherPeso(page, { index: 3 });
   await page.getByRole('button', { name: 'Mais uma repetição' }).click();
-  await page.getByRole('radio', { name: '2', exact: true }).check();
-  await foto('08b-treino-serie-preenchida', { acao: /^Série feita/ });
-  await page.getByRole('button', { name: /^Série feita/ }).click();
+  await foto('08b-treino-serie-preenchida', { acao: 'Fiz a série' });
+  await page.getByRole('button', { name: 'Fiz a série' }).click();
   await expect(page.getByRole('region', { name: 'Descanso' })).toBeVisible();
   await foto('09-treino-descanso', { acao: /^Série \d feita/, inteira: true });
   await passo('treino, senti algo', async () => {
@@ -201,14 +200,14 @@ test('o app de hoje, tela por tela, com a Ana', async ({ page }, info) => {
     await page.waitForTimeout(300);
   });
   await passo('treino, mais opções', async () => {
-    await maisOpcoes(page);
+    await listaDoTreino(page);
     await foto('11-treino-mais-opcoes');
     await fecharFolha();
   });
   // frontend novo: no descanso o registro sai da tela; "Mudar" volta aos números da série, com o descanso numa faixa
   await passo('treino, a série durante o descanso', async () => {
     await page.getByRole('button', { name: 'Mudar' }).click();
-    await foto('09b-treino-serie-com-descanso', { acao: /^Série feita/ });
+    await foto('09b-treino-serie-com-descanso', { acao: 'Fiz a série' });
   });
   await passo('treino, por quê', async () => {
     await page.getByRole('button', { name: 'por quê?' }).first().click();
@@ -219,7 +218,7 @@ test('o app de hoje, tela por tela, com a Ana', async ({ page }, info) => {
   // os outros exercícios do dia, para pegar o cartão de texto (exercício sem animação) quando houver
   await passo('treino, os outros exercícios', async () => {
     for (let i = 2; i <= 7; i++) {
-      const folha = await maisOpcoes(page);
+      const folha = await listaDoTreino(page);
       const proximo = folha.getByRole('button', { name: 'Próximo', exact: true });
       if (!(await proximo.count()) || !(await proximo.isEnabled())) {
         await fecharFolha();
@@ -227,22 +226,22 @@ test('o app de hoje, tela por tela, com a Ana', async ({ page }, info) => {
       }
       await proximo.click();
       await page.waitForTimeout(400);
-      await foto(`08c-treino-exercicio-${i}`, { acao: /^Série feita/ });
+      await foto(`08c-treino-exercicio-${i}`, { acao: 'Fiz a série' });
       if (i === 2) {
         // o fim do descanso: o relógio passa de zero e a tela inverte (os 2 min saem do relógio do navegador)
         const voltar = page.getByRole('button', { name: /^(Descanso|Hora da próxima série)/ });
         if (await voltar.count()) {
           await voltar.click();
           // no fim do descanso os ±15 s saem da tela: toca até o rótulo virar "Hora da próxima série"
-          for (let k = 0; k < 12 && !(await page.locator('.descanso-topo').getByText('Hora da próxima série').isVisible()); k++) await page.getByRole('button', { name: '−15 s' }).click();
+          await page.waitForTimeout(100_000); // o descanso não encurta mais: espera o fim
           await foto('09c-treino-hora-da-proxima-serie');
-          await page.getByRole('button', { name: 'Ok' }).click();
+          await seguirDoDescanso(page).click();
         }
       }
     }
   });
   await passo('treino, terminar', async () => {
-    await (await maisOpcoes(page)).getByRole('button', { name: 'Terminar o treino agora' }).click();
+    await (await listaDoTreino(page)).getByRole('button', { name: 'Terminar o treino agora' }).click();
     await folhaPronta(page);
     await foto('11c-treino-terminar');
     await fecharFolha();

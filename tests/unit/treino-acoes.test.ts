@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { gerarPrograma } from '../../src/domain/gerador';
-import { alternativasDeHoje, gravarSintoma, anotarDor, apagarUltimoTreino, comDor, corrigirSerie, descartarSessao, desfazerSerie, iniciarSessao, interromperExercicio, registrarSerie, semSerie, terminarSessao, trocarExercicio, desfazerTroca } from '../../src/features/treino/acoes';
+import { iniciarSessao } from '../../src/features/treino/acoes';
+import { alternativasDeHoje, gravarSintoma, anotarDor, apagarUltimoTreino, comDor, corrigirSerie, descartarSessao, desfazerSerie, interromperExercicio, registrarSerie, semSerie, terminarSessao, trocarExercicio, desfazerTroca } from '../../src/features/treino/durante';
 import { sugestaoDoExercicio } from '../../src/domain/sessao';
 import { estadoSchema, VERSAO_ESTADO, type Estado } from '../../src/storage/esquema';
 import { PERSONAS } from '../personas';

@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
-import { abrirExercicio, abrirLista, abrirTrocar, ana, detalhesDo, entenda, folhaPronta, maisOpcoes, marcarItem, minutosPorTreino, terminarTreino, triagem, triagemNenhuma, verAvisos } from '../../tests/e2e/jornada';
+import { abrirExercicio, abrirLista, abrirTrocar, ana, detalhesDo, entenda, folhaPronta, escolherPeso, listaDoTreino, pesoSeFaltar, seguirDoDescanso, marcarItem, minutosPorTreino, terminarTreino, triagem, triagemNenhuma, verAvisos, verOTreino } from '../../tests/e2e/jornada';
 import { comHistorico, estadoDaPersona, estadoGuardado, Roteiro, semear, type Fluxo, type SessaoSemeada } from './colher';
 
 // Inventário dos textos do app (16/11/2026): percorre o app inteiro e grava todo texto que cada tela, folha, bloco que
@@ -33,7 +33,7 @@ const nomeDeArquivo = (s: string) =>
 /** Envia o formulário da tela sem o botão (que só aparece com as respostas dadas): é como as mensagens de "falta" são vistas. */
 const forcarEnvio = (page: Page) => page.locator('main form').evaluate((f: HTMLFormElement) => f.requestSubmit());
 // Sessão de textos (16/11/2026, decisão do Gustavo): o selo de evidência e o "por quê?" saíram das telas e moram em
-// "Entenda o treino" (Meus dados). Os passos que abriam uma folha de selo ou de "por quê?" numa tela só rodam se o alvo
+// "Entenda o treino" (Ajustes). Os passos que abriam uma folha de selo ou de "por quê?" numa tela só rodam se o alvo
 // ainda existir nela; as telas que mudaram de lugar guardam o nome de antes, para a comparação com a medida de 16/11.
 const haNaTela = async (alvo: Locator) => (await alvo.count()) > 0;
 /** O botão do cartão de texto do exercício sem animação: "Como fazer" (até 16/11/2026, "Como fazer: dicas e erros"). */
@@ -267,13 +267,13 @@ roteiro('cadastro-ana', 10, 'cadastro', 'ana', async (r, page) => {
     }
   });
   await r.passo('equipamento, um detalhe só por completar', async () => {
-    for (const item of COM_DETALHES.filter((x) => x !== 'Polia simples')) await page.getByRole('button', { name: `Tirar ${item}` }).click();
+    for (const item of COM_DETALHES.filter((x) => x !== 'Polia simples')) await marcarItem(page, item, false);
     await page.getByRole('button', { name: 'Gerar meu programa' }).click();
     await folhaPronta(page);
     await r.fecharFolha();
     await page.evaluate(() => window.scrollTo(0, 0));
     await r.foto('equipamento-erro-um-detalhe', { titulo: 'Equipamento: "Há 1 detalhe para completar."', comoChegar: 'Equipamento → só a polia simples marcada, sem dizer onde ela fica → "Gerar meu programa".', tipo: 'erro' });
-    await page.getByRole('button', { name: 'Tirar Polia simples' }).click();
+    await marcarItem(page, 'Polia simples', false);
   });
   await r.passo('equipamento, os números dos halteres', async () => {
     const outro = async (legenda: string, valor: string) => {
@@ -304,7 +304,7 @@ roteiro('cadastro-ana', 10, 'cadastro', 'ana', async (r, page) => {
       await outro('O mais pesado', '9');
       await outro('De quanto em quanto', '5');
     });
-    await page.getByRole('button', { name: 'Tirar Halteres fixos' }).click();
+    await marcarItem(page, 'Halteres fixos', false);
   });
   // os atalhos de lugar, a partir do formulário vazio (nada foi salvo ainda)
   await page.reload();
@@ -321,7 +321,7 @@ roteiro('cadastro-ana', 10, 'cadastro', 'ana', async (r, page) => {
   await r.passo('equipamento, a lista da academia completa', async () => {
     await page.getByRole('button', { name: 'Academia completa' }).click();
     await page.getByRole('button', { name: /^Conferir os \d+ itens/ }).click();
-    await expect(page.getByRole('region', { name: /^Marcados/ })).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Marcados' })).toBeVisible();
     await r.foto('equipamento-item-por-item-academia', { titulo: 'Equipamento: item por item, com os itens da "Academia completa" marcados', comoChegar: 'Equipamento → "Academia completa" → "Conferir os N itens ›".' });
     // sessão de textos (16/11/2026): a explicação da menor anilha e a regra ficam atrás de "para que serve"
     await folhaSeHouver(r, 'equipamento-folha-selo-da-menor-anilha', page.getByRole('region', { name: 'Detalhes: Anilhas das máquinas e barras' }).getByRole('button', { name: 'para que serve' }), {
@@ -343,7 +343,7 @@ roteiro('cadastro-ana', 10, 'cadastro', 'ana', async (r, page) => {
   await marcarItem(page, 'Banco reto');
   await r.foto('equipamento-item-por-item', { titulo: 'Equipamento: item por item, com os 2 itens da Ana marcados', comoChegar: 'Equipamento → "Item por item" → Halteres fixos (1 a 12 kg) e Banco reto.' });
   await page.getByRole('button', { name: 'Gerar meu programa' }).click();
-  await expect(page.getByRole('heading', { name: 'Seu treino', exact: true })).toBeVisible();
+  await verOTreino(page);
 });
 
 // ====================================================================================================================
@@ -359,7 +359,7 @@ async function sobreOPrograma(r: Roteiro, sufixo: string, quem: string, umPorVez
     const folha = await entenda(page, 'O seu programa');
     // "Como está o seu programa" chega num pedaço à parte
     await expect(folha.getByText(/^(Está bom|Dá para melhorar)/)).toBeVisible();
-    await r.foto(`sobre-o-programa${sufixo}`, { titulo: `"Entenda o treino" → "O seu programa" como abre (${quem}; até 16/11, a folha "Sobre o programa")`, comoChegar: 'Meus dados → "Entenda o treino" → "O seu programa".', tipo: 'bloco aberto' });
+    await r.foto(`sobre-o-programa${sufixo}`, { titulo: `"Entenda o treino" → "O seu programa" como abre (${quem}; até 16/11, a folha "Sobre o programa")`, comoChegar: 'Ajustes → "Entenda o treino" → "O seu programa".', tipo: 'bloco aberto' });
     const blocos = folha.locator('summary:not(:scope > summary)');
     const quantos = await blocos.count();
     for (let i = 0; i < quantos; i++) {
@@ -422,7 +422,7 @@ roteiro('inicio-ana', 10, 'inicio', 'ana', async (r, page) => {
   });
   await r.passo('entenda, como ler o treino (era do início)', async () => {
     const comoLer = await entenda(page, 'Como ler o treino');
-    await r.foto('como-ler-aberto', { titulo: '"Entenda o treino", com "Como ler o treino" aberto (até 16/11, um bloco do início)', comoChegar: 'Meus dados → "Entenda o treino" → "Como ler o treino".', tipo: 'bloco aberto' });
+    await r.foto('como-ler-aberto', { titulo: '"Entenda o treino", com "Como ler o treino" aberto (até 16/11, um bloco do início)', comoChegar: 'Ajustes → "Entenda o treino" → "Como ler o treino".', tipo: 'bloco aberto' });
     await folhaDoSelo(r, 'como-ler-folha-selo', comoLer.locator('button.selo').first(), { titulo: 'Folha "De onde vem isto" (o selo de "Carga", em "Como ler o treino")', comoChegar: '"Entenda o treino" → "Como ler o treino" → toque no selo de "Carga".' });
     await page.goto('/programa');
     await inicioPronto(page);
@@ -474,7 +474,7 @@ roteiro('inicio-ana-versoes', 20, 'inicio', 'ana', async (r, page) => {
     await page.locator('main > details > summary', { hasText: 'O seu programa' }).click();
     const sobre = page.locator('main > details[open]');
     await sobre.getByRole('button', { name: 'Ver ajustes possíveis' }).scrollIntoViewIfNeeded();
-    await r.foto('sobre-o-programa-ver-ajustes', { titulo: '"Entenda o treino" → "O seu programa", com "Ver ajustes possíveis" (até 16/11, no fim da folha "Sobre o programa")', comoChegar: 'Início → "Ver" → "Manter…" → Meus dados → "Entenda o treino" → "O seu programa".', tipo: 'bloco aberto' });
+    await r.foto('sobre-o-programa-ver-ajustes', { titulo: '"Entenda o treino" → "O seu programa", com "Ver ajustes possíveis" (até 16/11, no fim da folha "Sobre o programa")', comoChegar: 'Início → "Ver" → "Manter…" → Ajustes → "Entenda o treino" → "O seu programa".', tipo: 'bloco aberto' });
     await sobre.getByRole('button', { name: 'Ver ajustes possíveis' }).click();
     await inicioPronto(page);
     await verAvisos(page);
@@ -525,7 +525,7 @@ roteiro('inicio-ana-saude', 30, 'inicio', 'ana + saúde', async (r, page) => {
   await r.passo('refazer a triagem com resposta que pausa', async () => {
     await page.goto('/comecar/triagem');
     await expect(page.getByRole('heading', { name: 'Quais valem para você?' })).toBeVisible();
-    await r.foto('refazer-a-triagem-com-sim', { titulo: 'Refazer a triagem (quem tinha um "sim": abre em "Quais valem", com as marcas, as regiões e as notas)', comoChegar: 'Meus dados → "Refazer a triagem".', fluxo: 'dados-e-locais' });
+    await r.foto('refazer-a-triagem-com-sim', { titulo: 'Refazer a triagem (quem tinha um "sim": abre em "Quais valem", com as marcas, as regiões e as notas)', comoChegar: 'Ajustes → "Refazer a triagem".', fluxo: 'dados-e-locais' });
     await page.locator('label.opcao', { hasText: 'coração' }).first().getByRole('checkbox').check();
     await page.getByRole('button', { name: 'Continuar' }).click();
     await folhaPronta(page);
@@ -606,7 +606,7 @@ const comecarTreino = async (page: Page) => {
 const nomeDoExercicio = async (page: Page) => (await page.locator('h1.titulo').innerText()).trim();
 /** Vai ao exercício seguinte pelo "⋯"; devolve false se não há próximo. */
 async function proximo(r: Roteiro): Promise<boolean> {
-  const folha = await maisOpcoes(r.page);
+  const folha = await listaDoTreino(r.page);
   const botao = folha.getByRole('button', { name: 'Próximo', exact: true });
   if (!(await botao.isEnabled())) {
     await r.fecharFolha();
@@ -616,23 +616,17 @@ async function proximo(r: Roteiro): Promise<boolean> {
   await r.page.waitForTimeout(400);
   return true;
 }
-/** Preenche o que falta da série aberta (a carga e a reserva) sem registrar. */
+/** Preenche o que falta da série aberta (a carga) sem registrar. */
 async function preencherSerie(page: Page, indiceDaCarga = 3) {
   const registro = page.getByRole('region', { name: /^Série \d/ });
   await expect(registro).toBeVisible();
-  const carga = page.getByLabel('Carga', { exact: true });
-  const mais = registro.getByRole('button', { name: /^(Mais carga|Próxima placa|Mais anilha de cada lado|Mais contrapeso)/ }).first();
-  if ((await carga.count()) && (await carga.evaluate((e) => e.tagName === 'SELECT'))) {
-    if (!(await carga.inputValue())) await carga.selectOption({ index: indiceDaCarga });
-  } else if ((await mais.count()) && (await registro.locator('.carga-valor').first().innerText()).trim() === '—') await mais.click();
-  const rir = registro.getByRole('radio', { name: '2', exact: true });
-  if (!(await rir.isChecked())) await rir.check();
+  await pesoSeFaltar(page, { index: indiceDaCarga });
 }
 async function serieFeita(page: Page, { pular = true } = {}) {
   await preencherSerie(page);
-  await page.getByRole('region', { name: /^Série \d/ }).getByRole('button', { name: /^Série feita/ }).click();
+  await page.getByRole('region', { name: /^Série \d/ }).getByRole('button', { name: 'Fiz a série' }).click();
   if (pular) {
-    const b = page.getByRole('region', { name: 'Descanso' }).getByRole('button', { name: /^(Pular|Ok)$/ });
+    const b = page.getByRole('region', { name: 'Descanso' }).locator('.descanso-acao').getByRole('button');
     if (await b.isVisible().catch(() => false)) await b.click();
   }
 }
@@ -671,18 +665,16 @@ roteiro('treino-ana', 10, 'treino', 'ana', async (r, page) => {
     await r.fecharFolha();
   });
   await r.passo('treino, o que falta na série', async () => {
-    await page.getByRole('radio', { name: '2', exact: true }).check();
     await r.foto('serie-falta-a-carga', { titulo: 'Treino: série com a reserva e sem a carga ("Falta escolher a carga.")', comoChegar: 'Treino → marcar a reserva sem escolher a carga.', tipo: 'erro' });
     await page.reload();
     await expect(page.getByRole('region', { name: /^Série \d/ })).toBeVisible();
-    await page.getByLabel('Carga', { exact: true }).selectOption({ index: 3 });
+    await escolherPeso(page, { index: 3 });
     await r.foto('serie-falta-a-reserva', { titulo: 'Treino: série com a carga e sem a reserva ("Falta dizer quantas ainda conseguiria.")', comoChegar: 'Treino → escolher a carga sem marcar a reserva.', tipo: 'erro' });
   });
-  await page.getByLabel('Carga', { exact: true }).selectOption({ index: 3 });
+  await escolherPeso(page, { index: 3 });
   await page.getByRole('button', { name: 'Mais uma repetição' }).click();
-  await page.getByRole('radio', { name: '2', exact: true }).check();
   await r.foto('serie-preenchida', { titulo: 'Treino: 1ª série preenchida', comoChegar: 'Treino → escolher a carga, +1 repetição e a reserva 2.' });
-  await page.getByRole('button', { name: /^Série feita/ }).click();
+  await page.getByRole('button', { name: 'Fiz a série' }).click();
   await expect(page.getByRole('region', { name: 'Descanso' })).toBeVisible();
   await r.foto('descanso', { titulo: 'Treino: descanso depois da 1ª série (com "Série 1 salva · Desfazer")', comoChegar: 'Treino → "Série feita".' });
   await r.passo('treino, senti algo', async () => {
@@ -694,7 +686,7 @@ roteiro('treino-ana', 10, 'treino', 'ana', async (r, page) => {
     await page.waitForTimeout(300);
   });
   await r.passo('treino, mais opções', async () => {
-    await maisOpcoes(page);
+    await listaDoTreino(page);
     await r.foto('folha-mais-opcoes', { titulo: 'Folha "Mais opções" (com uma série feita)', comoChegar: 'Treino → "⋯".', tipo: 'folha' });
     await r.fecharFolha();
   });
@@ -732,15 +724,15 @@ roteiro('treino-ana', 10, 'treino', 'ana', async (r, page) => {
         const voltar = page.getByRole('button', { name: /^(Descanso|Hora da próxima série)/ });
         if (await voltar.count()) {
           await voltar.click();
-          for (let k = 0; k < 12 && !(await page.locator('.descanso-topo').getByText('Hora da próxima série').isVisible()); k++) await page.getByRole('button', { name: '−15 s' }).click();
+          await page.waitForTimeout(100_000); // o descanso não encurta mais: espera o fim
           await r.foto('hora-da-proxima-serie', { titulo: 'Treino: fim do descanso, com a tela invertida ("Hora da próxima série")', comoChegar: 'Descanso → "−15 s" até o relógio passar de zero.', tipo: 'aviso' });
-          await page.getByRole('button', { name: 'Ok' }).click();
+          await seguirDoDescanso(page).click();
         }
       }
     }
   });
   await r.passo('treino, terminar', async () => {
-    await (await maisOpcoes(page)).getByRole('button', { name: 'Terminar o treino agora' }).click();
+    await (await listaDoTreino(page)).getByRole('button', { name: 'Terminar o treino agora' }).click();
     await folhaPronta(page);
     await r.foto('folha-terminar-com-serie', { titulo: 'Folha "Terminar o treino agora?" (com série registrada)', comoChegar: 'Treino → "⋯" → "Terminar o treino agora".', tipo: 'folha' });
     await r.fecharFolha();
@@ -768,23 +760,22 @@ roteiro('treino-ana-extras', 20, 'treino', 'ana', async (r, page) => {
     await folhaDoSelo(r, 'aviso-dor-folha-selo', page.locator('.aviso-seguranca button.selo'), { titulo: 'Folha "De onde vem isto" (o selo da escala de dor)', comoChegar: 'Treino → aviso de dor → toque no selo.' });
   });
   await r.passo('dor com o halter mais leve', async () => {
-    await page.getByLabel('Carga', { exact: true }).selectOption({ index: 1 });
-    await page.getByRole('radio', { name: '2', exact: true }).check();
-    await page.getByRole('region', { name: /^Série \d/ }).getByRole('button', { name: /^Série feita/ }).click();
+    await escolherPeso(page, { index: 1 });
+    await page.getByRole('region', { name: /^Série \d/ }).getByRole('button', { name: 'Fiz a série' }).click();
     await (await sentiAlgo(page)).getByRole('button', { name: '4', exact: true }).click();
     await expect(page.getByRole('alert')).toContainText('Não há carga menor aqui');
     await r.foto('aviso-dor-4-sem-carga-menor', { titulo: 'Treino: nota de dor 4 com o halter mais leve (não há carga menor)', comoChegar: 'Treino → série com o halter de 1 kg → "Senti algo" → nota 4.', tipo: 'aviso' });
-    await page.getByRole('region', { name: 'Descanso' }).getByRole('button', { name: 'Pular' }).click();
+    await seguirDoDescanso(page).click();
     await r.foto('serie-depois-da-calibracao', { titulo: 'Treino: 2ª série, com a mensagem da calibração e as séries feitas (uma com dor)', comoChegar: 'Treino → 1ª série feita → "Pular" o descanso.' });
     await folhaDoSelo(r, 'folha-selo-da-calibracao', page.locator('p.calibracao button.selo'), { titulo: 'Folha "De onde vem isto" (o selo da calibração)', comoChegar: 'Treino → mensagem da calibração → toque no selo.' });
   });
   await r.passo('dor com carga para reduzir', async () => {
-    await page.getByLabel('Carga', { exact: true }).selectOption({ index: 6 });
-    await page.getByRole('region', { name: /^Série \d/ }).getByRole('button', { name: /^Série feita/ }).click();
+    await escolherPeso(page, { index: 6 });
+    await page.getByRole('region', { name: /^Série \d/ }).getByRole('button', { name: 'Fiz a série' }).click();
     await (await sentiAlgo(page)).getByRole('button', { name: '4', exact: true }).click();
     await expect(page.getByRole('alert')).toContainText('Reduza a carga');
     await r.foto('aviso-dor-4', { titulo: 'Treino: nota de dor 4 depois de uma série ("Reduza a carga…")', comoChegar: 'Treino → série com 6 kg → "Senti algo" → nota 4.', tipo: 'aviso' });
-    const pular = page.getByRole('region', { name: 'Descanso' }).getByRole('button', { name: 'Pular' });
+    const pular = seguirDoDescanso(page);
     if (await pular.isVisible()) await pular.click();
   });
   await r.passo('exercício completo', async () => {
@@ -792,7 +783,7 @@ roteiro('treino-ana-extras', 20, 'treino', 'ana', async (r, page) => {
     for (let n = 0; n < 6 && (await page.getByRole('region', { name: /^Série \d/ }).isVisible()); n++) await serieFeita(page, { pular: false });
     await expect(page.getByRole('region', { name: 'Descanso' })).toBeVisible();
     await r.foto('descanso-entre-exercicios', { titulo: 'Treino: descanso depois da última série do exercício ("A seguir · exercício 2 de 6")', comoChegar: 'Treino → registrar todas as séries do exercício.' });
-    await page.getByRole('region', { name: 'Descanso' }).getByRole('button', { name: 'Pular' }).click();
+    await seguirDoDescanso(page).click();
     await expect(page.getByText('Séries completas.')).toBeVisible();
     await r.foto('exercicio-completo', { titulo: 'Treino: exercício com as séries completas', comoChegar: 'Treino → todas as séries do exercício → "Pular" o descanso.' });
     await page.getByRole('navigation', { name: 'Exercícios' }).getByRole('button', { name: 'Próximo exercício' }).click();
@@ -828,7 +819,7 @@ roteiro('treino-ana-extras', 20, 'treino', 'ana', async (r, page) => {
     for (let n = 0; n < 6 && (await page.getByRole('region', { name: /^Série \d/ }).isVisible()); n++) await serieFeita(page);
     await expect(page.getByRole('navigation', { name: 'Exercícios' }).getByRole('button', { name: 'Terminar treino' })).toBeVisible();
     await r.foto('ultimo-exercicio-completo', { titulo: 'Treino: último exercício com as séries completas ("Terminar treino")', comoChegar: 'Treino → último exercício → registrar todas as séries.' });
-    await (await maisOpcoes(page)).getByRole('button', { name: 'Terminar o treino agora' }).click();
+    await (await listaDoTreino(page)).getByRole('button', { name: 'Terminar o treino agora' }).click();
     await folhaPronta(page);
     await r.foto('folha-terminar-com-exercicios-por-fazer', { titulo: 'Folha "Terminar o treino agora?" (com exercícios feitos e por fazer)', comoChegar: 'Treino com vários exercícios feitos → "⋯" → "Terminar o treino agora".', tipo: 'folha' });
     await r.fecharFolha();
@@ -865,11 +856,11 @@ roteiro('treino-ana-texto', 30, 'treino', 'ana', async (r, page) => {
   await page.getByRole('tab').nth(1).click();
   await comecarTreino(page);
   await r.passo('terminar sem série', async () => {
-    await (await maisOpcoes(page)).getByRole('button', { name: 'Terminar o treino agora' }).click();
+    await (await listaDoTreino(page)).getByRole('button', { name: 'Terminar o treino agora' }).click();
     await folhaPronta(page);
     await r.foto('folha-terminar-sem-serie', { titulo: 'Folha "Terminar o treino agora?" (sem nenhuma série)', comoChegar: 'Treino recém-aberto → "⋯" → "Terminar o treino agora".', tipo: 'folha' });
     await r.fecharFolha();
-    await maisOpcoes(page);
+    await listaDoTreino(page);
     await r.foto('folha-mais-opcoes-sem-serie', { titulo: 'Folha "Mais opções" (no 1º exercício, sem série feita)', comoChegar: 'Treino recém-aberto → "⋯".', tipo: 'folha' });
     await r.fecharFolha();
   });
@@ -1026,7 +1017,7 @@ roteiro('guia-ana', 10, 'guia', 'ana', async (r, page) => {
     await page.getByRole('link', { name: 'Voltar ao treino' }).click();
     await expect(page).toHaveURL(/\/treino$/);
     await preencherSerie(page);
-    await page.getByRole('region', { name: /^Série \d/ }).getByRole('button', { name: /^Série feita/ }).click();
+    await page.getByRole('region', { name: /^Série \d/ }).getByRole('button', { name: 'Fiz a série' }).click();
     await expect(page.getByRole('region', { name: 'Descanso' })).toBeVisible();
     await page.getByRole('link', { name: 'Ver como fazer' }).click();
     await guiaPronto(page);
@@ -1096,7 +1087,7 @@ roteiro('guia-catalogo', 40, 'guia', 'ninguém', async (r, page) => {
 
 roteiro('fim-ana', 10, 'fim-e-semana', 'ana', async (r, page) => {
   await semear(page, estadoDaPersona('ana'), '/semana');
-  await expect(page.getByRole('heading', { name: 'A sua semana' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /treinos?$/ })).toBeVisible();
   await r.foto('semana-vazia', { titulo: 'Semana sem nenhum treino (programa novo)', comoChegar: 'Início → "Semana" na barra de baixo, antes do 1º treino.', tipo: 'estado vazio' });
   await r.passo('semana, como ler este quadro', async () => {
     // o bloco pode sair da Semana (o texto dele vai para "Entenda o treino" → "A sua semana e as pausas"): só se existir
@@ -1123,10 +1114,9 @@ roteiro('fim-ana', 10, 'fim-e-semana', 'ana', async (r, page) => {
   await page.goto('/programa');
   await inicioPronto(page);
   await comecarTreino(page);
-  await page.getByLabel('Carga', { exact: true }).selectOption({ index: 3 });
+  await escolherPeso(page, { index: 3 });
   await page.getByRole('button', { name: 'Mais uma repetição' }).click();
-  await page.getByRole('radio', { name: '2', exact: true }).check();
-  await page.getByRole('button', { name: /^Série feita/ }).click();
+  await page.getByRole('button', { name: 'Fiz a série' }).click();
   await terminarTreino(page);
   await expect(page).toHaveURL(/\/treino\/fim$/);
   await r.foto('fim-do-treino', { titulo: 'Fim do treino com 1 série (o 1º treino da Ana)', comoChegar: 'Treino → 1 série → "⋯" → "Terminar o treino agora" → "Terminar o treino".' });
@@ -1206,7 +1196,7 @@ roteiro('semana-com-historico', 20, 'fim-e-semana', 'ana', async (r, page) => {
   ];
   await r.passo('semana completa', async () => {
     await comTreinos(page, [...antes, { dia: 2, quando: em('11-02') }, { dia: 1, quando: em('11-03') }, { dia: 0, quando: em('11-04'), series: { 'supino-reto': [[8, 12], [8, 12]] } }], '/semana');
-    await expect(page.getByRole('heading', { name: 'A sua semana' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: /treinos?$/ })).toBeVisible();
     // "O que subiu nesta semana" (pode virar "Subiu nesta semana")
     const subiu = page.getByRole('region', { name: /ubiu nesta semana/ });
     const tituloDoSubiu = (await subiu.getByRole('heading').first().innerText()).trim();
@@ -1224,7 +1214,7 @@ roteiro('semana-com-historico', 20, 'fim-e-semana', 'ana', async (r, page) => {
   });
   await r.passo('semana com 2 de 3', async () => {
     await comTreinos(page, [...antes.slice(0, 3), { dia: 0, quando: em('11-02') }, { dia: 1, quando: em('11-03') }], '/semana');
-    await expect(page.getByRole('heading', { name: 'A sua semana' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: /treinos?$/ })).toBeVisible();
     await r.foto('semana-2-de-3', { titulo: 'Semana com 2 de 3 treinos e uma semana anterior sem treino', comoChegar: 'Histórico fictício: 3 treinos há 2 semanas e 2 nesta semana → "Semana".' });
   });
   await r.passo('revisão da meta', async () => {
@@ -1248,11 +1238,11 @@ roteiro('volta-e-semana-leve', 30, 'fim-e-semana', 'ana', async (r, page) => {
   await volta('22-dias', '22 dias', [{ dia: 0, quando: em('10-12') }, { dia: 1, quando: em('10-13') }, { dia: 2, quando: em('10-14') }]);
   await r.passo('volta de 22 dias, sobre o programa e o treino', async () => {
     await expect((await entenda(page, 'O seu programa')).getByText(/^(Está bom|Dá para melhorar)/)).toBeVisible();
-    await r.foto('sobre-o-programa-na-volta', { titulo: '"Entenda o treino" → "O seu programa" na volta da pausa (a fase da semana 1; até 16/11, a folha "Sobre o programa")', comoChegar: 'Na volta da pausa: Meus dados → "Entenda o treino" → "O seu programa".', tipo: 'bloco aberto' });
+    await r.foto('sobre-o-programa-na-volta', { titulo: '"Entenda o treino" → "O seu programa" na volta da pausa (a fase da semana 1; até 16/11, a folha "Sobre o programa")', comoChegar: 'Na volta da pausa: Ajustes → "Entenda o treino" → "O seu programa".', tipo: 'bloco aberto' });
     // o que explica a Semana e a volta da pausa (até 16/11, os "por quê?" do cartão da volta e "Como ler este quadro")
     const pausas = await entenda(page, 'A sua semana e as pausas');
     await expect(pausas.locator('li').first()).toBeVisible();
-    await r.foto('entenda-a-sua-semana-e-as-pausas', { titulo: '"Entenda o treino", com "A sua semana e as pausas" aberto, na volta de uma pausa de 22 dias (a semana e a mensagem da pausa)', comoChegar: 'Na volta da pausa: Meus dados → "Entenda o treino" → "A sua semana e as pausas".', tipo: 'bloco aberto' });
+    await r.foto('entenda-a-sua-semana-e-as-pausas', { titulo: '"Entenda o treino", com "A sua semana e as pausas" aberto, na volta de uma pausa de 22 dias (a semana e a mensagem da pausa)', comoChegar: 'Na volta da pausa: Ajustes → "Entenda o treino" → "A sua semana e as pausas".', tipo: 'bloco aberto' });
     await page.goto('/programa');
     await inicioPronto(page);
     await comecarTreino(page);
@@ -1308,9 +1298,9 @@ roteiro('volta-e-semana-leve', 30, 'fim-e-semana', 'ana', async (r, page) => {
     await expect(programa.locator('p.fase')).toBeVisible();
     // "Como está o seu programa" chega num pedaço à parte
     await expect(programa.getByText(/^(Está bom|Dá para melhorar)/)).toBeVisible();
-    await r.foto('sobre-o-programa-na-semana-leve', { titulo: '"Entenda o treino" → "O seu programa" na semana leve (a fase fala da semana leve; até 16/11, a folha "Sobre o programa")', comoChegar: 'Com a semana leve ativa: Meus dados → "Entenda o treino" → "O seu programa".', tipo: 'bloco aberto' });
+    await r.foto('sobre-o-programa-na-semana-leve', { titulo: '"Entenda o treino" → "O seu programa" na semana leve (a fase fala da semana leve; até 16/11, a folha "Sobre o programa")', comoChegar: 'Com a semana leve ativa: Ajustes → "Entenda o treino" → "O seu programa".', tipo: 'bloco aberto' });
     await page.goto('/semana');
-    await expect(page.getByRole('heading', { name: 'A sua semana' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: /treinos?$/ })).toBeVisible();
     await r.foto('semana-na-semana-leve', { titulo: 'Semana com a semana leve ativa (a meta é a prescrita para a semana)', comoChegar: 'Semana leve aceita → "Semana".', tipo: 'aviso' });
   });
   await r.passo('dor que se repete', async () => {
@@ -1348,7 +1338,7 @@ roteiro('volta-e-semana-leve', 30, 'fim-e-semana', 'ana', async (r, page) => {
 
 const meusDados = async (page: Page) => {
   await page.goto('/dados');
-  await expect(page.getByRole('heading', { name: 'Meus dados' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Ajustes' })).toBeVisible();
 };
 
 // "Entenda o treino" (sessão de textos, 16/11/2026): a página que reúne o que saiu das telas. Fechada, bloco por bloco, e
@@ -1359,7 +1349,7 @@ roteiro('entenda-ana', 15, 'dados-e-locais', 'ana', async (r, page) => {
   await inicioPronto(page);
   await page.goto('/entenda');
   await expect(page.getByRole('heading', { name: 'Entenda o treino' })).toBeVisible();
-  await r.foto('entenda', { titulo: '"Entenda o treino", com os blocos fechados', comoChegar: 'Meus dados → "Entenda o treino".' });
+  await r.foto('entenda', { titulo: '"Entenda o treino", com os blocos fechados', comoChegar: 'Ajustes → "Entenda o treino".' });
   for (const [nome, bloco] of [
     ['entenda-os-exercicios', /^Os exercícios/],
     ['entenda-a-sua-semana', 'A sua semana e as pausas'],
@@ -1369,12 +1359,12 @@ roteiro('entenda-ana', 15, 'dados-e-locais', 'ana', async (r, page) => {
     await r.passo(nome, async () => {
       const aberto = await entenda(page, bloco);
       if (nome === 'entenda-os-exercicios') await aberto.locator('details > summary').first().click();
-      await r.foto(nome, { titulo: `"Entenda o treino", com "${(await aberto.locator(':scope > summary').innerText()).trim()}" aberto`, comoChegar: 'Meus dados → "Entenda o treino" → o bloco.', tipo: 'bloco aberto' });
+      await r.foto(nome, { titulo: `"Entenda o treino", com "${(await aberto.locator(':scope > summary').innerText()).trim()}" aberto`, comoChegar: 'Ajustes → "Entenda o treino" → o bloco.', tipo: 'bloco aberto' });
     });
   await r.passo('entenda, todas as regras', async () => {
     const regras = await entenda(page, 'Todas as regras e as fontes');
     await expect(regras.locator('.regra-do-catalogo').first()).toBeVisible();
-    await r.foto('entenda-todas-as-regras', { titulo: '"Entenda o treino", com "Todas as regras e as fontes" aberto (as regras fechadas)', comoChegar: 'Meus dados → "Entenda o treino" → "Todas as regras e as fontes".', tipo: 'bloco aberto' });
+    await r.foto('entenda-todas-as-regras', { titulo: '"Entenda o treino", com "Todas as regras e as fontes" aberto (as regras fechadas)', comoChegar: 'Ajustes → "Entenda o treino" → "Todas as regras e as fontes".', tipo: 'bloco aberto' });
   });
 });
 
@@ -1382,11 +1372,11 @@ roteiro('dados-ana', 10, 'dados-e-locais', 'ana', async (r, page) => {
   await semear(page, estadoDaPersona('ana'));
   await inicioPronto(page);
   await meusDados(page);
-  await r.foto('meus-dados', { titulo: 'Meus dados (a Ana)', comoChegar: 'Início → "Meus dados" na barra de baixo.' });
+  await r.foto('meus-dados', { titulo: 'Ajustes (a Ana)', comoChegar: 'Início → "Ajustes" na barra de baixo.' });
   await r.passo('meus dados, o que sai daqui', async () => {
     await page.getByRole('button', { name: 'o que sai daqui' }).click();
     await folhaPronta(page);
-    await r.foto('meus-dados-folha-o-que-sai-daqui', { titulo: 'Folha "O que sai deste aparelho"', comoChegar: 'Meus dados → "o que sai daqui".', tipo: 'folha' });
+    await r.foto('meus-dados-folha-o-que-sai-daqui', { titulo: 'Folha "O que sai deste aparelho"', comoChegar: 'Ajustes → "o que sai daqui".', tipo: 'folha' });
     await r.fecharFolha();
   });
   await r.passo('meus dados, o navegador pode apagar', async () => {
@@ -1394,33 +1384,33 @@ roteiro('dados-ana', 10, 'dados-e-locais', 'ana', async (r, page) => {
     await aviso.getByRole('button', { name: 'por quê?' }).click();
     await folhaPronta(page);
     await page.waitForTimeout(400);
-    await r.foto('meus-dados-folha-o-navegador-e-os-seus-dados', { titulo: 'Folha "O navegador e os seus dados" (por quê?)', comoChegar: 'Meus dados → "por quê?" no aviso "Este navegador pode apagar seus dados.".', tipo: 'folha' });
+    await r.foto('meus-dados-folha-o-navegador-e-os-seus-dados', { titulo: 'Folha "O navegador e os seus dados" (por quê?)', comoChegar: 'Ajustes → "por quê?" no aviso "Este navegador pode apagar seus dados.".', tipo: 'folha' });
     await r.fecharFolha();
   });
   await r.passo('meus dados, estilo do Boneco', async () => {
     await page.getByRole('button', { name: 'Estilo do Boneco' }).click();
     await page.waitForTimeout(2500);
-    await r.foto('meus-dados-folha-estilo-do-boneco', { titulo: 'Folha do estilo do Boneco (os dois desenhos para escolher)', comoChegar: 'Meus dados → "Estilo do Boneco".', tipo: 'folha' });
+    await r.foto('meus-dados-folha-estilo-do-boneco', { titulo: 'Folha do estilo do Boneco (os dois desenhos para escolher)', comoChegar: 'Ajustes → "Estilo do Boneco".', tipo: 'folha' });
     await r.fecharFolha();
   });
   let copia = '';
   await r.passo('meus dados, guardar uma cópia', async () => {
     await page.getByRole('button', { name: /^Guardar uma cópia/ }).click();
     await folhaPronta(page);
-    await r.foto('meus-dados-folha-guardar-uma-copia', { titulo: 'Folha "Guardar uma cópia" (sem nenhuma cópia ainda)', comoChegar: 'Meus dados → "Guardar uma cópia".', tipo: 'folha' });
+    await r.foto('meus-dados-folha-guardar-uma-copia', { titulo: 'Folha "Guardar uma cópia" (sem nenhuma cópia ainda)', comoChegar: 'Ajustes → "Guardar uma cópia".', tipo: 'folha' });
     const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Exportar meus dados (JSON)' }).click()]);
     copia = await download.path();
     await expect(page.getByRole('status').filter({ hasText: 'Arquivo exportado' })).toBeVisible();
-    await r.foto('meus-dados-copia-exportada', { titulo: 'Meus dados logo depois de exportar ("Arquivo exportado…", "Última cópia: hoje")', comoChegar: 'Folha "Guardar uma cópia" → "Exportar meus dados (JSON)".', tipo: 'aviso' });
+    await r.foto('meus-dados-copia-exportada', { titulo: 'Ajustes logo depois de exportar ("Arquivo exportado…", "Última cópia: hoje")', comoChegar: 'Folha "Guardar uma cópia" → "Exportar meus dados (JSON)".', tipo: 'aviso' });
     await page.getByRole('button', { name: /^Guardar uma cópia/ }).click();
     await folhaPronta(page);
-    await r.foto('meus-dados-folha-guardar-uma-copia-com-copia', { titulo: 'Folha "Guardar uma cópia" (com a cópia de hoje)', comoChegar: 'Meus dados depois de exportar → "Guardar uma cópia".', tipo: 'folha' });
+    await r.foto('meus-dados-folha-guardar-uma-copia-com-copia', { titulo: 'Folha "Guardar uma cópia" (com a cópia de hoje)', comoChegar: 'Ajustes depois de exportar → "Guardar uma cópia".', tipo: 'folha' });
     await r.fecharFolha();
   });
   await r.passo('meus dados, trazer uma cópia', async () => {
     await page.getByRole('button', { name: /^Trazer uma cópia/ }).click();
     await folhaPronta(page);
-    await r.foto('meus-dados-folha-trazer-uma-copia', { titulo: 'Folha "Trazer uma cópia" (sem arquivo escolhido)', comoChegar: 'Meus dados → "Trazer uma cópia".', tipo: 'folha' });
+    await r.foto('meus-dados-folha-trazer-uma-copia', { titulo: 'Folha "Trazer uma cópia" (sem arquivo escolhido)', comoChegar: 'Ajustes → "Trazer uma cópia".', tipo: 'folha' });
     await page.getByLabel('Arquivo exportado pelo treino-mvp').setInputFiles({ name: 'outro-app.json', mimeType: 'application/json', buffer: Buffer.from('{"app":"outro"}') });
     await page.getByRole('button', { name: 'Importar dados' }).click();
     await expect(page.getByRole('alert')).toContainText('Seus dados atuais não foram alterados');
@@ -1432,43 +1422,43 @@ roteiro('dados-ana', 10, 'dados-e-locais', 'ana', async (r, page) => {
       await page.getByLabel('Arquivo exportado pelo treino-mvp').setInputFiles(copia);
       await page.getByRole('button', { name: 'Importar dados' }).click();
       await expect(page.getByRole('status').filter({ hasText: 'Dados importados.' })).toBeVisible();
-      await r.foto('meus-dados-copia-importada', { titulo: 'Meus dados logo depois de importar ("Dados importados.")', comoChegar: 'Folha "Trazer uma cópia" → escolher o arquivo exportado → "Importar dados".', tipo: 'aviso' });
+      await r.foto('meus-dados-copia-importada', { titulo: 'Ajustes logo depois de importar ("Dados importados.")', comoChegar: 'Folha "Trazer uma cópia" → escolher o arquivo exportado → "Importar dados".', tipo: 'aviso' });
     } else await r.fecharFolha();
   });
   await r.passo('meus dados, avisar um problema', async () => {
     await page.getByRole('button', { name: 'Avisar um problema' }).click();
     await page.getByRole('button', { name: 'Copiar as informações' }).scrollIntoViewIfNeeded();
-    await r.foto('meus-dados-avisar-um-problema', { titulo: 'Meus dados, com "Avisar um problema" aberto (sem e-mail de contato no build)', comoChegar: 'Meus dados → "Avisar um problema".', tipo: 'bloco aberto' });
+    await r.foto('meus-dados-avisar-um-problema', { titulo: 'Ajustes, com "Avisar um problema" aberto (sem e-mail de contato no build)', comoChegar: 'Ajustes → "Avisar um problema".', tipo: 'bloco aberto' });
     await page.getByRole('button', { name: 'Copiar as informações' }).click();
     await expect(page.getByText(/^(Copiado\.|Não deu para copiar)/)).toBeVisible();
-    await r.foto('meus-dados-avisar-um-problema-copia-1', { titulo: 'Meus dados: resposta de "Copiar as informações" (sem a permissão da área de transferência)', comoChegar: '"Avisar um problema" → "Copiar as informações".', tipo: 'aviso' });
+    await r.foto('meus-dados-avisar-um-problema-copia-1', { titulo: 'Ajustes: resposta de "Copiar as informações" (sem a permissão da área de transferência)', comoChegar: '"Avisar um problema" → "Copiar as informações".', tipo: 'aviso' });
     await page.context().grantPermissions(['clipboard-write', 'clipboard-read']).catch(() => undefined);
     await page.getByRole('button', { name: 'Copiar as informações' }).click();
     await page.waitForTimeout(300);
-    await r.foto('meus-dados-avisar-um-problema-copia-2', { titulo: 'Meus dados: resposta de "Copiar as informações" (com a permissão da área de transferência)', comoChegar: '"Avisar um problema" → "Copiar as informações", com a permissão dada.', tipo: 'aviso' });
+    await r.foto('meus-dados-avisar-um-problema-copia-2', { titulo: 'Ajustes: resposta de "Copiar as informações" (com a permissão da área de transferência)', comoChegar: '"Avisar um problema" → "Copiar as informações", com a permissão dada.', tipo: 'aviso' });
   });
   await r.passo('meus dados, a foto autorizada', async () => {
     await page.evaluate(() => localStorage.setItem('treino-foto-consentimento', '2026-11-10T12:00:00.000Z'));
     await meusDados(page);
-    await r.foto('meus-dados-com-a-foto-autorizada', { titulo: 'Meus dados de quem já autorizou a foto (a linha "Foto do equipamento")', comoChegar: 'Autorizar a foto na folha "Reconhecer pela foto" → Meus dados.' });
+    await r.foto('meus-dados-com-a-foto-autorizada', { titulo: 'Ajustes de quem já autorizou a foto (a linha "Foto do equipamento")', comoChegar: 'Autorizar a foto na folha "Reconhecer pela foto" → Ajustes.' });
     await page.getByRole('button', { name: /^Foto do equipamento/ }).click();
     await folhaPronta(page);
-    await r.foto('meus-dados-folha-foto-do-equipamento', { titulo: 'Folha "Foto do equipamento" (retirar a autorização)', comoChegar: 'Meus dados → "Foto do equipamento".', tipo: 'folha' });
+    await r.foto('meus-dados-folha-foto-do-equipamento', { titulo: 'Folha "Foto do equipamento" (retirar a autorização)', comoChegar: 'Ajustes → "Foto do equipamento".', tipo: 'folha' });
     await page.getByRole('button', { name: 'Retirar a autorização da foto' }).click();
     await expect(page.getByText('Autorização da foto retirada.')).toBeVisible();
-    await r.foto('meus-dados-autorizacao-retirada', { titulo: 'Meus dados logo depois de retirar a autorização da foto', comoChegar: 'Folha "Foto do equipamento" → "Retirar a autorização da foto".', tipo: 'aviso' });
+    await r.foto('meus-dados-autorizacao-retirada', { titulo: 'Ajustes logo depois de retirar a autorização da foto', comoChegar: 'Folha "Foto do equipamento" → "Retirar a autorização da foto".', tipo: 'aviso' });
   });
   await r.passo('meus dados, apagar tudo', async () => {
     await page.getByRole('button', { name: 'Apagar todos os dados' }).click();
     await folhaPronta(page);
-    await r.foto('meus-dados-folha-apagar-todos-os-dados', { titulo: 'Folha "Apagar todos os dados?"', comoChegar: 'Meus dados → "Apagar todos os dados".', tipo: 'folha' });
+    await r.foto('meus-dados-folha-apagar-todos-os-dados', { titulo: 'Folha "Apagar todos os dados?"', comoChegar: 'Ajustes → "Apagar todos os dados".', tipo: 'folha' });
     await page.getByRole('dialog').getByRole('button', { name: 'Apagar tudo' }).click();
     await expect(page.getByRole('heading', { name: 'Treine onde estiver, com o que tiver' })).toBeVisible();
     await meusDados(page);
-    await r.foto('meus-dados-sem-dados', { titulo: 'Meus dados de quem ainda não tem nada guardado', comoChegar: 'Boas-vindas → "Meus dados" (ou depois de "Apagar tudo").', tipo: 'estado vazio', persona: 'ninguém' });
+    await r.foto('meus-dados-sem-dados', { titulo: 'Ajustes de quem ainda não tem nada guardado', comoChegar: 'Boas-vindas → "Ajustes" (ou depois de "Apagar tudo").', tipo: 'estado vazio', persona: 'ninguém' });
     await page.getByRole('button', { name: /^Guardar uma cópia/ }).click();
     await folhaPronta(page);
-    await r.foto('meus-dados-sem-dados-folha-guardar-uma-copia', { titulo: 'Folha "Guardar uma cópia" de quem não tem nada guardado (o botão fica desligado)', comoChegar: 'Meus dados sem dados → "Guardar uma cópia".', tipo: 'estado vazio', persona: 'ninguém' });
+    await r.foto('meus-dados-sem-dados-folha-guardar-uma-copia', { titulo: 'Folha "Guardar uma cópia" de quem não tem nada guardado (o botão fica desligado)', comoChegar: 'Ajustes sem dados → "Guardar uma cópia".', tipo: 'estado vazio', persona: 'ninguém' });
     await r.fecharFolha();
   });
 });
@@ -1477,9 +1467,9 @@ roteiro('dados-edicao', 20, 'dados-e-locais', 'ana', async (r, page) => {
   await semear(page, estadoDaPersona('ana'));
   await inicioPronto(page);
   await meusDados(page);
-  await page.getByRole('link', { name: /^Rotina e divisão/ }).click();
+  await page.getByRole('link', { name: /Divisão e foco/ }).click();
   await expect(page.getByRole('heading', { name: 'Rotina', exact: true })).toBeVisible();
-  await r.foto('rotina-e-divisao', { titulo: 'Rotina e divisão (a rotina aberta por Meus dados, com o objetivo e a divisão)', comoChegar: 'Meus dados → "Rotina e divisão".' });
+  await r.foto('rotina-e-divisao', { titulo: 'Rotina e divisão (a rotina aberta por Ajustes, com o objetivo e a divisão)', comoChegar: 'Ajustes → "Rotina e divisão".' });
   await folhaSeHouver(r, 'rotina-e-divisao-folha-o-objetivo', page.getByRole('button', { name: 'o que muda' }), { titulo: 'Folha "O objetivo" (o que muda)', comoChegar: 'Rotina e divisão → "o que muda" em "O que você quer agora?".' });
   await folhaSeHouver(r, 'rotina-e-divisao-folha-as-divisoes', page.locator('fieldset', { hasText: 'Como prefere dividir' }).getByRole('button', { name: 'por quê?' }), { titulo: 'Folha "As divisões" (por quê?)', comoChegar: 'Rotina e divisão → "por quê?" em "Como prefere dividir?".' });
   await r.passo('rotina e divisão, com escolhas', async () => {
@@ -1495,34 +1485,34 @@ roteiro('dados-edicao', 20, 'dados-e-locais', 'ana', async (r, page) => {
     await grupo(page, /Quantos dias/).getByLabel('3 dias').check();
     await page.getByRole('button', { name: 'Salvar' }).click();
     await inicioPronto(page);
-    await r.foto('inicio-depois-de-mudar-a-rotina', { titulo: 'Início depois de mudar o objetivo em Meus dados (a versão nova do programa)', comoChegar: 'Rotina e divisão → "Ficar mais forte" → "Salvar".', fluxo: 'inicio', tipo: 'aviso' });
+    await r.foto('inicio-depois-de-mudar-a-rotina', { titulo: 'Início depois de mudar o objetivo em Ajustes (a versão nova do programa)', comoChegar: 'Rotina e divisão → "Ficar mais forte" → "Salvar".', fluxo: 'inicio', tipo: 'aviso' });
     await meusDados(page);
-    await r.foto('meus-dados-com-objetivo', { titulo: 'Meus dados com o objetivo "Ficar mais forte"', comoChegar: 'Rotina e divisão → "Ficar mais forte" → "Salvar" → Meus dados.' });
+    await r.foto('meus-dados-com-objetivo', { titulo: 'Ajustes com o objetivo "Ficar mais forte"', comoChegar: 'Rotina e divisão → "Ficar mais forte" → "Salvar" → Ajustes.' });
   });
   await r.passo('objetivo', async () => {
     await meusDados(page);
     await page.getByRole('link', { name: /^Objetivo/ }).click();
     await expect(page.getByRole('heading', { name: 'Rotina', exact: true })).toBeVisible();
     await page.waitForTimeout(300);
-    await r.foto('objetivo', { titulo: 'Objetivo (a mesma tela da rotina, aberta na pergunta do objetivo)', comoChegar: 'Meus dados → "Objetivo".' });
+    await r.foto('objetivo', { titulo: 'Objetivo (a mesma tela da rotina, aberta na pergunta do objetivo)', comoChegar: 'Ajustes → "Objetivo".' });
   });
   await r.passo('algo a evitar', async () => {
     await meusDados(page);
-    await page.getByRole('link', { name: /^Algo a evitar/ }).click();
-    await expect(page.getByRole('heading', { name: 'Algo a evitar' })).toBeVisible();
-    await r.foto('algo-a-evitar', { titulo: 'Algo a evitar', comoChegar: 'Meus dados → "Algo a evitar".' });
+    await page.getByRole('link', { name: /O que evitar/ }).click();
+    await expect(page.getByRole('heading', { name: 'O que evitar' })).toBeVisible();
+    await r.foto('algo-a-evitar', { titulo: 'O que evitar', comoChegar: 'Ajustes → "O que evitar".' });
     await page.locator('summary', { hasText: /Algum exercício que você quer evitar|^Exercícios a evitar$/ }).click();
-    await r.foto('algo-a-evitar-exercicios', { titulo: 'Algo a evitar, com a lista de exercícios aberta', comoChegar: 'Algo a evitar → "Algum exercício que você quer evitar? (opcional)".', tipo: 'bloco aberto' });
+    await r.foto('algo-a-evitar-exercicios', { titulo: 'O que evitar, com a lista de exercícios aberta', comoChegar: 'O que evitar → "Algum exercício que você quer evitar? (opcional)".', tipo: 'bloco aberto' });
     await page.locator('details[open] label.opcao').first().getByRole('checkbox').check();
     await page.getByRole('button', { name: 'Salvar e gerar o programa' }).click();
     await inicioPronto(page);
     await meusDados(page);
-    await r.foto('meus-dados-com-algo-a-evitar', { titulo: 'Meus dados com 1 exercício a evitar ("1 marcado")', comoChegar: 'Algo a evitar → marcar 1 exercício → "Salvar e gerar o programa" → Meus dados.' });
+    await r.foto('meus-dados-com-algo-a-evitar', { titulo: 'Ajustes com 1 exercício a evitar ("1 marcado")', comoChegar: 'O que evitar → marcar 1 exercício → "Salvar e gerar o programa" → Ajustes.' });
   });
   await r.passo('refazer a triagem', async () => {
-    await page.getByRole('link', { name: /^Refazer a triagem/ }).click();
+    await page.getByRole('link', { name: /^Refazer as perguntas de saúde/ }).click();
     await expect(page.getByRole('heading', { name: 'Alguma destas vale para você?' })).toBeVisible();
-    await r.foto('refazer-a-triagem', { titulo: 'Refazer a triagem (a mesma tela da saúde, com "Meu programa" no alto)', comoChegar: 'Meus dados → "Refazer a triagem".' });
+    await r.foto('refazer-a-triagem', { titulo: 'Refazer a triagem (a mesma tela da saúde, com "Meu programa" no alto)', comoChegar: 'Ajustes → "Refazer a triagem".' });
   });
   await r.passo('as telas do cadastro com o programa feito', async () => {
     await page.goto('/comecar/nivel');
@@ -1537,7 +1527,7 @@ roteiro('dados-edicao', 20, 'dados-e-locais', 'ana', async (r, page) => {
 roteiro('locais', 30, 'dados-e-locais', 'ana', async (r, page) => {
   await semear(page, estadoDaPersona('ana'), '/locais');
   await expect(page.getByRole('heading', { name: 'Meus locais' })).toBeVisible();
-  await r.foto('locais', { titulo: 'Meus locais, com 1 local (a Ana)', comoChegar: 'Meus dados → "Meus locais".' });
+  await r.foto('locais', { titulo: 'Meus locais, com 1 local (a Ana)', comoChegar: 'Ajustes → "Meus locais".' });
   await folhaSeHouver(r, 'locais-folha-varios-locais', page.getByRole('button', { name: 'e nos outros?' }), { titulo: 'Folha "Vários locais" (e nos outros?)', comoChegar: 'Meus locais → "e nos outros?".' });
   await r.passo('locais, editar', async () => {
     await page.locator('a[href^="/locais/"]').first().click();
@@ -1568,9 +1558,9 @@ roteiro('locais', 30, 'dados-e-locais', 'ana', async (r, page) => {
   await r.passo('locais do Bruno', async () => {
     await semear(page, estadoDaPersona('bruno-2-locais'), '/locais');
     await expect(page.getByRole('heading', { name: 'Meus locais' })).toBeVisible();
-    await r.foto('locais-bruno', { titulo: 'Meus locais do Bruno (Prédio e Academia do bairro)', comoChegar: 'Estado do Bruno com 2 locais → Meus dados → "Meus locais".', persona: 'bruno' });
+    await r.foto('locais-bruno', { titulo: 'Meus locais do Bruno (Prédio e Academia do bairro)', comoChegar: 'Estado do Bruno com 2 locais → Ajustes → "Meus locais".', persona: 'bruno' });
     await meusDados(page);
-    await r.foto('meus-dados-bruno', { titulo: 'Meus dados do Bruno (2 locais, 4 dias)', comoChegar: 'Estado do Bruno com 2 locais → "Meus dados".', persona: 'bruno' });
+    await r.foto('meus-dados-bruno', { titulo: 'Ajustes do Bruno (2 locais, 4 dias)', comoChegar: 'Estado do Bruno com 2 locais → "Ajustes".', persona: 'bruno' });
   });
   await r.passo('evolução do Bruno numa máquina, por local', async () => {
     const bruno = estadoDaPersona('bruno-2-locais');
@@ -1590,7 +1580,7 @@ roteiro('locais', 30, 'dados-e-locais', 'ana', async (r, page) => {
 roteiro('termos', 10, 'termos-e-foto', 'ninguém', async (r, page) => {
   await page.goto('/termos');
   await expect(page.getByRole('heading', { name: 'Termos de uso e privacidade' })).toBeVisible();
-  await r.foto('termos', { titulo: 'Termos de uso e privacidade', comoChegar: 'Boas-vindas → "termos de uso e o aviso de privacidade" (ou Meus dados → "Termos de uso e privacidade").' });
+  await r.foto('termos', { titulo: 'Termos de uso e privacidade', comoChegar: 'Boas-vindas → "termos de uso e o aviso de privacidade" (ou Ajustes → "Termos de uso e privacidade").' });
   const selos = page.locator('main button.selo');
   for (let i = 0; i < (await selos.count()); i++) await folhaDoSelo(r, `termos-folha-selo-${i + 1}`, selos.nth(i), { titulo: `Folha "De onde vem isto" (o ${i + 1}º selo dos termos)`, comoChegar: `Termos → toque no ${i + 1}º selo.` });
 });
@@ -1768,7 +1758,7 @@ roteiro('avisos-copia', 20, 'avisos-e-erros', 'ana', async (r, page) => {
     await lembrete.scrollIntoViewIfNeeded();
     await r.foto('lembrete-de-copia-com-treinos-novos', { titulo: 'Início com o lembrete de cópia de quem já exportou ("Você tem treinos novos desde a última cópia.")', comoChegar: 'Histórico fictício: 3 treinos depois da última cópia, feita há 16 dias → Início.', tipo: 'aviso' });
     await meusDados(page);
-    await r.foto('meus-dados-com-copia-antiga', { titulo: 'Meus dados com a última cópia de dias atrás ("Última cópia: há 16 dias")', comoChegar: 'Última cópia exportada há 16 dias → Meus dados.', fluxo: 'dados-e-locais' });
+    await r.foto('meus-dados-com-copia-antiga', { titulo: 'Ajustes com a última cópia de dias atrás ("Última cópia: há 16 dias")', comoChegar: 'Última cópia exportada há 16 dias → Ajustes.', fluxo: 'dados-e-locais' });
   });
 });
 
@@ -1779,10 +1769,10 @@ roteiro('erros', 30, 'avisos-e-erros', 'ana', async (r, page) => {
     await expect(page.getByRole('alert')).toBeVisible();
     await r.foto('dado-ilegivel-boas-vindas', { titulo: 'Boas-vindas com um dado guardado que o app não leu', comoChegar: 'Estado gravado no aparelho num formato inválido → abrir o app.', tipo: 'erro', persona: 'ninguém' });
     await meusDados(page);
-    await r.foto('dado-ilegivel-meus-dados', { titulo: 'Meus dados com um dado guardado que o app não leu ("Exportar os dados que não foram lidos")', comoChegar: 'Estado gravado no aparelho num formato inválido → Meus dados.', tipo: 'erro', persona: 'ninguém' });
+    await r.foto('dado-ilegivel-meus-dados', { titulo: 'Ajustes com um dado guardado que o app não leu ("Exportar os dados que não foram lidos")', comoChegar: 'Estado gravado no aparelho num formato inválido → Ajustes.', tipo: 'erro', persona: 'ninguém' });
     await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /^Exportar (os dados que não foram lidos|esses dados)$/ }).click()]);
     await expect(page.getByRole('status').filter({ hasText: 'Arquivo exportado' })).toBeVisible();
-    await r.foto('dado-ilegivel-exportado', { titulo: 'Meus dados depois de exportar os dados que não foram lidos', comoChegar: 'Meus dados com dado ilegível → "Exportar os dados que não foram lidos".', tipo: 'aviso', persona: 'ninguém' });
+    await r.foto('dado-ilegivel-exportado', { titulo: 'Ajustes depois de exportar os dados que não foram lidos', comoChegar: 'Ajustes com dado ilegível → "Exportar os dados que não foram lidos".', tipo: 'aviso', persona: 'ninguém' });
   });
   // ---- a tela de erro (ProvaDeErro) ----
   await r.passo('tela de erro', async () => {
@@ -1829,7 +1819,7 @@ roteiro('erros', 30, 'avisos-e-erros', 'ana', async (r, page) => {
     await expect(page.getByRole('alert').filter({ hasText: 'Não foi possível salvar neste aparelho.' })).toBeVisible();
     await r.foto('nao-foi-possivel-salvar-treino', { titulo: 'Treino com o aviso "Não foi possível salvar neste aparelho."', comoChegar: 'O aparelho recusa a gravação (forçado na colheita) → "Começar o treino".', tipo: 'erro' });
     await preencherSerie(page);
-    await page.getByRole('region', { name: /^Série \d/ }).getByRole('button', { name: /^Série feita/ }).click();
+    await page.getByRole('region', { name: /^Série \d/ }).getByRole('button', { name: 'Fiz a série' }).click();
     await expect(page.getByText('Série 1 anotada, mas não salva')).toBeVisible();
     await r.foto('nao-foi-possivel-salvar-serie', { titulo: 'Descanso com "Série 1 anotada, mas não salva"', comoChegar: 'O aparelho recusa a gravação → "Série feita".', tipo: 'erro' });
     await page.getByRole('link', { name: /^Voltar ao início/ }).click();
@@ -1869,7 +1859,7 @@ test.describe('sem o service worker', () => {
       await page.goto('/entenda');
       await page.locator('main > details > summary', { hasText: 'O seu programa' }).click();
       await expect(page.getByText('Conferindo o programa…')).toBeVisible();
-      await r.foto('sobre-o-programa-conferindo', { titulo: '"Entenda o treino" → "O seu programa" enquanto o avaliador chega ("Conferindo o programa…"; até 16/11, na folha "Sobre o programa")', comoChegar: 'Meus dados → "Entenda o treino" → "O seu programa", com a rede lenta e sem o arquivo guardado.', tipo: 'carregando', fluxo: 'inicio' });
+      await r.foto('sobre-o-programa-conferindo', { titulo: '"Entenda o treino" → "O seu programa" enquanto o avaliador chega ("Conferindo o programa…"; até 16/11, na folha "Sobre o programa")', comoChegar: 'Ajustes → "Entenda o treino" → "O seu programa", com a rede lenta e sem o arquivo guardado.', tipo: 'carregando', fluxo: 'inicio' });
       await soltar();
       await r.fecharFolha();
       await page.goto('/programa');
@@ -1878,7 +1868,7 @@ test.describe('sem o service worker', () => {
       await page.goto('/entenda');
       await page.locator('main > details > summary', { hasText: 'O seu programa' }).click();
       await expect(page.getByText('Não deu para conferir o programa agora.')).toBeVisible();
-      await r.foto('sobre-o-programa-sem-conferir', { titulo: '"Entenda o treino" → "O seu programa" quando o avaliador não baixa (até 16/11, na folha "Sobre o programa")', comoChegar: 'Meus dados → "Entenda o treino" → "O seu programa", sem rede e sem o arquivo guardado.', tipo: 'erro' });
+      await r.foto('sobre-o-programa-sem-conferir', { titulo: '"Entenda o treino" → "O seu programa" quando o avaliador não baixa (até 16/11, na folha "Sobre o programa")', comoChegar: 'Ajustes → "Entenda o treino" → "O seu programa", sem rede e sem o arquivo guardado.', tipo: 'erro' });
       await page.unroute(avaliador);
       await r.fecharFolha();
     });
@@ -1901,7 +1891,7 @@ test.describe('sem o service worker', () => {
         await bloco.locator(':scope > summary').scrollIntoViewIfNeeded();
         return bloco;
       };
-      const COMO = 'Meus dados → "Entenda o treino" → "Como ler o treino" → toque no selo de "Carga"';
+      const COMO = 'Ajustes → "Entenda o treino" → "Como ler o treino" → toque no selo de "Carga"';
 
       // ---- as regras demoram ----
       let soltar = await segurar(REGRAS);
@@ -1911,7 +1901,7 @@ test.describe('sem o service worker', () => {
       await r.fecharFolha();
       let todasAsRegras = await abrirTodasAsRegras();
       await expect(todasAsRegras.getByText('Carregando as regras…')).toBeVisible();
-      await r.foto('entenda-todas-as-regras-carregando', { titulo: '"Entenda o treino", com "Todas as regras e as fontes" aberto enquanto as regras chegam ("Carregando as regras…")', comoChegar: 'Meus dados → "Entenda o treino" → "Todas as regras e as fontes", com a rede lenta e sem o arquivo das regras guardado.', tipo: 'carregando' });
+      await r.foto('entenda-todas-as-regras-carregando', { titulo: '"Entenda o treino", com "Todas as regras e as fontes" aberto enquanto as regras chegam ("Carregando as regras…")', comoChegar: 'Ajustes → "Entenda o treino" → "Todas as regras e as fontes", com a rede lenta e sem o arquivo das regras guardado.', tipo: 'carregando' });
       await soltar();
       await expect(todasAsRegras.locator('.regra-do-catalogo').first()).toBeVisible();
 
@@ -1940,7 +1930,7 @@ test.describe('sem o service worker', () => {
       await r.fecharFolha();
       todasAsRegras = await abrirTodasAsRegras();
       await expect(todasAsRegras.getByText(/^Não deu para carregar as regras agora/)).toBeVisible();
-      await r.foto('entenda-todas-as-regras-sem-carregar', { titulo: '"Entenda o treino", com "Todas as regras e as fontes" aberto quando as regras não baixam', comoChegar: 'Meus dados → "Entenda o treino" → "Todas as regras e as fontes", sem rede e sem o arquivo das regras guardado.', tipo: 'erro' });
+      await r.foto('entenda-todas-as-regras-sem-carregar', { titulo: '"Entenda o treino", com "Todas as regras e as fontes" aberto quando as regras não baixam', comoChegar: 'Ajustes → "Entenda o treino" → "Todas as regras e as fontes", sem rede e sem o arquivo das regras guardado.', tipo: 'erro' });
       await page.unroute(REGRAS);
     });
     await r.passo('o guia animado que não carrega', async () => {

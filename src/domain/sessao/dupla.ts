@@ -26,7 +26,7 @@ export function itensDoTreino(feitos: Feito[], doDia: ExercicioNoLocal[]): ItemD
 /** As séries pedidas foram feitas, ou o exercício foi encerrado por segurança. */
 export const acabou = ({ x, feito }: ItemDoTreino) => feito.series.length >= x.series || !!feito.interrompido;
 /** Saiu numa troca, mas ficou na lista porque já tinha série: quem vale na vaga é o que entrou depois. */
-const superado = (itens: ItemDoTreino[], i: number) => itens.some((t, k) => k > i && t.vagaId === itens[i]!.vagaId);
+export const superado = (itens: ItemDoTreino[], i: number) => itens.some((t, k) => k > i && t.vagaId === itens[i]!.vagaId);
 
 /** O par deste exercício no programa, se os dois estão juntos na lista (sem nada a fazer no meio). */
 export function parDe(itens: ItemDoTreino[], i: number): number | null {

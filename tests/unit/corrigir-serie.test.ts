@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SerieRegistrada } from '../../src/domain/progressao';
 import type { Sessao } from '../../src/domain/sessao';
-import { apagarSerie, corrigirSerie } from '../../src/features/treino/acoes';
+import { apagarSerie, corrigirSerie } from '../../src/features/treino/durante';
 import type { Estado } from '../../src/storage/esquema';
 
 // Corrigir uma série marcada errado (pedido do Gustavo, 26/11/2026; registro.treino-feito): no treino aberto e num

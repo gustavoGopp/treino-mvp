@@ -12,19 +12,27 @@ export async function tocarEmEntendi(page: Page) {
   await page.addLocatorHandler(botaoEntendi(page), async (botao) => {
     // espera a folha terminar de subir, para o toque não cair no meio do movimento
     await page.locator('.folha').last().evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished)));
+    // e o tempo de ler: o app ignora o 2º toque seguido no mesmo lugar (TOQUE_DUPLO em Treino.tsx), como depois de "Próximo exercício"
+    await page.waitForTimeout(550);
     await botao.click();
   });
 }
 
 /**
  * Ao fechar uma folha, o app tira do histórico o passo dela (voltar.ts), com um "voltar" que leva alguns milissegundos. Um
- * `page.goto` nesse instante era cancelado por ele (net::ERR_ABORTED). Ninguém digita um endereço tão rápido: o teste espera.
+ * `page.goto` ou `page.reload` nesse instante era cancelado por ele (net::ERR_ABORTED). Ninguém digita um endereço tão rápido: o teste espera.
  */
 async function semPassoPendente(page: Page) {
   const ir = page.goto.bind(page);
+  const recarregar = page.reload.bind(page);
+  const esperar = () => page.waitForFunction(() => !!document.querySelector('.folha') || !(window.history.state as { folha?: boolean } | null)?.folha);
   page.goto = async (endereco, opcoes) => {
-    if (page.url().startsWith('http')) await page.waitForFunction(() => !!document.querySelector('.folha') || !(window.history.state as { folha?: boolean } | null)?.folha);
+    if (page.url().startsWith('http')) await esperar();
     return ir(endereco, opcoes);
+  };
+  page.reload = async (opcoes) => {
+    await esperar();
+    return recarregar(opcoes);
   };
 }
 

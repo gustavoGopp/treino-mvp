@@ -1,20 +1,23 @@
 import { useState } from 'react';
-import { Navigate, useParams, useSearchParams } from 'react-router-dom';
-import { diaEMes as dataCurta, textoDoRir } from '../../domain/numero';
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
+import { diaEMes as dataCurta, numeroBr, textoDoRir } from '../../domain/numero';
 import { RIR } from '../../domain/regras';
 import { POR_ID } from '../../domain/biblioteca';
 import { evolucaoDoExercicio, type Marca, type PontoDaEvolucao } from '../../domain/acompanhamento/evolucao';
 import { cargaDaMaquina, opcoesCarga, textoCarga } from '../../domain/sessao';
 import { localDaSessao, localPorId } from '../../storage/esquema';
+import { corDo, useCorDoTopo } from '../app/cor';
 import { useApp } from '../app/estado';
 import { Folha } from '../app/Folha';
 import { NavInferior, Titulo, Topo } from '../app/ui';
-import { apagarSerie, corrigirSerie, type OndeSerie } from '../treino/acoes';
+import { linkDoGuiaSolto } from '../guia/link';
+import { apagarSerie, corrigirSerie, type OndeSerie } from '../treino/durante';
 import { CorrigirSerie } from '../treino/CorrigirSerie';
 
 // Evolução de um exercício (acompanhamento.evolucao): a melhor série de cada treino, com "subiu a carga" e "recorde".
 // Nunca uma carga máxima estimada. Nas máquinas, uma lista por local, com o nome do local. Lote 4 do redesign: o resumo
-// em 1 linha em cima ("Começou com 8 kg × 10 · agora 9 kg × 12 · 5 treinos").
+// em 1 linha em cima ("Começou com 8 kg × 10 · agora 9 kg × 12 · 5 treinos"). Visual novo, parte B (01/01/2027): o alto na
+// cor do músculo e, com 2 treinos ou mais, os últimos em degraus.
 const TEXTO_MARCA: Record<Marca, string> = { 'subiu-a-carga': 'subiu a carga', recorde: 'recorde' };
 
 export function Evolucao() {
@@ -24,6 +27,7 @@ export function Evolucao() {
   // Corrigir depois do treino (26/11/2026; registro.treino-feito): o treino aberto na folha e a série em correção
   const [aberto, setAberto] = useState<string | null>(null);
   const [corrigindo, setCorrigindo] = useState<OndeSerie | null>(null);
+  useCorDoTopo('.evolucao-tela', exId);
   const ex = POR_ID[exId];
   if (!ex) return <Navigate to="/semana" replace />;
   const linhas = evolucaoDoExercicio(estado.historico, exId, (s) => localDaSessao(estado, s));
@@ -32,15 +36,24 @@ export function Evolucao() {
   const dePrograma = busca.get('de') === 'programa';
 
   return (
-    <div className="wrap app com-nav">
-      <Topo voltar={dePrograma ? { para: '/programa', rotulo: 'Treino' } : { para: '/semana', rotulo: 'Semana' }} />
+    <div className="wrap app com-nav evolucao-tela" data-cor={corDo(exId)}>
+      <Topo voltar={dePrograma ? { para: '/programa', rotulo: 'Treino' } : { para: '/semana', rotulo: 'Semana' }}
+        direita={ex.animacaoId && <Link to={linkDoGuiaSolto(ex.animacaoId, 'evolucao', exId, dePrograma)}>Como fazer</Link>}
+      />
       <main className="conteudo evolucao">
-        <Titulo>{ex.nome}</Titulo>
+        <div className="evolucao-alto">
+          <Titulo>{ex.nome}</Titulo>
+          {linhas.length === 1 && <NoAlto pontos={linhas[0]!.pontos} exId={exId} />}
+        </div>
         {!linhas.length && <p>Ainda sem treino registrado deste exercício.</p>}
         {linhas.map((l) => (
           <section key={l.localId ?? 'todos'} className="pilha" aria-label={l.localId ? `Em ${localPorId(estado, l.localId)?.nome ?? 'outro local'}` : ex.nome}>
             {cargaDaMaquina(exId) && variosLocais && <h2 className="secao">Em {localPorId(estado, l.localId)?.nome ?? 'outro local'}</h2>}
-            <Resumo pontos={l.pontos} exId={exId} />
+            {linhas.length > 1 && (
+              <div className="evolucao-alto solto">
+                <NoAlto pontos={l.pontos} exId={exId} />
+              </div>
+            )}
             <ol className="pontos-evolucao">
               {l.pontos.map((p) => (
                 <li key={p.sessaoId}>
@@ -69,6 +82,40 @@ export function Evolucao() {
         {corrigindo && <Correcao onde={corrigindo} exId={exId} aoFim={() => setCorrigindo(null)} />}
       </main>
       <NavInferior atual={dePrograma ? 'treino' : 'semana'} />
+    </div>
+  );
+}
+
+const NoAlto = (p: { pontos: PontoDaEvolucao[]; exId: string }) => (
+  <>
+    <Resumo {...p} />
+    <Degraus {...p} />
+  </>
+);
+
+/** Quantos treinos cabem em degraus sem apertar o número (360 px de tela). */
+const DEGRAUS = 4;
+
+/**
+ * Os últimos treinos em degraus: a carga, quando ela mudou e é em quilo; as repetições, quando a carga foi a mesma. Nos
+ * outros casos (elástico, ajuda da máquina) o número não se compara sozinho, e fica só a lista. É um desenho da lista de baixo.
+ */
+function Degraus({ pontos, exId }: { pontos: PontoDaEvolucao[]; exId: string }) {
+  const ultimos = pontos.filter((p) => !p.acerto).slice(-DEGRAUS);
+  if (ultimos.length < 2) return null;
+  const cargas = ultimos.map((p) => textoCarga(p.carga, exId));
+  const mesma = cargas.every((c) => c === cargas[0]);
+  const quilos = ultimos.flatMap(({ carga: c }) => (c.tipo === 'kg' || c.tipo === 'pilha' ? [c.kg] : c.tipo === 'anilha' ? [Math.round(2 * c.kgPorLado * 100) / 100] : []));
+  if (!mesma && (quilos.length < ultimos.length || ultimos.some((p) => p.carga.tipo !== ultimos[0]!.carga.tipo))) return null;
+  const valores = mesma ? ultimos.map((p) => p.reps) : quilos;
+  const [menor, maior] = [Math.min(...valores), Math.max(...valores)];
+  return (
+    <div className="degraus" aria-hidden="true">
+      {valores.map((v, i) => (
+        <div key={ultimos[i]!.sessaoId} style={{ height: `${maior === menor ? 100 : Math.round(45 + (55 * (v - menor)) / (maior - menor))}%` }}>
+          <b>{numeroBr(v)}</b> <small>{mesma ? 'vezes' : 'kg'}</small>
+        </div>
+      ))}
     </div>
   );
 }

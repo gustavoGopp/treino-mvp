@@ -4,13 +4,15 @@ import { POR_ID } from '../../domain/biblioteca';
 import { noticiaDoTreino } from '../../domain/acompanhamento/noticia';
 import { compromissoDoTreino, proximaDataSugerida } from '../../domain/acompanhamento/agenda';
 import { cartaoDaSemana, semanasSeguidas, treinoNaSemanaEmPalavras } from '../../domain/acompanhamento/semana';
-import { proximoDia, resumoSessao, sugestaoDoExercicio, textoCarga } from '../../domain/sessao';
+import { paradaAnterior, proximoDia, resumoSessao, sugestaoDoExercicio, textoCarga } from '../../domain/sessao';
 import { aCarga, metaDoExercicio, paraCarga } from '../../domain/sessao/meta';
 import { localDaSessao, programaDe } from '../../storage/esquema';
 import { AvisoSalvar } from '../app/avisos';
 import { agoraIso, fusoDoAparelho, useApp } from '../app/estado';
-import { apagarUltimoTreino, hojeDoTreino, inventarioDoTreino, opcoesDaCarga, podeVoltarAoTreino, voltarAoTreino } from './acoes';
+import { hojeDoTreino, inventarioDoTreino, opcoesDaCarga } from './acoes';
+import { apagarUltimoTreino, podeVoltarAoTreino, voltarAoTreino } from './durante';
 import { marcarHojeFoi, semanaDoEstado } from '../acompanhamento/acoes';
+import { corDo } from '../app/cor';
 import { Icone } from '../app/icones';
 import { SemanaLeve } from '../acompanhamento/SemanaLeve';
 import { mandarCartao } from '../acompanhamento/cartao';
@@ -129,12 +131,55 @@ export function Resumo() {
     navigate('/treino', { replace: true });
   };
 
+  // o que estava no treino e ficou sem nenhuma série. Não conta como falta o que parou por segurança, hoje ou no treino
+  // anterior (o app manda pular), nem o que deu lugar a outro numa troca.
+  const antes = estado.historico.filter((h) => h.id !== s.id);
+  const saiuNaTroca = (k: number) => s.exercicios.some((t, j) => j > k && t.noLugarDe === (s.exercicios[k]!.noLugarDe ?? s.exercicios[k]!.exId));
+  const faltou = s.exercicios.filter((e, k) => !e.series.length && !e.interrompido && !saiuNaTroca(k) && !paradaAnterior(antes, e.exId)).map((e) => POR_ID[e.exId]?.nome.toLowerCase());
+  // o placar do treino: os números de hoje são o maior elemento da tela
+  const placar = (
+    <div className={`numeros num${s.encerradaPorAlerta ? '' : ' placar'}`}>
+      <div>
+        <b>{r.series}</b>
+        <span className="rotulo">{r.series === 1 ? 'série' : 'séries'}</span>
+      </div>
+      {r.minutos !== undefined && (
+        <div>
+          <b>{r.minutos}</b>
+          <span className="rotulo">{r.minutos === 1 ? 'minuto' : 'minutos'}</span>
+        </div>
+      )}
+      <div>
+        <b>{itens.length}</b>
+        <span className="rotulo">{itens.length === 1 ? 'exercício' : 'exercícios'}</span>
+      </div>
+    </div>
+  );
+
   return (
     <div className="wrap app">
       <main className="conteudo fim-do-treino">
-        <AvisoSalvar />
-        <p className="rotulo subtitulo">{dia.nome}</p>
-        <Titulo>{s.encerradaPorAlerta ? 'Treino encerrado por segurança' : 'Treino concluído'}</Titulo>
+        {s.encerradaPorAlerta ? (
+          <>
+            <AvisoSalvar />
+            <p className="rotulo subtitulo">{dia.nome}</p>
+            <Titulo>Treino encerrado por segurança</Titulo>
+          </>
+        ) : (
+          <>
+            {/* o treino de hoje, uma peça por série, na cor do músculo */}
+            <div className="noite">
+              <p className="subtitulo">{dia.nome}</p>
+              <Titulo>Treino concluído</Titulo>
+              <div className="pilha-do-treino" role="img" aria-label={`Uma peça por série: ${itens.map(({ e }) => `${e.series.length} de ${POR_ID[e.exId]?.nome.toLowerCase()}`).join(', ')}`}>
+                {itens.flatMap(({ e }, n) => e.series.map((_, k) => <i key={`${n}-${k}`} data-cor={corDo(e.exId)} />))}
+              </div>
+              {placar}
+              {faltou.length > 0 && <p>Faltou: {faltou.join(', ')}.</p>}
+            </div>
+            <AvisoSalvar />
+          </>
+        )}
         {/* sinal de cauda equina (seguranca.alerta.musculoesqueletico): atendimento urgente, sem esperar o sintoma passar */}
         {s.encerradaPorAlerta && s.alerta === 'cauda-equina' && (
           <div className="caixa-erro" role="alert">
@@ -166,23 +211,7 @@ export function Resumo() {
             Toquei sem querer. Voltar ao treino
           </button>
         )}
-        {/* o placar do treino: os números de hoje são o maior elemento da tela */}
-        <div className={`numeros num${s.encerradaPorAlerta ? '' : ' placar'}`}>
-          <div>
-            <b>{r.series}</b>
-            <span className="rotulo">{r.series === 1 ? 'série' : 'séries'}</span>
-          </div>
-          {r.minutos !== undefined && (
-            <div>
-              <b>{r.minutos}</b>
-              <span className="rotulo">{r.minutos === 1 ? 'minuto' : 'minutos'}</span>
-            </div>
-          )}
-          <div>
-            <b>{itens.length}</b>
-            <span className="rotulo">{itens.length === 1 ? 'exercício' : 'exercícios'}</span>
-          </div>
-        </div>
+        {s.encerradaPorAlerta && placar}
         {(semana || noticia) && (
           <section className="mudou" aria-labelledby="mudou">
             <h2 id="mudou" className="sr">O que mudou hoje</h2>

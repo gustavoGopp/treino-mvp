@@ -1,5 +1,5 @@
 import { expect, test, type Page } from './base';
-import { ana, proximoExercicio, terminarTreino, triagem, verAvisos } from './jornada';
+import { abrirGuiaCompleto, ana, proximoExercicio, terminarTreino, triagem, verAvisos } from './jornada';
 
 // Três correções da auditoria de 12/11/2026, cada uma com o caso que falhava.
 
@@ -47,10 +47,10 @@ test('"Senti algo" tocado no guia volta ao exercício que estava aberto, não ao
     await proximoExercicio(page);
     await expect(titulo).not.toHaveText(aberto);
     aberto = (await titulo.innerText()).trim();
-    if (await page.getByRole('link', { name: 'Ver como fazer' }).isVisible()) break;
+    if (await page.getByRole('button', { name: /^Como fazer/ }).isVisible()) break;
   }
   expect(aberto).not.toBe(primeiro);
-  await page.getByRole('link', { name: 'Ver como fazer' }).click();
+  await abrirGuiaCompleto(page);
   await expect(page).toHaveURL(/\/guia\/.+de=treino/);
   await page.getByRole('button', { name: 'Senti algo' }).click();
   await expect(page).toHaveURL(/\/treino$/);
@@ -91,9 +91,8 @@ test('com um treino aberto, o programa não é gerado de novo: a mudança espera
   const titulo = page.locator('h1.titulo');
   await expect(titulo).toHaveText('Agachamento goblet com calcanhar elevado');
   await page.getByRole('link', { name: /Voltar ao início/ }).click();
-  await page.getByRole('navigation', { name: 'Seções' }).getByRole('link', { name: 'Meus dados' }).click();
-  await page.getByRole('link', { name: 'Algo a evitar' }).click();
-  await page.getByText('Exercícios a evitar', { exact: true }).click();
+  await page.getByRole('navigation', { name: 'Seções' }).getByRole('link', { name: 'Ajustes' }).click();
+  await page.getByRole('link', { name: 'O que evitar' }).click();
   await page.getByLabel('Agachamento goblet com calcanhar elevado', { exact: true }).check();
   await page.getByRole('button', { name: 'Salvar e gerar o programa' }).click();
   await expect(page.getByRole('heading', { name: 'Seu treino', exact: true })).toBeVisible();
@@ -201,7 +200,7 @@ test('a folha recebe as regras de .app, a de baixo fica inerte e o foco volta a 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await ana(page);
   // uma folha e outra por cima (o selo de uma regra). Sessão de textos (16/11/2026): os selos saíram da folha do
-  // exercício; a folha sobre folha que resta é a da privacidade em Meus dados ("o que sai daqui", com o selo da foto).
+  // exercício; a folha sobre folha que resta é a da privacidade em Ajustes ("o que sai daqui", com o selo da foto).
   await page.goto('/dados');
   await page.getByRole('button', { name: 'o que sai daqui' }).click();
   const deBaixo = page.getByRole('dialog').first();
@@ -235,13 +234,12 @@ test('a folha recebe as regras de .app, a de baixo fica inerte e o foco volta a 
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
-  // no treino: "⋯" → "Trocar exercício" troca uma folha pela outra; ao fechar, o foco volta ao "⋯"
+  // no treino: "Trocar" abre a folha; ao fechar, o foco volta a ele
   await page.goto('/programa');
   await comecar(page);
-  const mais = page.getByRole('button', { name: /^Mais opções/ });
+  const mais = page.getByRole('button', { name: 'Trocar', exact: true });
   await mais.click();
-  await page.getByRole('dialog', { name: 'Mais opções' }).getByRole('button', { name: 'Trocar exercício' }).click();
-  const trocar = page.getByRole('dialog', { name: 'Trocar só neste treino por:' });
+  const trocar = page.getByRole('dialog', { name: 'Trocar por:' });
   await expect(trocar).toBeVisible();
   await trocar.getByRole('button', { name: 'Fechar' }).click();
   await expect(trocar).toHaveCount(0);

@@ -8,10 +8,16 @@ import { prescricaoNoGuia } from '../../domain/sessao';
 import { hojeDoEstado, hojeDoTreino } from '../treino/acoes';
 import { NOME_DA_VISTA } from '../../engine/novo/vistas';
 import type { Estilo } from '../app/estiloBoneco';
+import { use3d } from '../app/boneco3d';
+import { GRUPOS } from '../../engine/tresd/cores';
+import type { Estado3d } from '../../engine/tresd/palco';
+import type { Cabecalho3d } from '../../engine/tresd/tipos';
+import { Movimento3d } from './Movimento3d';
+import { camerasNaTela, cameraDoModo } from './cameras';
 import { largarCiclo, pedirAoBoneco, pedirCiclo, type Catalogo, type Ficha, type QuadroGuia } from '../programa/desenhoFora';
 import { useEstiloBoneco } from '../app/estiloBoneco';
 import { agoraIso, fusoDoAparelho, useApp } from '../app/estado';
-import { lerContexto, linkDoGuia } from './link';
+import { lerContexto, voltaSolta, linkDoGuia } from './link';
 import { useTelaAcesa } from '../treino/Temporizador';
 import { Icone } from '../app/icones';
 import { useDescanso } from '../treino/Temporizador';
@@ -134,6 +140,7 @@ function GuiaExercicio({ ex, txt, grupos }: { ex: Ficha; txt: ConteudoExercicio;
 
   // Prescrição da pessoa: a semana vem do treino em andamento (aberto pelo treino) ou do calendário do programa.
   const ctx = lerContexto(params);
+  const solta = voltaSolta(params);
   const programa = app.estado.programa?.programa;
   const sessao = app.estado.sessaoAtual;
   // o descanso em curso segue contando (e avisando no fim) com o guia aberto pelo treino
@@ -167,13 +174,37 @@ function GuiaExercicio({ ex, txt, grupos }: { ex: Ficha; txt: ConteudoExercicio;
   const inicioDoErro = (i: number) => ex.instantesErro[i] ?? 0;
   const t = useRef(Number(params.get('t') ?? (modo === 'err' ? inicioDoErro(erro) : 0)));
 
+  // a pessoa em 3D; `camera`: o ângulo escolhido (sem escolha, o de cada aba)
+  const quer3d = use3d();
+  const [sem3d, setSem3d] = useState(false);
+  const em3d = quer3d && !sem3d;
+  const [camera, setCamera] = useState<Estado3d['camera']>(null);
+  const [musculos, setMusculos] = useState<Cabecalho3d['musculos']>([]);
+
   const svg = useRef<SVGSVGElement>(null);
   const fase = useRef<HTMLDivElement>(null);
   const resp = useRef<HTMLDivElement>(null);
   const cursor = useRef<HTMLDivElement>(null);
   const linha = useRef<HTMLDivElement>(null);
-  const estado = useRef({ modo, erro, vista, tocando, lento, estilo });
-  estado.current = { modo, erro, vista, tocando, lento, estilo };
+  const estado = useRef({ modo, erro, vista, tocando, lento, estilo, camera });
+  estado.current = { modo, erro, vista, tocando, lento, estilo, camera };
+  const hudAtual = useRef('');
+  const escreverHud = (q: { label: string; tempo: string; breath: string }, chave: string) => {
+    if (chave === hudAtual.current) return;
+    hudAtual.current = chave;
+    if (fase.current) {
+      fase.current.replaceChildren();
+      const b = document.createElement('b');
+      const sp = document.createElement('span');
+      b.textContent = q.label;
+      sp.textContent = q.tempo || '';
+      fase.current.append(b, sp);
+    }
+    if (resp.current) {
+      resp.current.textContent = q.breath;
+      resp.current.className = 'breath' + (q.breath === 'INSPIRA' ? ' in' : q.breath === 'FIRME' ? ' hold' : '');
+    }
+  };
 
   // O laço da animação (redesign, lote 2: desempenho sem mudar o motor). Antes, o SVG inteiro era refeito na tela
   // cerca de 60 vezes por segundo, mesmo pausado, e o motor preparava os 82 exercícios na linha principal. Agora o
@@ -181,10 +212,10 @@ function GuiaExercicio({ ex, txt, grupos }: { ex: Ficha; txt: ConteudoExercicio;
   // e fica o quadro mais recente já pronto; pausado, o Worker manda só o quadro do instante exato; fora da tela, nada
   // é desenhado. A largura vem de um ResizeObserver e o cursor da linha do tempo anda por transform.
   useEffect(() => {
+    if (em3d) return;
     let raf = 0;
     let ultimo = performance.now();
     let chaveAnterior = '';
-    let hudAnterior = '';
     let largura = svg.current?.clientWidth ?? 0;
     let larguraLinha = linha.current?.clientWidth ?? 0;
     let visivel = true;
@@ -261,21 +292,7 @@ function GuiaExercicio({ ex, txt, grupos }: { ex: Ficha; txt: ConteudoExercicio;
       el.innerHTML = q.html;
       const nomeErro = txt.errors[s.erro]!.title;
       const hud = `${s.modo}|${nomeErro}|${q.fase.label}|${q.fase.tempo}|${q.fase.breath}`;
-      if (hud !== hudAnterior) {
-        hudAnterior = hud;
-        if (fase.current) {
-          fase.current.replaceChildren();
-          const b = document.createElement('b');
-          const sp = document.createElement('span');
-          b.textContent = q.fase.label;
-          sp.textContent = q.fase.tempo || '';
-          fase.current.append(b, sp);
-        }
-        if (resp.current) {
-          resp.current.textContent = q.fase.breath;
-          resp.current.className = 'breath' + (q.fase.breath === 'INSPIRA' ? ' in' : q.fase.breath === 'FIRME' ? ' hold' : '');
-        }
-      }
+      escreverHud(q.fase, hud);
     };
     raf = requestAnimationFrame(desenhar);
     return () => {
@@ -284,7 +301,7 @@ function GuiaExercicio({ ex, txt, grupos }: { ex: Ficha; txt: ConteudoExercicio;
       io?.disconnect();
       largarCiclo();
     };
-  }, [ex, txt]);
+  }, [ex, txt, em3d]);
 
   // Movimento reduzido ligado depois de abrir: a animação para.
   useEffect(() => {
@@ -298,7 +315,7 @@ function GuiaExercicio({ ex, txt, grupos }: { ex: Ficha; txt: ConteudoExercicio;
   const vistas: string[] = useMemo(() => (modo === 'err' ? [...new Set([...ex.views, vista])] : ex.views), [modo, vista, ex]);
   const irPara = (i: number) => {
     const n = (i + dia.ex.length) % dia.ex.length;
-    navigate(minha ? linkMeu(meus[n]!.x.exId, meus[n]!.x.animacaoId!) : `/guia/${dia.ex[n]!}`);
+    navigate(minha ? linkMeu(meus[n]!.x.exId, meus[n]!.x.animacaoId!) : `/guia/${dia.ex[n]!}${solta ? `?${params.toString()}` : ''}`);
   };
   // Design v2 (opção 2 dos adutores): o modo Músculos abre na vista em que o músculo principal aparece mais, a mesma
   // regra da miniatura (vistaDaMiniatura), a menos que a pessoa já tenha escolhido uma vista neste exercício.
@@ -312,6 +329,7 @@ function GuiaExercicio({ ex, txt, grupos }: { ex: Ficha; txt: ConteudoExercicio;
   };
   const trocarModo = (m: Modo) => {
     setModo(m);
+    setCamera(null);
     if (m === 'mus' && !vistaManual.current) setVista(ex.vistaMiniatura);
     else if (m === 'err') {
       setErro(0);
@@ -345,6 +363,13 @@ function GuiaExercicio({ ex, txt, grupos }: { ex: Ficha; txt: ConteudoExercicio;
               </button>
             )}
           </div>
+        ) : solta ? (
+          <div className="brand cab-treino">
+            <Link className="topo-volta" to={solta.para}>
+              <Icone nome="chevron-left" />
+              {solta.rotulo}
+            </Link>
+          </div>
         ) : (
           <>
             <div className="brand">
@@ -373,8 +398,30 @@ function GuiaExercicio({ ex, txt, grupos }: { ex: Ficha; txt: ConteudoExercicio;
       </header>
       <main className="conteudo-guia">
         <section className="card" aria-label="Animação">
-          <div className="stage" data-testid="palco">
-            <svg ref={svg} xmlns="http://www.w3.org/2000/svg" role="img" aria-label={`O Boneco fazendo ${txt.name.toLowerCase()}`} />
+          <div className={`stage${em3d ? ' em3d' : ''}${em3d && modo === 'traj' ? ' cartaz' : ''}`} data-testid="palco">
+            {em3d ? (
+              <Movimento3d
+                animacaoId={ex.id}
+                rotulo={`Uma pessoa fazendo ${txt.name.toLowerCase()}`}
+                arrastar
+                ritmo={60}
+                passo={(dt) => {
+                  const s = estado.current;
+                  if (s.tocando) t.current += dt * (s.lento ? 0.35 : 1);
+                  return { t: t.current, modo: s.modo, erro: txt.errors[s.erro]!.title, camera: s.camera, tocando: s.tocando, etiquetas: true };
+                }}
+                aoAbrir={(c) => setMusculos(c.musculos)}
+                aoDesenhar={({ instante: { fase: f } }) => {
+                  escreverHud({ label: f.nome, tempo: f.tempo, breath: f.respira }, `${f.nome}|${f.tempo}|${f.respira}`);
+                  const ciclo = ((t.current % ex.T) + ex.T) % ex.T;
+                  if (cursor.current) cursor.current.style.transform = `translateX(${(((linha.current?.clientWidth ?? 0) - 16) * ciclo) / ex.T}px)`;
+                }}
+                aoArrastar={() => setCamera('mao')}
+                aoFalhar={() => setSem3d(true)}
+              />
+            ) : (
+              <svg ref={svg} xmlns="http://www.w3.org/2000/svg" role="img" aria-label={`O Boneco fazendo ${txt.name.toLowerCase()}`} />
+            )}
             <div className="hud">
               <div className="phase" ref={fase}>
                 <b>—</b>
@@ -411,7 +458,13 @@ function GuiaExercicio({ ex, txt, grupos }: { ex: Ficha; txt: ConteudoExercicio;
               <Icone nome="turtle" /> Lento
             </button>
             <div className="seg" role="group" aria-label="Visão">
-              {vistas.map((v) => (
+              {em3d &&
+                camerasNaTela(camera ?? cameraDoModo(modo, ex, txt.errors[erro]?.title)).map(([c, nome]) => (
+                  <button key={c} aria-pressed={c === (camera ?? cameraDoModo(modo, ex, txt.errors[erro]?.title))} onClick={() => setCamera(c)}>
+                    {nome}
+                  </button>
+                ))}
+              {!em3d && vistas.map((v) => (
                 <button key={v} aria-pressed={v === vista} onClick={() => escolherVista(v)}>
                   {NOME_DA_VISTA[v] ?? v}
                 </button>
@@ -427,6 +480,7 @@ function GuiaExercicio({ ex, txt, grupos }: { ex: Ficha; txt: ConteudoExercicio;
           </div>
           <div className="modeinfo">
             <InfoModo
+              musculos={em3d ? musculos : null}
               soAjuda={ex.soAjuda}
               estilo={estilo}
               modo={modo}
@@ -434,6 +488,7 @@ function GuiaExercicio({ ex, txt, grupos }: { ex: Ficha; txt: ConteudoExercicio;
               txt={txt}
               onErro={(i) => {
                 setErro(i);
+                setCamera(null);
                 setVista(ex.errors[i]!.view);
                 t.current = inicioDoErro(i);
               }}
@@ -499,6 +554,7 @@ function GuiaExercicio({ ex, txt, grupos }: { ex: Ficha; txt: ConteudoExercicio;
 }
 
 function InfoModo({
+  musculos,
   soAjuda,
   estilo,
   modo,
@@ -506,6 +562,8 @@ function InfoModo({
   txt,
   onErro,
 }: {
+  /** Com a pessoa em 3D: os músculos do exercício, para a legenda com a cor de cada um. */
+  musculos: Cabecalho3d['musculos'] | null;
   soAjuda: boolean;
   estilo: Estilo;
   modo: Modo;
@@ -529,7 +587,7 @@ function InfoModo({
         </div>
         <div>{txt.errors[erro]!.desc}</div>
         {/* como no desenho (boneco.ts, sufixos -e e -f): a parte que erra é cheia e vermelha, e o certo é o contorno tracejado */}
-        <div className={legenda}>
+        {!musculos && <div className={legenda}>
           <span>
             <i className="sw tracejado" />
             como é o certo (tracejado)
@@ -538,13 +596,13 @@ function InfoModo({
             <i className="sw c-err" />
             a parte que erra
           </span>
-        </div>
+        </div>}
       </>
     );
   if (modo === 'mus')
     return (
       <>
-        <div className={legenda}>
+        {musculos ? <LegendaDosMusculos musculos={musculos} /> : <div className={legenda}>
           <span>
             <i className="sw c-m-p" />
             alvo principal
@@ -559,11 +617,18 @@ function InfoModo({
               só ajuda a firmar
             </span>
           )}
-        </div>
+        </div>}
         <div>
           <b>Onde sentir:</b> {txt.feel}
         </div>
         <div className="note">{txt.feelNote}</div>
+      </>
+    );
+  if (musculos)
+    return (
+      <>
+        <div>A linha é o caminho da carga ou da mão, e a seta aponta para onde se faz força. O número é o ângulo da junta que mais mexe.</div>
+        <div className="note">{txt.range[txt.range.length - 1]}</div>
       </>
     );
   return (
@@ -587,6 +652,30 @@ function InfoModo({
         </span>
       </div>
       <div className="note">{txt.range[txt.range.length - 1]}</div>
+    </>
+  );
+}
+
+/** A cor de cada músculo na pessoa em 3D, primeiro os principais. */
+function LegendaDosMusculos({ musculos }: { musculos: Cabecalho3d['musculos'] }) {
+  const grupos = (papel: 'p' | 's') => musculos.filter(([g, p]) => p === papel && GRUPOS[g]).map(([g]) => GRUPOS[g]!);
+  return (
+    <>
+      {(['p', 's'] as const).map((papel) => {
+        const g = grupos(papel);
+        if (!g.length) return null;
+        return (
+          <div key={papel} className="legend">
+            <b>{papel === 'p' ? 'Alvo principal:' : 'Também trabalha (conta meia série):'}</b>
+            {g.map((x) => (
+              <span key={x.nome}>
+                <i className="sw" style={{ background: x.cor }} />
+                {x.nome.toLowerCase()}
+              </span>
+            ))}
+          </div>
+        );
+      })}
     </>
   );
 }

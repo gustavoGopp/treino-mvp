@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from './base';
-import { ana, entenda, porQueDaSugestao, sobreOPrograma } from './jornada';
+import { folhaPronta, abrirGuiaCompleto, ana, entenda, porQueDaSugestao, sobreOPrograma } from './jornada';
 
 // Sessão de textos (16/11/2026, decisão do Gustavo: "quero bem menos que isso"). A explicação saiu das telas: o selo
-// de evidência e o "por quê?" só aparecem em "Entenda o treino" (Meus dados), que reúne o porquê de cada coisa, o nível
+// de evidência e o "por quê?" só aparecem em "Entenda o treino" (Ajustes), que reúne o porquê de cada coisa, o nível
 // de evidência e as fontes. O princípio da evidência (CLAUDE.md) passa a ser conferido aqui: nenhuma regra do app fica
 // sem estar alcançável nesta página, com o nível e as fontes.
-test('chega-se a "Entenda o treino" por Meus dados, e os blocos vêm fechados', async ({ page }) => {
+test('chega-se a "Entenda o treino" por Ajustes, e os blocos vêm fechados', async ({ page }) => {
   await ana(page);
   await page.goto('/dados');
   await page.getByRole('link', { name: /^Entenda o treino/ }).click();
@@ -15,8 +15,8 @@ test('chega-se a "Entenda o treino" por Meus dados, e os blocos vêm fechados', 
   const blocos = page.locator('main > details');
   await expect(blocos.locator(':scope > summary')).toHaveText(['Como ler o treino', 'O seu programa', 'Os exercícios: por que cada um e a próxima carga', 'A sua semana e as pausas', 'Por que o app pergunta e sugere', 'Segurança', 'Todas as regras e as fontes']);
   for (const b of await blocos.all()) await expect(b).not.toHaveAttribute('open', '');
-  // o voltar leva a Meus dados
-  await page.locator('header.top').getByRole('link', { name: 'Meus dados' }).click();
+  // o voltar leva a Ajustes
+  await page.locator('header.top').getByRole('link', { name: 'Ajustes' }).click();
   await expect(page).toHaveURL(/\/dados$/);
 });
 
@@ -92,12 +92,13 @@ test('fora de "Entenda o treino", nenhum selo e nenhum "por quê?" nas telas do 
   const semExplicacao = async (onde: string) => expect(page.locator('#root button.selo, #root button.porque'), onde).toHaveCount(0);
   await semExplicacao('início');
   await page.getByRole('tabpanel').getByRole('button').first().click();
+  await folhaPronta(page);
   await expect(page.getByRole('dialog').locator('button.selo, button.porque')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: /^Começar o treino/ }).click();
   await expect(page.getByRole('region', { name: /^Série \d/ })).toBeVisible();
   await semExplicacao('treino');
-  await page.getByRole('link', { name: 'Ver como fazer' }).click();
+  await abrirGuiaCompleto(page);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await semExplicacao('guia');
   // no guia, os sinais de alerta e a ação ficam à vista
@@ -106,7 +107,7 @@ test('fora de "Entenda o treino", nenhum selo e nenhum "por quê?" nas telas do 
   await page.goto('/semana');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await semExplicacao('semana');
-  // em Meus dados, a privacidade continua a um toque, com a regra e a fonte dentro
+  // em Ajustes, a privacidade continua a um toque, com a regra e a fonte dentro
   await page.goto('/dados');
   await page.getByRole('button', { name: 'o que sai daqui' }).click();
   await expect(page.getByRole('dialog', { name: 'O que sai deste aparelho' })).toBeVisible();

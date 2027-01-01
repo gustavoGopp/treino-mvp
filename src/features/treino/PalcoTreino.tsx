@@ -5,12 +5,18 @@ import type { ConteudoExercicio } from '../../conteudo/schema';
 import { NOME_DA_VISTA } from '../../engine/novo/vistas';
 import { useEstiloBoneco } from '../app/estiloBoneco';
 import { Icone } from '../app/icones';
+import { use3d } from '../app/boneco3d';
+import { Movimento3d } from '../guia/Movimento3d';
+import { camerasNaTela, cameraDoModo } from '../guia/cameras';
+import type { Estado3d } from '../../engine/tresd/palco';
 import { largarCiclo, pedirAoBoneco, pedirCiclo, type Ficha, type QuadroGuia } from '../programa/desenhoFora';
 
 // O guia dentro do treino (frontend novo, 12/11/2026; docs/revisoes/frontend-novo/proposta.md, seção 10): o Boneco
-// animado é a peça central da tela da série, com os 4 modos e a legenda de cada um logo abaixo. O desenho é o do motor,
-// sem mudança: os quadros chegam do Worker do Boneco, como na tela do guia (Guia.tsx), que continua existindo para o
-// texto completo (montagem, checklist, todos os erros, vistas e câmera lenta).
+// animado é a peça central da tela da série; os 4 modos, a legenda, a velocidade e o ângulo ficam no ampliado. Este é o
+// único lugar do desenho no treino: trocar o boneco é trocar este componente (e Miniatura.tsx), com as mesmas props. Desde
+// 01/01/2027, o movimento aparece com a pessoa em 3D (guia/Movimento3d.tsx). Onde o 3D não dá (app/boneco3d.ts), fica o
+// desenho do motor, sem mudança: os quadros chegam do Worker do Boneco, como na tela do guia (Guia.tsx), que continua
+// existindo para o texto completo (montagem, checklist, todos os erros, vistas e câmera lenta).
 
 export type ModoDoGuia = 'tec' | 'err' | 'mus' | 'traj';
 const MODOS: [ModoDoGuia, string][] = [
@@ -56,6 +62,9 @@ export function PalcoTreino({
   parado?: boolean;
 }) {
   const estilo = useEstiloBoneco();
+  const quer3d = use3d();
+  const [sem3d, setSem3d] = useState(false);
+  const em3d = quer3d && !sem3d;
   const [txt, setTxt] = useState<ConteudoExercicio | null>(null);
   const [ficha, setFicha] = useState<Ficha | null>(null);
   // o guia não chegou (sem rede e sem o arquivo guardado, versão nova publicada): a tela diz e deixa tentar de novo
@@ -103,7 +112,7 @@ export function PalcoTreino({
   // O laço da animação: o mesmo desenho da tela do guia. Tocando, a volta inteira chega do Worker quadro a quadro
   // (30 por segundo de animação); pausado, só o quadro do instante exato; fora da tela, nada é desenhado.
   useEffect(() => {
-    if (!ficha || !txt || parado) return;
+    if (em3d || !ficha || !txt || parado) return;
     let raf = 0;
     let ultimo = performance.now();
     let chaveAnterior = '';
@@ -179,7 +188,7 @@ export function PalcoTreino({
       io?.disconnect();
       largarCiclo();
     };
-  }, [ficha, txt, estilo, parado]);
+  }, [ficha, txt, estilo, parado, em3d]);
 
   // Movimento reduzido ligado depois de abrir: a animação para.
   useEffect(() => {
@@ -211,14 +220,42 @@ export function PalcoTreino({
 
   const desenho = (
     <>
-      <span className={`stage${desenhou ? '' : ' esperando'}`}>
-        <svg ref={svg} role="img" aria-label={txt ? `O Boneco fazendo ${txt.name.toLowerCase()}` : 'O Boneco fazendo o exercício'} />
-      </span>
+      {em3d ? (
+        <span className={`stage em3d${modo === 'traj' ? ' cartaz' : ''}`}>
+          {!parado && (
+            <Movimento3d
+              animacaoId={animacaoId}
+              rotulo={txt ? `Uma pessoa fazendo ${txt.name.toLowerCase()}` : 'Uma pessoa fazendo o exercício'}
+              arrastar={ampliado}
+              ritmo={ampliado ? 60 : 30}
+              passo={(dt) => {
+                const s = estado.current;
+                if (s.tocando) t.current += dt * (s.lento ? 0.35 : 1);
+                return { t: t.current, modo: s.modo, erro: txt?.errors[0]?.title ?? '', camera: s.vistaEscolhida as Estado3d['camera'], tocando: s.tocando, etiquetas: ampliado };
+              }}
+              aoDesenhar={({ instante }) => {
+                if (!desenhou) setDesenhou(true);
+                const nome = instante.fase.nome.split(' · ')[0]!;
+                if (fase.current && fase.current.textContent !== nome) fase.current.textContent = nome;
+              }}
+              aoArrastar={() => setVistaEscolhida('mao')}
+              aoFalhar={() => {
+                setVistaEscolhida(null);
+                setSem3d(true);
+              }}
+            />
+          )}
+        </span>
+      ) : (
+        <span className={`stage${desenhou ? '' : ' esperando'}`}>
+          <svg ref={svg} role="img" aria-label={txt ? `O Boneco fazendo ${txt.name.toLowerCase()}` : 'O Boneco fazendo o exercício'} />
+        </span>
+      )}
       <span className="fase-do-movimento" ref={fase} aria-hidden="true" />
     </>
   );
   return (
-    <section className={`palco-treino${ampliado ? ' palco-ampliado' : ''}`} aria-label={ampliado ? 'Guia de execução, ampliado' : 'Guia de execução'} aria-busy={!desenhou}>
+    <section className={`palco-treino${ampliado ? ' palco-ampliado' : ' palco-repouso'}`} aria-label={ampliado ? 'Guia de execução, ampliado' : 'Guia de execução'} aria-busy={!desenhou}>
       {ampliado ? (
         <div className="palco-btn palco-grande">
           {desenho}
@@ -227,9 +264,12 @@ export function PalcoTreino({
           </button>
         </div>
       ) : (
-        <button type="button" className="palco-btn" aria-label="Ampliar o guia" aria-haspopup="dialog" onClick={aoAmpliar}>
+        <button type="button" className="palco-btn" aria-label="Como fazer: ampliar o guia" aria-haspopup="dialog" onClick={aoAmpliar}>
           {desenho}
-          <Icone nome="maximize-2" className="toca" />
+          <span className="toca">
+            <Icone nome="play" />
+            <span>Como fazer</span>
+          </span>
         </button>
       )}
       {/* a nota (montagem segura ou segurança) vem logo abaixo do desenho: é lida antes do "Entendi" */}
@@ -240,35 +280,45 @@ export function PalcoTreino({
             <Icone nome="turtle" /> Lento
           </button>
           <div className="angulos" role="group" aria-label="Ângulo">
-            {[...new Set([...ficha.views, vistaEscolhida ?? vistaDo(modo, ficha)])].map((v) => (
+            {em3d
+              ? camerasNaTela(vistaEscolhida ?? cameraDoModo(modo, ficha, txt?.errors[0]?.title)).map(([c, nome]) => (
+                  <button key={c} type="button" className="chip" aria-pressed={(vistaEscolhida ?? cameraDoModo(modo, ficha, txt?.errors[0]?.title)) === c} onClick={() => setVistaEscolhida(c)}>
+                    {nome}
+                  </button>
+                ))
+              : [...new Set([...ficha.views, vistaEscolhida ?? vistaDo(modo, ficha)])].map((v) => (
               <button key={v} type="button" className="chip" aria-pressed={v === (vistaEscolhida ?? vistaDo(modo, ficha))} onClick={() => setVistaEscolhida(v)}>
-                {NOME_DA_VISTA[v] ?? v}
-              </button>
-            ))}
+                    {NOME_DA_VISTA[v] ?? v}
+                  </button>
+                ))}
           </div>
         </div>
       )}
-      <div className="modos-treino" role="group" aria-label="O que o guia mostra">
-        {MODOS.map(([m, rotulo]) => (
-          <button key={m} type="button" aria-pressed={modo === m} onClick={() => trocarModo(m)}>
-            {rotulo}
-          </button>
-        ))}
-      </div>
-      <p className="legenda-do-modo">
-        {txt && modo === 'tec' && txt.cues.join(' ')}
-        {txt && modo === 'err' && (
-          <>
-            <b>{txt.errors[0]!.title}.</b> {txt.errors[0]!.desc}
-          </>
-        )}
-        {txt && modo === 'mus' && (
-          <>
-            <b>Onde sentir:</b> {txt.feel}
-          </>
-        )}
-        {modo === 'traj' && 'Trajetória da carga/mão (a seta mostra a fase concêntrica).'}
-      </p>
+      {ampliado && (
+        <>
+          <div className="modos-treino" role="group" aria-label="O que o guia mostra">
+            {MODOS.map(([m, rotulo]) => (
+              <button key={m} type="button" aria-pressed={modo === m} onClick={() => trocarModo(m)}>
+                {rotulo}
+              </button>
+            ))}
+          </div>
+          <p className="legenda-do-modo">
+            {txt && modo === 'tec' && txt.cues.join(' ')}
+            {txt && modo === 'err' && (
+              <>
+                <b>{txt.errors[0]!.title}.</b> {txt.errors[0]!.desc}
+              </>
+            )}
+            {txt && modo === 'mus' && (
+              <>
+                <b>Onde sentir:</b> {txt.feel}
+              </>
+            )}
+            {modo === 'traj' && (em3d ? 'A linha é o caminho da carga ou da mão. O número é o ângulo da junta que mais mexe.' : 'Trajetória da carga/mão (a seta mostra a fase concêntrica).')}
+          </p>
+        </>
+      )}
     </section>
   );
 }

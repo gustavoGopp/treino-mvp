@@ -7,6 +7,7 @@
 //   "lista:<seletor>=<n>" escolhe a opção n de uma lista
 // Opções por variável: LETRA=125 (letra do sistema em 125%), PARADO=1 (prefers-reduced-motion), INTEIRA=1 (página inteira),
 // ERRO=1 (força a tela de erro, pela chave de teste do app), MARGEM=1 (lista quem passa da margem de 16 px da página),
+// TRESD=1 (a pessoa em 3D, que sem placa de vídeo fica desligada; espera o primeiro quadro),
 // PORTA=4311 (outra porta, para não usar o servidor de outra sessão na 4173; o padrão é 4173)
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -49,7 +50,7 @@ if (!(await noAr())) {
   servidor = spawn('npx', ['vite', 'preview', '--port', PORTA, '--strictPort'], { stdio: 'ignore', detached: true });
   for (let i = 0; i < 60 && !(await noAr()); i++) await new Promise((ok) => setTimeout(ok, 500));
 }
-const navegador = await chromium.launch();
+const navegador = await chromium.launch(process.env.TRESD ? { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } : {});
 try {
   for (const tela of telas) {
     const [nome, resto] = tela.split(/=(.*)/s);
@@ -73,6 +74,7 @@ try {
         p.onerror = () => erro(p.error);
       });
     }, estado);
+    if (process.env.TRESD) await page.evaluate(() => localStorage.setItem('treino-mvp:boneco-3d', 'sempre'));
     if (process.env.ERRO) await page.evaluate(() => sessionStorage.setItem('treino-teste-erro', '1'));
     await page.goto(`http://localhost:${PORTA}${rota}`);
     // a letra maior do sistema, como nos testes (pelo estilo do elemento: a política de segurança do app barra uma folha de estilo embutida)

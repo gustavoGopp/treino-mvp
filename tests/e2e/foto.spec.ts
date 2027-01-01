@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { expect, test, type Page } from './base';
 import { temExif } from '../../src/lib/imagem';
 import { semContrasteBaixo } from './contraste';
-import { ana, detalhesDo, folhaPronta } from './jornada';
+import { ana, detalhesDo, folhaPronta, verOTreino } from './jornada';
 import { semToquePequeno } from './toque';
 
 // M4: foto do equipamento, com a API simulada (o teste não chama o Claude nem precisa de chave).
@@ -72,7 +72,7 @@ test('foto: tira o EXIF no aparelho, mostra as sugestões e só usa o que a pess
   await usar.click();
 
   // a folha fecha e a lista abre com o que foi confirmado
-  const marcados = page.getByRole('region', { name: /^Marcados/ });
+  const marcados = page.getByRole('list', { name: 'Marcados' });
   await expect(marcados).toContainText('Barra fixa');
   await expect(marcados).toContainText('Banco regulável');
   await expect(marcados).not.toContainText('Step');
@@ -89,7 +89,7 @@ test('foto: convite inválido mostra o motivo e a lista continua funcionando', a
   await expect(page.getByRole('alert')).toHaveText('Código de convite inválido.');
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Gerar meu programa' }).click();
-  await expect(page.getByRole('heading', { name: 'Seu treino', exact: true })).toBeVisible();
+  await verOTreino(page);
 });
 
 test('foto: a caixa de consentimento aparece antes do 1º envio e não depois (privacidade.foto)', async ({ page }) => {

@@ -62,7 +62,7 @@ test('as animações aprovadas do motor novo continuam iguais às aprovadas', as
               return [chave, Array.from({ length: n }, (_, k) => junta(M.quadroDoMotorNovo(ex, vista, modo, (k / n) * F.T, i, idErro ? titulos[i] : '')))];
             }),
           );
-          // o desenho cor de pele (a opção de "Meus dados"): a primeira vista, na Técnica e nos Músculos, e a miniatura
+          // o desenho cor de pele (a opção de "Ajustes"): a primeira vista, na Técnica e nos Músculos, e a miniatura
           for (const modo of ['tec', 'mus']) quadros[`pele:${F.views[0]}|${modo}`] = Array.from({ length: n }, (_, k) => junta(M.quadroDoMotorNovo(ex, F.views[0], modo, (k / n) * F.T, 0, '', 'claro', 'pele')));
           quadros['pele:miniatura'] = [junta(M.miniaturaDoMotorNovo(ex, 'claro', 'pele'))];
           quadros.miniatura = [junta(M.miniaturaDoMotorNovo(ex))];

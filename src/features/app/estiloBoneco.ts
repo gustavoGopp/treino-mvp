@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 // O desenho do Boneco no guia (decisão do Gustavo em 16/11/2026): o cinza é o padrão e o cor de pele fica como opção
-// em "Meus dados". Os dois são do motor novo (src/engine/novo). É uma preferência de tela deste aparelho: fica no
+// em "Ajustes". Os dois são do motor novo (src/engine/novo). É uma preferência de tela deste aparelho: fica no
 // localStorage, fora dos dados de treino (não entra na exportação).
 export type Estilo = 'cinza' | 'pele';
 const CHAVE = 'treino-mvp:estilo-boneco';
@@ -32,7 +32,7 @@ export function definirEstiloBoneco(e: Estilo) {
   ouvintes.forEach((f) => f());
 }
 
-/** "Apagar tudo" em Meus dados: a preferência volta ao padrão. */
+/** "Apagar tudo" em Ajustes: a preferência volta ao padrão. */
 export function apagarEstiloBoneco() {
   atual = ESTILO_PADRAO;
   try {

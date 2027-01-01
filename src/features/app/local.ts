@@ -1,5 +1,5 @@
 // Conveniências do aparelho guardadas no localStorage, fora do estado versionado (src/storage/), como o convite da foto.
-// Nada daqui é dado de saúde. "Apagar tudo" em Meus dados apaga também estas chaves.
+// Nada daqui é dado de saúde. "Apagar tudo" em Ajustes apaga também estas chaves.
 
 export const LOCAL = {
   /** Código de convite da foto (M4). */
@@ -24,6 +24,10 @@ export const LOCAL = {
    */
   treinoAberto: 'treino-mvp:exercicio-aberto',
   descanso: 'treino-mvp:descanso',
+  /** O que a pessoa mudou no treino de hoje antes de começar (01/01/2027): trocas, ordem e o que não vai fazer. */
+  ajustesDeHoje: 'treino-mvp:ajustes-de-hoje',
+  /** As cores da tela: 'light', 'dark' ou nada (as do celular). */
+  tema: 'treino-mvp:tema',
 } as const;
 
 export type ChaveLocal = (typeof LOCAL)[keyof typeof LOCAL];

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from './base';
-import { abrirExercicio, ana, marcarItem, terminarTreino } from './jornada';
+import { abrirExercicio, ana, escolherPeso, esperaPeso, marcarItem, mudarReps, seguirDoDescanso, terminarTreino } from './jornada';
 
 // R1b: vários locais. A Ana (persona fictícia) cadastra a "Academia" como 2º local, escolhe onde treina hoje,
 // vê a troca com o motivo e registra a 1ª série no aparelho novo, com a calibração da carga.
@@ -13,8 +13,8 @@ test('cadastra o 2º local, escolhe onde treinar hoje, vê a troca explicada e c
   await ana(page);
 
   // 1. Meus locais: o 1º local tem o nome neutro.
-  // lote 4 do redesign: o convite saiu do início; os locais ficam em Meus dados.
-  await page.getByRole('navigation', { name: 'Seções' }).getByRole('link', { name: 'Meus dados' }).click();
+  // lote 4 do redesign: o convite saiu do início; os locais ficam em Ajustes.
+  await page.getByRole('navigation', { name: 'Seções' }).getByRole('link', { name: 'Ajustes' }).click();
   await page.getByRole('link', { name: 'Meus locais' }).click();
   await expect(page.getByRole('heading', { name: 'Meus locais' })).toBeVisible();
   await expect(page.getByRole('list', { name: 'Locais' })).toContainText('Meu local');
@@ -32,10 +32,10 @@ test('cadastra o 2º local, escolhe onde treinar hoje, vê a troca explicada e c
   await expect(page.getByRole('list', { name: 'Locais' })).toContainText('Academia');
 
   // 3. Onde vou treinar hoje: um toque; a prévia mostra cada troca com o motivo.
-  // lote 5 do redesign: Locais tem a barra de baixo, com Meus dados aceso, e o voltar "Meus dados" no alto
+  // lote 5 do redesign: Locais tem a barra de baixo, com Ajustes aceso, e o voltar "Ajustes" no alto
   const nav = page.getByRole('navigation', { name: 'Seções' });
-  await expect(nav.getByRole('link', { name: 'Meus dados' })).toHaveAttribute('aria-current', 'page');
-  await expect(page.locator('header.top').getByRole('link', { name: 'Meus dados', exact: true })).toBeVisible();
+  await expect(nav.getByRole('link', { name: 'Ajustes' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('header.top').getByRole('link', { name: 'Ajustes', exact: true })).toBeVisible();
   await nav.getByRole('link', { name: 'Treino' }).click();
   const onde = page.getByRole('group', { name: 'Onde vou treinar hoje?' });
   await expect(onde.getByRole('button', { name: 'Meu local' })).toHaveAttribute('aria-pressed', 'true');
@@ -60,19 +60,18 @@ test('cadastra o 2º local, escolhe onde treinar hoje, vê a troca explicada e c
   // treino"); a regra da calibração num aparelho novo continua conferida em tests/unit/calibracao.test.ts
   await print(page, 'troca-explicada');
 
-  // 22/11/2026: a tela mostra o total das anilhas (os dois lados); cada toque põe um par da menor anilha (2 + 2 kg)
-  const mais = page.getByRole('button', { name: 'Mais um par de anilhas' });
-  for (let n = 0; n < 4; n++) await mais.click();
-  await expect(page.getByRole('group', { name: 'Anilhas (total)' })).toContainText('16 kg');
-  for (let n = 0; n < 12; n++) await page.getByRole('button', { name: 'Mais uma repetição' }).click();
+  // 22/11/2026: a tela mostra o total das anilhas (os dois lados); a estante anda de par em par da menor anilha (2 + 2 kg)
+  await escolherPeso(page, '16');
+  await esperaPeso(page, '16');
+  await mudarReps(page, 12);
+  await page.getByRole('button', { name: 'Fiz a série' }).click();
   await page.getByRole('radio', { name: '4 ou mais' }).check();
-  await page.getByRole('button', { name: /^Série feita/ }).click();
-  await page.getByRole('region', { name: 'Descanso' }).getByRole('button', { name: 'Pular' }).click();
+  await seguirDoDescanso(page).click();
 
   // 16 kg de anilhas (8 por lado) × 20 com 4+ de reserva, na faixa 8–15 com RIR 3–4: leve demais → 2 passos do menor par (2 kg).
   await expect(page.getByRole('list', { name: 'Séries feitas' })).toContainText('16 kg de anilhas × 20 · sobrando 4+ · acertando o peso');
   await expect(page.getByText('Ficou leve: na próxima série, 24 kg de anilhas.')).toBeVisible();
-  await expect(page.getByRole('group', { name: 'Anilhas (total)' })).toContainText('24 kg');
+  await esperaPeso(page, '24');
   await print(page, 'calibracao');
 
   // 5. O local fica lembrado para a próxima vez, e a escolha continua visível.

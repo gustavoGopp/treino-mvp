@@ -1,7 +1,7 @@
 import { expect, test, type Page } from './base';
 import { semToquePequeno } from './toque';
 import { semContrasteBaixo } from './contraste';
-import { ana } from './jornada';
+import { abrirGuiaCompleto, ana, verOTreino } from './jornada';
 
 // Reformulação visual (design v2): em todas as telas do uso, nos dois temas, toda área de toque tem 44 px ou mais
 // (CLAUDE.md) e todo texto tem o contraste mínimo da WCAG. Antes, o teste de toque cobria só as telas do R2 e o treino;
@@ -21,7 +21,7 @@ for (const tema of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: /^Começar o treino/ }).click();
     await expect(page).toHaveURL(/\/treino$/);
     await conferir(page); // treino
-    await page.getByRole('link', { name: 'Ver como fazer' }).click();
+    await abrirGuiaCompleto(page);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     for (const modo of ['Técnica', 'Erros', 'Músculos', 'Trajetória']) {
       await page.getByRole('button', { name: modo, exact: true }).click();
@@ -31,6 +31,8 @@ for (const tema of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: 'Senti algo' }).click();
     await conferir(page);
     await page.goto('/semana');
+    await conferir(page);
+    await page.goto('/exercicios');
     await conferir(page);
     await page.goto('/dados');
     await conferir(page);
@@ -65,7 +67,7 @@ for (const tema of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: 'Academia completa' }).click();
     await conferir(page); // equipamento
     await page.getByRole('button', { name: 'Gerar meu programa' }).click();
-    await expect(page.getByRole('heading', { name: 'Seu treino', exact: true })).toBeVisible();
+    await verOTreino(page);
     await conferir(page); // o programa recém-gerado
   });
 }
@@ -76,7 +78,7 @@ test('celular pequeno (360 px): treino e guia sem rolar de lado e sem toque pequ
   await semToquePequeno(page);
   await page.getByRole('button', { name: /^Começar o treino/ }).click();
   await semToquePequeno(page);
-  await page.getByRole('link', { name: 'Ver como fazer' }).click();
+  await abrirGuiaCompleto(page);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await semToquePequeno(page);
 });

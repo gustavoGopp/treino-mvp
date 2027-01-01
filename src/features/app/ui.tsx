@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useId, useRef, useState, type FocusEvent, type ReactNode } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { SELOS, type Regra, type Selo as TipoSelo } from '../../domain/regras';
 import { carregarRegras } from '../../domain/regras/carregar';
@@ -32,7 +32,7 @@ const SENTIDO_SELO: Record<TipoSelo, string> = {
 
 /**
  * Sessão de textos (16/11/2026, decisão do Gustavo: "quero bem menos que isso"): a explicação sai das telas. O selo de
- * evidência e o "por quê?" só desenham dentro de <Explicacoes>, que é a página "Entenda o treino" (Meus dados), onde
+ * evidência e o "por quê?" só desenham dentro de <Explicacoes>, que é a página "Entenda o treino" (Ajustes), onde
  * ficam juntos o porquê de cada coisa, o nível de evidência e as fontes. Fora dela, as duas peças não mostram nada. A
  * exceção é o "por quê?" marcado como `essencial`: a camada de segurança ou de privacidade que fica a um toque da frase
  * curta (o que o app não faz; o que sai do aparelho), e dentro da folha dele os selos também aparecem.
@@ -233,10 +233,10 @@ export function Topo({ direita, voltar }: { direita?: ReactNode; voltar?: { para
 }
 
 /**
- * Navegação fixa embaixo, ao alcance do polegar (design v2, item H): o treino, a semana e os dados.
+ * Navegação fixa embaixo, ao alcance do polegar (design v2, item H): o treino, a semana, os exercícios e os dados.
  * Fica nas telas de início; no treino em andamento e no cadastro, não (ali a tela é uma tarefa só).
  */
-export function NavInferior({ atual }: { atual: 'treino' | 'semana' | 'dados' }) {
+export function NavInferior({ atual }: { atual: 'treino' | 'semana' | 'exercicios' | 'dados' }) {
   const item = (id: typeof atual, para: string, rotulo: string, icone: NomeIcone) => (
     <Link to={para} aria-current={atual === id ? 'page' : undefined}>
       <Icone nome={icone} />
@@ -247,7 +247,8 @@ export function NavInferior({ atual }: { atual: 'treino' | 'semana' | 'dados' })
     <nav className="nav-inferior" aria-label="Seções">
       {item('treino', '/programa', 'Treino', 'dumbbell')}
       {item('semana', '/semana', 'Semana', 'calendar-days')}
-      {item('dados', '/dados', 'Meus dados', 'user')}
+      {item('exercicios', '/exercicios', 'Exercícios', 'search')}
+      {item('dados', '/dados', 'Ajustes', 'sliders')}
     </nav>
   );
 }
@@ -256,17 +257,17 @@ export function NavInferior({ atual }: { atual: 'treino' | 'semana' | 'dados' })
  * Uma pergunta por vez (design v2, item B; GOV.UK "one thing per page"): a próxima pergunta só aparece depois da
  * resposta à anterior, e a tela rola até ela. Envolve a pergunta que acabou de aparecer.
  */
-export function Revelar({ children, semRolar }: { children: ReactNode; semRolar?: boolean }) {
+export function Revelar({ children, semRolar, pergunta }: { children: ReactNode; semRolar?: boolean; pergunta?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    // `semRolar`: a tela já abre com todas as perguntas (edição a partir de Meus dados) e começa do topo
+    // `semRolar`: a tela já abre com todas as perguntas (edição a partir de Ajustes) e começa do topo
     if (semRolar) return;
     const reduz = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     ref.current?.scrollIntoView?.({ behavior: reduz ? 'auto' : 'smooth', block: 'nearest' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
-    <div ref={ref} className="revelar">
+    <div ref={ref} className="revelar" data-pergunta={pergunta}>
       {children}
     </div>
   );
@@ -302,6 +303,7 @@ export function Passo({
   children,
   deDados,
   aoVoltar,
+  tituloSoLeitor,
 }: {
   id: PassoId;
   titulo: string;
@@ -309,6 +311,8 @@ export function Passo({
   deDados?: boolean;
   /** uma subtela do passo (as perguntas completas da triagem): o "Voltar" volta à tela anterior do próprio passo */
   aoVoltar?: () => void;
+  /** visual novo, parte C: nas telas de pergunta, o título à vista é a própria pergunta; o nome do passo fica para o leitor */
+  tituloSoLeitor?: boolean;
 }) {
   const { estado, carregado } = useApp();
   if (!carregado) return null;
@@ -318,14 +322,14 @@ export function Passo({
   const anterior = PASSOS[indice - 1];
   // lote 3 do redesign: "‹ Voltar" no alto e "Passo N de 4", sem contar a boas-vindas (que não é uma pergunta)
   const total = PASSOS.length - 1;
-  // Aberto por "Meus dados" (com o programa já feito), o passo é uma tela de edição: sem "Passo N de 4" e com a volta
-  // para Meus dados, não para o passo anterior do cadastro.
+  // Aberto por "Ajustes" (com o programa já feito), o passo é uma tela de edição: sem "Passo N de 4" e com a volta
+  // para Ajustes, não para o passo anterior do cadastro.
   if (deDados && estado.programa && !pendente)
     return (
       <div className="wrap app">
-        <Topo voltar={{ para: '/dados', rotulo: 'Meus dados' }} />
+        <Topo voltar={{ para: '/dados', rotulo: 'Ajustes' }} />
         <main className="conteudo">
-          <Titulo>{titulo}</Titulo>
+          <Titulo soLeitor={tituloSoLeitor}>{titulo}</Titulo>
           {children}
         </main>
       </div>
@@ -354,11 +358,13 @@ export function Passo({
           </span>
         </div>
         <div className="barra" aria-hidden="true">
-          <i style={{ width: `${(indice / total) * 100}%` }} />
+          {Array.from({ length: total }, (_, i) => (
+            <i key={i} className={i < indice ? 'feito' : undefined} />
+          ))}
         </div>
       </div>
       <main className="conteudo">
-        <Titulo>{titulo}</Titulo>
+        <Titulo soLeitor={tituloSoLeitor}>{titulo}</Titulo>
         {children}
       </main>
     </div>
@@ -495,4 +501,12 @@ export const numeroOu = (s: string): number | undefined => {
   if (s.trim() === '') return undefined;
   const n = Number(s.replace(',', '.'));
   return Number.isFinite(n) ? n : undefined;
+};
+
+/**
+ * Nas faixas que rolam de lado, o navegador dá por visto um botão cortado pela metade. Com o foco do teclado, a faixa anda
+ * até ele aparecer inteiro; no toque não, para o botão não fugir do dedo.
+ */
+export const focoInteiro = (e: FocusEvent<HTMLElement>) => {
+  if (e.target.matches(':focus-visible')) e.target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 };

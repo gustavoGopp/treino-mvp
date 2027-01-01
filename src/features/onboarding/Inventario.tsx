@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { ITENS, type Inventario as InventarioDados, type ItemId } from '../../domain/taxonomia/equipamentos';
 import { comInventario, localPrincipal } from '../../storage/esquema';
 import { agoraIso, comProgramaNovo, useApp } from '../app/estado';
-import { Erros, Escolha, Marcar, Numero, Passo } from '../app/ui';
+import { Erros, Escolha, focoInteiro, Marcar, Numero, Passo } from '../app/ui';
 import { Icone } from '../app/icones';
 import { FOTO_LIGADA } from '../app/contato';
 import { FotoEquipamento } from './FotoEquipamento';
@@ -23,6 +23,7 @@ import {
   NOME_CURTO,
   NOME_ESTACAO,
   paraForm,
+  resumoDoItem,
   VALORES,
   type FormInventario,
 } from './inventarioForm';
@@ -217,7 +218,7 @@ export function Inventario() {
         aoSalvar={(inv) => {
           // lote 3 do redesign: o "Tudo certo?" saiu; o equipamento é o último passo e gera o programa
           atualizar((s) => ({ ...comProgramaNovo(comInventario(s, localPrincipal(s)?.id, inv), agoraIso(), true), ajustes: undefined }));
-          navigate('/programa');
+          navigate('/pronto');
         }}
       />
     </Passo>
@@ -254,7 +255,9 @@ export function FormularioInventario({
   const [foto, setFoto] = useState(false);
   const [aberto, setAberto] = useState<ItemId | undefined>();
   const [procura, setProcura] = useState('');
-  const [categoria, setCategoria] = useState<(typeof CATEGORIAS)[number]['id']>('halter');
+  const [categoria, setCategoria] = useState<(typeof CATEGORIAS)[number]['id'] | 'marcados'>('marcados');
+  // o que foi desmarcado ali mesmo, em "Marcados", fica na grade até trocar de filtro: um toque errado se desfaz no lugar
+  const [tirados, setTirados] = useState<ItemId[]>([]);
 
   const marcar = (id: ItemId, v: boolean) => setF((x) => ({ ...x, marcados: v ? [...x.marcados, id] : x.marcados.filter((m) => m !== id) }));
   const tocar = (chaves: string[]) => chaves.length && setTocados((t) => new Set([...t, ...chaves]));
@@ -469,11 +472,17 @@ export function FormularioInventario({
   const itemDoErro = (k: string): ItemId | undefined => ITEM_DO_CAMPO[k.split('.')[0]!];
   const comErro = new Set(Object.keys(tentou ? erros : {}).map(itemDoErro).filter((x): x is ItemId => !!x));
   const errosDoItem = (id: ItemId) => Object.keys(erros).filter((k) => itemDoErro(k) === id);
+  const verMarcados = () => {
+    setLista(true);
+    setCategoria('marcados');
+    setTirados([]);
+    setProcura('');
+  };
   const enviarComFolha = (ev: React.FormEvent) => {
     enviar(ev);
     const primeiro = Object.keys(erros).map(itemDoErro).find((x) => x && f.marcados.includes(x));
     if (primeiro) {
-      setLista(true);
+      verMarcados();
       setAberto(primeiro);
     }
   };
@@ -488,18 +497,24 @@ export function FormularioInventario({
     else setAberto(undefined);
   };
   const marcarNaLista = (id: ItemId, v: boolean) => {
+    setCategoria(vista); // marcar o 1º item não pode trocar a grade debaixo do dedo
+    if (!v) setTirados((x) => [...x, id]);
     marcar(id, v);
     // marcar um item que pede detalhes abre os detalhes dele (o mais leve, o mais pesado...)
     if (v && ITENS_COM_DETALHES.includes(id)) setAberto(id);
   };
   const busca = normalizar(procura.trim());
+  const marcados = CATEGORIAS.flatMap((c) => itensDaCategoria(c.id)).filter((id) => f.marcados.includes(id));
+  // visual novo, parte C: uma grade só; "Marcados" é o primeiro filtro (sem nada marcado, a primeira categoria)
+  const vista = categoria === 'marcados' && !marcados.length && !tirados.length ? 'halter' : categoria;
   const naGrade = busca
     ? CATEGORIAS.flatMap((c) => itensDaCategoria(c.id)).filter((id) => normalizar(`${NOME_CURTO[id]} ${ITENS[id].nome}`).includes(busca))
-    : itensDaCategoria(categoria);
-  const marcados = CATEGORIAS.flatMap((c) => itensDaCategoria(c.id)).filter((id) => f.marcados.includes(id));
+    : vista === 'marcados'
+      ? CATEGORIAS.flatMap((c) => itensDaCategoria(c.id)).filter((id) => f.marcados.includes(id) || tirados.includes(id))
+      : itensDaCategoria(vista);
 
   return (
-    <form onSubmit={enviarComFolha} noValidate className="form equipamento">
+    <form onSubmit={enviarComFolha} noValidate className="form equipamento" data-cor="peito">
       {tentou && nErros > 0 && <Erros erros={[nErros === 1 ? 'Há 1 detalhe para completar.' : `Há ${nErros} detalhes para completar.`]} />}
       <fieldset className="campo atalhos">
         <legend className={perguntaNoTitulo ? 'sr' : undefined}>Onde você treina?</legend>
@@ -513,6 +528,7 @@ export function FormularioInventario({
                 className="lugar-linha"
                 aria-pressed={atalho === id}
                 onClick={() => {
+                  setTirados([]);
                   setF((x) => aplicarAtalho(x, id));
                   setAtalho(id);
                 }}
@@ -541,7 +557,7 @@ export function FormularioInventario({
               </fieldset>
             )}
             {marcados.length > 0 && !lista && (
-              <button type="button" className="link-botao" onClick={() => setLista(true)}>
+              <button type="button" className="link-botao" onClick={verMarcados}>
                 Conferir os {marcados.length} itens ›
               </button>
             )}
@@ -566,7 +582,7 @@ export function FormularioInventario({
             aoUsar={(sug, conf) => {
               setF((x) => comSugestoes(x, sug, conf));
               setFoto(false);
-              setLista(true);
+              verMarcados();
             }}
           />
         </Folha>
@@ -574,68 +590,52 @@ export function FormularioInventario({
 
       {lista && (
         <div className="lista-eq">
-          {marcados.length > 0 && (
-            <section aria-labelledby="marcados">
-              <h2 id="marcados" className="secao">
-                Marcados ({marcados.length})
-              </h2>
-              <ul className="marcados">
-                {marcados.map((id) => (
-                  <li key={id} className={comErro.has(id) ? 'com-falta' : undefined}>
+          <label className="busca">
+            <span>Procurar</span>
+            <input type="search" value={procura} onChange={(ev) => setProcura(ev.target.value)} />
+          </label>
+          <div className="chips" role="group" aria-label="Categorias" onFocus={focoInteiro}>
+            {[...(marcados.length > 0 || vista === 'marcados' ? [{ id: 'marcados' as const, titulo: `Marcados (${marcados.length})` }] : []), ...CATEGORIAS].map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                className="chip"
+                aria-pressed={!busca && vista === c.id}
+                onClick={() => {
+                  setCategoria(c.id);
+                  setTirados([]);
+                  setProcura('');
+                }}
+              >
+                {c.titulo}
+              </button>
+            ))}
+          </div>
+          {busca && !naGrade.length && <p className="ajuda">Nada com “{procura.trim()}”. Confira a escrita ou procure pela categoria.</p>}
+          <ul className="grade-2" aria-label={busca ? 'O que a busca achou' : vista === 'marcados' ? 'Marcados' : CATEGORIAS.find((c) => c.id === vista)!.titulo}>
+            {naGrade.map((id) => {
+              const marcado = f.marcados.includes(id);
+              return (
+                <li key={id} className={`cartao-eq${marcado ? ' marcado' : ''}${comErro.has(id) ? ' com-falta' : ''}`}>
+                  <label className="item-eq" title={ITENS[id].nome}>
+                    <input type="checkbox" checked={marcado} onChange={(ev) => marcarNaLista(id, ev.target.checked)} />
                     <IconeEquipamento id={id} />
-                    <span className="marcado-nome">
-                      <b>{NOME_CURTO[id]}</b>
-                      {comErro.has(id) && <small>falta completar</small>}
+                    <span>{NOME_CURTO[id]}</span>
+                    <span className="estado" aria-hidden="true">
+                      <Icone nome="check" />
                     </span>
-                    {ITENS_COM_DETALHES.includes(id) && (
-                      <button type="button" className="btn ter pequeno" aria-label={`Mudar ${NOME_CURTO[id]}`} aria-haspopup="dialog" onClick={() => setAberto(id)}>
-                        Mudar
-                      </button>
-                    )}
-                    <button type="button" className="btn ter pequeno" aria-label={`Tirar ${NOME_CURTO[id]}`} onClick={() => marcar(id, false)}>
-                      <Icone nome="x" />
+                  </label>
+                  {marcado && comErro.has(id) && <small>falta completar</small>}
+                  {marcado && ITENS_COM_DETALHES.includes(id) && (
+                    <button type="button" className="marcado-detalhe" aria-label={`Mudar ${NOME_CURTO[id]}`} aria-haspopup="dialog" onClick={() => setAberto(id)}>
+                      {resumoDoItem(f, id)}
+                      <Icone nome="pencil" />
                     </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-          <section aria-labelledby="marcar-mais" className="pilha">
-            <h2 id="marcar-mais" className="secao">
-              Marcar mais
-            </h2>
-            <label className="busca">
-              <span>Procurar</span>
-              <input type="search" value={procura} onChange={(ev) => setProcura(ev.target.value)} />
-            </label>
-            <div className="chips" role="group" aria-label="Categorias">
-              {CATEGORIAS.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  className="chip"
-                  aria-pressed={!busca && categoria === c.id}
-                  onClick={() => {
-                    setCategoria(c.id);
-                    setProcura('');
-                  }}
-                >
-                  {c.titulo}
-                </button>
-              ))}
-            </div>
-            {busca && !naGrade.length && <p className="ajuda">Nada com “{procura.trim()}”. Confira a escrita ou procure pela categoria.</p>}
-            <div className="grade-2">
-              {naGrade.map((id) => (
-                <label key={id} className="item-eq" title={ITENS[id].nome}>
-                  <input type="checkbox" checked={f.marcados.includes(id)} onChange={(ev) => marcarNaLista(id, ev.target.checked)} />
-                  <IconeEquipamento id={id} />
-                  <span>{NOME_CURTO[id]}</span>
-                  <span className="estado" aria-hidden="true" />
-                </label>
-              ))}
-            </div>
-          </section>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
         </div>
       )}
 

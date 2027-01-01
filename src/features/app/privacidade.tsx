@@ -9,7 +9,7 @@ import { Selo } from './ui';
 // AvisarProblema não usa o react-router: a tela de erro o mostra fora do roteador.
 
 /**
- * O que sai do aparelho, em uma frase curta (boas-vindas e Meus dados). O texto longo, com a caixa de consentimento,
+ * O que sai do aparelho, em uma frase curta (boas-vindas e Ajustes). O texto longo, com a caixa de consentimento,
  * fica na tela da foto; o completo, nos termos.
  */
 export function TextoFotoCurto() {

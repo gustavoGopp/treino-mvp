@@ -45,6 +45,8 @@ export default defineConfig({
   preview: { headers: cabecalhosDaVercel() },
   // O Worker do Boneco carrega cada exercício do motor novo só quando ele é pedido (um arquivo por exercício): para
   // isso o pacote do Worker precisa ser um módulo, que aceita ser dividido em partes.
+  // um arquivo de movimento com menos de 4 kB viraria texto dentro do JavaScript, que a política de segurança não deixa ler
+  build: { assetsInlineLimit: (arquivo) => (arquivo.endsWith('.bin') ? false : undefined) },
   worker: { format: 'es', plugins: () => [enxugarDadosDoMotor()] },
   define: {
     __VERSAO__: JSON.stringify(commit().slice(0, 7) || 'local'),
@@ -59,7 +61,7 @@ export default defineConfig({
       // src/features/app/VersaoNova.tsx.
       registerType: 'prompt',
       injectRegister: false,
-      includeAssets: ['icon.svg', 'apple-touch-icon.png', 'fonts/OFL.txt', 'licencas/lucide-ISC.txt'],
+      includeAssets: ['icon.svg', 'apple-touch-icon.png', 'fonts/OFL.txt', 'licencas/lucide-ISC.txt', 'licencas/three.txt'],
       workbox: {
         // a 1ª instalação já cuida da página aberta, para o app funcionar sem rede sem precisar reabrir
         clientsClaim: true,
@@ -68,8 +70,14 @@ export default defineConfig({
         // lote 5: os 49 desenhos do equipamento (cerca de 860 kB) ficam fora da instalação; são guardados quando aparecem
         // o trecho que recebe o aviso de fim do descanso (lote M4, passo 2): public/sw-descanso.js
         importScripts: ['sw-descanso.js'],
-        globIgnores: ['equipamento/**', 'sw-descanso.js'],
-        runtimeCaching: [{ urlPattern: /\/equipamento\/[a-z_]+\.svg$/, handler: 'CacheFirst', options: { cacheName: 'equipamento' } }],
+        globIgnores: ['equipamento/**', 'miniaturas/**', 'sw-descanso.js'],
+        runtimeCaching: [
+          { urlPattern: /\/equipamento\/[a-z_]+\.svg$/, handler: 'CacheFirst', options: { cacheName: 'equipamento' } },
+          // o movimento em 3D (o corpo, 1,2 MB, e cerca de 17 kB por exercício) e as imagens paradas: guardados quando
+          // aparecem. O nome do .bin muda com o conteúdo; o da imagem não, daí ela ser conferida a cada uso.
+          { urlPattern: /\/assets\/[^/]+\.bin$/, handler: 'CacheFirst', options: { cacheName: 'movimento-3d', expiration: { maxEntries: 220 } } },
+          { urlPattern: /\/miniaturas\/[a-z0-9-]+\.webp$/, handler: 'StaleWhileRevalidate', options: { cacheName: 'miniaturas-3d' } },
+        ],
       },
       manifest: {
         name: 'treino-mvp',
@@ -79,7 +87,7 @@ export default defineConfig({
         start_url: '/',
         display: 'standalone',
         background_color: '#F6F6F4',
-        theme_color: '#F6F6F4',
+        theme_color: '#FFFFFF',
         // lote 5 do redesign: o halter inclinado em Giz e grafite (scripts/icones-app.mjs); "any" e
         // "maskable" em arquivos separados, como o Chrome pede
         icons: [

@@ -1,5 +1,5 @@
 import { expect, test } from './base';
-import { ana, terminarTreino } from './jornada';
+import { abrirGuiaCompleto, ana, terminarTreino } from './jornada';
 
 // Lote 2 do redesign (06/11/2026): a tela fica acesa durante o treino todo, e não só no descanso. O Wake Lock é
 // simulado no navegador do teste, que conta os pedidos e as liberações.
@@ -35,7 +35,7 @@ test('a tela fica acesa do começo ao fim do treino, e volta a ficar ao retornar
   });
   expect((await trava()).pedidos).toBe(1); // já tinha a trava: não pede outra
   // o guia aberto pelo treino faz parte do treino: a tela continua acesa
-  await page.getByRole('link', { name: 'Ver como fazer' }).click();
+  await abrirGuiaCompleto(page);
   await expect(page).toHaveURL(/\/guia\//);
   await expect.poll(async () => { const t = await trava(); return t.pedidos - t.soltas; }).toBe(1);
   await page.getByRole('link', { name: /Voltar ao treino/ }).click();

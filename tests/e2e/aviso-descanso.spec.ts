@@ -1,6 +1,6 @@
 import { expect, test, type Page } from './base';
 import { criterios } from './criterios';
-import { ana, lerAntesDeTocar } from './jornada';
+import { ana, escolherPeso, fizASerie, lerAntesDeTocar, seguirDoDescanso } from './jornada';
 
 // Lote M4, passo 2: o aviso de fim do descanso com a tela bloqueada. O pedido aparece no descanso, até a pessoa
 // responder. Recusar não muda nada no resto do app; aceitar só manda algo ao servidor quando a pessoa sai do app.
@@ -9,9 +9,9 @@ async function primeiroDescanso(page: Page) {
   await ana(page);
   await page.getByRole('tab', { name: 'Corpo todo A', exact: true }).click();
   await page.getByRole('button', { name: 'Começar o treino Corpo todo A' }).click();
-  await page.getByLabel('Carga', { exact: true }).selectOption('8');
+  await escolherPeso(page, '8');
+  await page.getByRole('button', { name: 'Fiz a série' }).click();
   await page.getByRole('radio', { name: '2', exact: true }).check();
-  await page.getByRole('button', { name: /^Série feita/ }).click();
   await expect(page.getByRole('region', { name: 'Descanso' })).toBeVisible();
   await lerAntesDeTocar(page);
 }
@@ -54,8 +54,9 @@ test('permissão recusada: o pedido some, o treino segue igual e nada vai para o
   // o descanso e o registro continuam como sempre
   const descanso = page.getByRole('region', { name: 'Descanso' });
   await expect(descanso.getByRole('timer')).toHaveText(/^\d:\d\d$/);
-  await descanso.getByRole('button', { name: 'Série 2 feita' }).click();
-  await expect(descanso).toContainText(/A seguir · série 3 de/);
+  await seguirDoDescanso(page).click();
+  await fizASerie(page);
+  await expect(descanso).toContainText(/A seguir, série 3 de/);
   // a pergunta não volta, nem no descanso seguinte nem depois de recarregar
   await expect(pedido(page)).toHaveCount(0);
   await page.reload();
@@ -83,21 +84,21 @@ test('"Agora não": o pedido some e não volta', async ({ page }) => {
   await expect(page.getByRole('region', { name: 'Descanso' })).toBeVisible();
   await expect(pedido(page)).toHaveCount(0);
   expect(pedidos).toEqual([]);
-  // quem disse "Agora não" ainda pode ligar depois, em Meus dados
+  // quem disse "Agora não" ainda pode ligar depois, em Ajustes
   await page.goto('/dados');
   await page.getByRole('button', { name: /Aviso do descanso.*Desligado/ }).click();
   await expect(page.getByRole('button', { name: 'Ligar o aviso' })).toBeVisible();
 });
 
-// O pedido fica depois da ação principal: acima dela, empurrava o "Série N feita" para fora da tela em celular baixo.
+// O pedido fica depois da ação principal: acima dela, empurrava o "Começar agora" para fora da tela em celular baixo.
 for (const [largura, altura] of [[320, 568], [360, 640], [412, 839]] as const)
   test.describe(`a ${largura} × ${altura}`, () => {
     test.use({ viewport: { width: largura, height: altura } });
-    test('o pedido de aviso não tira o "Série 2 feita" do lugar', async ({ page }) => {
+    test('o pedido de aviso não tira o botão principal do lugar', async ({ page }) => {
       await permissao(page, 'granted');
       await primeiroDescanso(page);
       await expect(pedido(page)).toBeVisible();
-      const botao = page.getByRole('region', { name: 'Descanso' }).getByRole('button', { name: 'Série 2 feita' });
+      const botao = seguirDoDescanso(page);
       // a linha "Série 1 salva · Desfazer" fica 5 s e muda a altura da tela: as duas medidas são tiradas depois que ela some
       await expect(page.getByRole('button', { name: 'Desfazer' })).toHaveCount(0, { timeout: 8000 });
       // o toque em "Agora não" rola a página em tela baixa: as duas medidas são tiradas com a página no topo
@@ -153,7 +154,7 @@ test.describe('com a permissão dada', () => {
     await expect.poll(() => pedidos.length).toBe(2);
     expect(pedidos[1]).toEqual({ acao: 'desmarcar', mensagem: 'msg_teste_0001' });
 
-    // Meus dados mostra o aviso ligado e deixa desligar
+    // Ajustes mostra o aviso ligado e deixa desligar
     await page.goto('/dados');
     await page.getByRole('button', { name: /Aviso do descanso.*Ligado/ }).click();
     await page.getByRole('button', { name: 'Desligar o aviso' }).click();

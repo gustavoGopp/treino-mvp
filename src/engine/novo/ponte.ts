@@ -73,7 +73,7 @@ export function fichaDoMotorNovo(ex: Exercicio) {
   return {
     id: F.id,
     views: ex.vistas,
-    errors: F.erros.map((e) => ({ id: e.id, view: e.vista })),
+    errors: F.erros.map((e) => ({ id: e.id, titulo: e.titulo, view: e.vista })),
     seq: F.fases.map((f) => ({ kind: TIPO_DA_FASE[f.tipo], dur: f.dur, label: f.nome })),
     T: duracao(F.fases),
     vistaMovimento: ex.vistas[0]!,
@@ -132,7 +132,7 @@ export function miniaturaDoMotorNovo(ex: Exercicio, tema: TemaDaTela = 'claro', 
   return partes(svgDaCena(ex, f.instanteDaMiniatura, { corpo: CORPO, vista: v, boneco: desenhoDe(estilo), modo: 'mus', mini: true }, quadroDaVista(ex, v, true), tema));
 }
 
-/** A prévia de um desenho em "Meus dados": o exercício pedido (o agachamento goblet) de lado, no fundo do movimento, no modo Músculos. */
+/** A prévia de um desenho em "Ajustes": o exercício pedido (o agachamento goblet) de lado, no fundo do movimento, no modo Músculos. */
 export function previaDoMotorNovo(ex: Exercicio, estilo: string, tema: TemaDaTela = 'claro') {
   const f = fichaDoMotorNovo(ex);
   const v = ex.vistas[0]! as IdVista;
