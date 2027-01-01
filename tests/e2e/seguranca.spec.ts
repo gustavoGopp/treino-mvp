@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { comHistorico } from './apoio/historico';
 import { semPassarDaMargem, semTextoCortado } from './criterios';
 import { expect, test } from './base';
-import { ana, folhaPronta, lerAntesDeTocar, proximoExercicio } from './jornada';
+import { abrirGuiaCompleto, ana, andarNaLista, escolherPeso, esperaPeso, folhaPronta, lerAntesDeTocar, mudarReps, repsDaSerie, proximoExercicio, seguirDoDescanso } from './jornada';
 import { semToquePequeno } from './toque';
 
 // A entrega de segurança (31/12/2026): docs/revisoes/seguranca-do-treino/README.md. A Ana é fictícia.
@@ -17,9 +17,9 @@ const nota = async (page: Page, n: number) => {
   await page.getByRole('region', { name: 'Senti algo' }).getByRole('button', { name: String(n), exact: true }).click();
 };
 const serie = async (page: Page, kg: string, sobra = '3') => {
-  await page.getByLabel('Carga', { exact: true }).selectOption(kg);
+  await escolherPeso(page, kg);
+  await page.getByRole('button', { name: 'Fiz a série' }).click();
   await page.getByRole('radio', { name: sobra, exact: true }).check();
-  await page.getByRole('button', { name: /^Série feita/ }).click();
 };
 
 test('dor de 3 a 5: a próxima série já vem mais leve, e a orientação continua na volta ao exercício', async ({ page }) => {
@@ -27,34 +27,33 @@ test('dor de 3 a 5: a próxima série já vem mais leve, e a orientação contin
   await irAoSupino(page);
   await serie(page, '10');
   await nota(page, 4);
-  await page.getByRole('button', { name: 'Pular' }).click();
-  await expect(page.getByLabel('Carga', { exact: true })).toHaveValue('8');
+  await seguirDoDescanso(page).click();
+  await esperaPeso(page, '8');
   // a pessoa pode voltar à de antes
-  await page.getByLabel('Carga', { exact: true }).selectOption('10');
+  await escolherPeso(page, '10');
 
   const orientacao = page.getByRole('alert').filter({ hasText: 'Reduza a carga em 10–20%' });
   await proximoExercicio(page);
   await expect(page.getByRole('heading', { name: 'Supino reto com halteres' })).toHaveCount(0);
   await expect(orientacao).toHaveCount(0);
-  await page.getByRole('button', { name: /^Mais opções/ }).click();
-  await page.getByRole('button', { name: 'Anterior', exact: true }).click();
+  await andarNaLista(page, -1);
   await expect(page.getByRole('heading', { name: 'Supino reto com halteres' })).toBeVisible();
   await expect(orientacao).toBeVisible();
-  await expect(page.getByLabel('Carga', { exact: true })).toHaveValue('8');
+  await esperaPeso(page, '8');
 });
 
 test('dor antes da 1ª série: a carga da 1ª cai uma vez só', async ({ page }) => {
   await ana(page);
   await comHistorico(page, [{ dia: 0, quando: new Date(Date.now() - 3 * 86_400_000).toISOString() }]);
   await irAoSupino(page);
-  await expect(page.getByLabel('Carga', { exact: true })).toHaveValue('10');
+  await esperaPeso(page, '10');
   await nota(page, 4);
-  await expect(page.getByLabel('Carga', { exact: true })).toHaveValue('8');
+  await esperaPeso(page, '8');
+  await page.getByRole('button', { name: 'Fiz a série' }).click();
   await page.getByRole('radio', { name: '3', exact: true }).check();
-  await page.getByRole('button', { name: /^Série feita/ }).click();
-  await page.getByRole('button', { name: 'Pular' }).click();
+  await seguirDoDescanso(page).click();
   await expect(page.getByRole('list', { name: 'Séries feitas' })).toContainText('dor 4');
-  await expect(page.getByLabel('Carga', { exact: true })).toHaveValue('8');
+  await esperaPeso(page, '8');
 });
 
 test('nota 8 por engano e depois 2: a tela diz que vale a 8, e "Errei a nota" reabre o exercício', async ({ page }) => {
@@ -71,7 +70,7 @@ test('nota 8 por engano e depois 2: a tela diz que vale a 8, e "Errei a nota" re
   await expect(alerta).not.toContainText('Pode seguir');
   await semToquePequeno(page);
   // a ida ao guia não tira a saída
-  await page.getByRole('link', { name: 'Ver como fazer' }).click();
+  await abrirGuiaCompleto(page);
   await expect(page).toHaveURL(/\/guia\//);
   await page.goBack();
   await page.getByRole('button', { name: 'Errei a nota' }).click();
@@ -91,9 +90,9 @@ test('"Errei a nota" na folha da troca: a nota sai, e a folha pede a certa; a pr
   await folha.getByRole('button', { name: '3', exact: true }).click();
   await expect(page.getByRole('list', { name: 'Séries feitas' })).toContainText('dor 3');
   await expect(page.getByRole('button', { name: 'Errei a nota' })).toBeVisible();
+  await page.getByRole('button', { name: 'Fiz a série' }).click();
   await page.getByRole('radio', { name: '3', exact: true }).check();
-  await page.getByRole('button', { name: /^Série feita/ }).click();
-  await expect(page.getByRole('list', { name: 'Séries feitas' })).toContainText('2ª');
+  await expect(page.getByText(/^Série 2 salva/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Errei a nota' })).toHaveCount(0);
 });
 
@@ -121,15 +120,14 @@ test('volta de 22 dias: a tela diz por que o treino é leve, e quem vai até o f
   await comHistorico(page, [{ dia: 1, quando: ha(25), semana: 1 }, { dia: 2, quando: ha(22), semana: 1 }]);
   await expect(page.getByText('Volta leve: cerca de metade das séries nesta semana, para o corpo se readaptar.')).toBeVisible();
   await irAoSupino(page);
+  await page.getByRole('button', { name: 'Fiz a série' }).click();
   await page.getByRole('radio', { name: '0', exact: true }).check();
-  await page.getByRole('button', { name: /^Série feita/ }).click();
   await expect(page.getByRole('region', { name: 'Descanso' })).toContainText('Pare antes na próxima: deixe 3 a 4 sobrando.');
   // a única série do dia: "Pular" já leva ao próximo exercício, e a dica continua em quem a recebeu
-  await page.getByRole('button', { name: 'Pular' }).click();
+  await seguirDoDescanso(page).click();
   await expect(page.getByRole('heading', { name: 'Supino reto com halteres' })).toHaveCount(0);
   await lerAntesDeTocar(page);
-  await page.getByRole('button', { name: /^Mais opções/ }).click();
-  await page.getByRole('button', { name: 'Anterior', exact: true }).click();
+  await andarNaLista(page, -1);
   await expect(page.locator('.registro-bloco')).toContainText('Pare antes na próxima: deixe 3 a 4 sobrando.');
   await expect(page.getByText(/Carga certa/)).toHaveCount(0);
 });
@@ -169,20 +167,21 @@ test('a nota de dor nunca sobe a carga que a pessoa já tinha baixado, e "Errei 
   await ana(page);
   await irAoSupino(page);
   await serie(page, '10');
-  await page.getByRole('button', { name: 'Pular' }).click();
-  const carga = page.getByLabel('Carga', { exact: true });
+  await seguirDoDescanso(page).click();
   await lerAntesDeTocar(page);
-  await page.getByRole('radio', { name: '4 ou mais' }).check();
+  await mudarReps(page, 1);
+  const reps = (await repsDaSerie(page).getAttribute('aria-label'))!;
   await nota(page, 4);
-  await expect(carga).toHaveValue('8');
-  await expect(page.getByRole('radio', { name: '4 ou mais' })).toBeChecked();
+  await esperaPeso(page, '8');
+  // o que já estava preenchido continua
+  await expect(repsDaSerie(page)).toHaveAccessibleName(reps);
   await page.getByRole('button', { name: 'Errei a nota' }).click();
   await page.keyboard.press('Escape');
-  await expect(carga).toHaveValue('10');
-  await carga.selectOption('6');
+  await esperaPeso(page, '10');
+  await escolherPeso(page, '6');
   for (const n of [2, 4]) {
     await nota(page, n);
-    await expect(carga).toHaveValue('6');
+    await esperaPeso(page, '6');
   }
 });
 
@@ -195,8 +194,7 @@ test('parada por formigamento depois de uma nota 4: na volta ao exercício, a te
   await page.getByRole('button', { name: 'Formigamento ou dormência', exact: true }).click();
   await page.keyboard.press('Escape');
   await proximoExercicio(page);
-  await page.getByRole('button', { name: /^Mais opções/ }).click();
-  await page.getByRole('button', { name: 'Anterior', exact: true }).click();
+  await andarNaLista(page, -1);
   const alerta = page.getByRole('alert');
   await expect(alerta).toContainText('Pare este exercício e use a alternativa. Se o sintoma continuar, procure avaliação profissional.');
   await expect(alerta).not.toContainText('Reduza');

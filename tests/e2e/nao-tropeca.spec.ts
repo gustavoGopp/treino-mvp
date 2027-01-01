@@ -2,7 +2,7 @@ import { cp, readFile, rm } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, join } from 'node:path';
 import { expect, test, tocarEmEntendi, type Page } from './base';
-import { ana, maisOpcoes, abrirTrocar, terminarTreino } from './jornada';
+import { abrirTrocar, ana, escolherPeso, fizASerie, irAoExercicio, listaDoTreino, mudarReps, pesoDaSerie, pesoSeFaltar, repsDaSerie, seguirDoDescanso, terminarTreino } from './jornada';
 
 // "O treino não tropeça" (31/12/2026; docs/revisoes/nao-tropeca): o que quebrava a continuidade do treino.
 
@@ -10,13 +10,11 @@ async function comecar(page: Page) {
   await ana(page);
   await page.getByRole('tab', { name: 'Corpo todo A', exact: true }).click();
   await page.getByRole('button', { name: 'Começar o treino Corpo todo A' }).click();
-  await expect(page.getByRole('button', { name: /^Série feita/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Fiz a série' })).toBeVisible();
 }
 async function serie(page: Page, rir = '2') {
-  const carga = page.getByLabel('Carga', { exact: true });
-  if ((await carga.count()) && (await carga.evaluate((e) => e.tagName)) === 'SELECT') await carga.selectOption({ index: 3 });
-  await page.getByRole('radio', { name: rir, exact: true }).check();
-  await page.getByRole('button', { name: /^Série feita/ }).click();
+  await pesoSeFaltar(page, { index: 3 });
+  await fizASerie(page, rir);
 }
 type Guardado = {
   sessaoAtual?: { diaId: string; exercicios: { exId: string; series: unknown[] }[] };
@@ -44,22 +42,23 @@ const guardado = (page: Page, novo?: Guardado) =>
   );
 const descanso = (page: Page) => page.getByRole('region', { name: 'Descanso' });
 
-test('dois toques seguidos em "Pular" não marcam nada na tela que aparece embaixo do dedo', async ({ page }) => {
+test('dois toques seguidos em "Começar agora" não registram nada na tela que aparece embaixo do dedo', async ({ page }) => {
   await comecar(page);
   await serie(page, '1');
   await page.waitForTimeout(1100);
-  const caixa = (await descanso(page).getByRole('button', { name: 'Pular' }).boundingBox())!;
+  const caixa = (await seguirDoDescanso(page).boundingBox())!;
   const [x, y] = [caixa.x + caixa.width / 2, caixa.y + caixa.height / 2];
   await page.mouse.click(x, y);
   await page.mouse.click(x, y);
   await expect(descanso(page)).toBeHidden();
-  // a reserva continua a da última série
-  await expect(page.getByRole('radio', { name: '1', exact: true })).toBeChecked();
+  // "Fiz a série" aparece no mesmo lugar: a 2ª série não foi registrada
+  await expect(page.getByRole('list', { name: 'Séries feitas' }).getByRole('listitem')).toHaveCount(1);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
 test('o voltar do celular fecha a folha aberta e só depois sai do treino', async ({ page }) => {
   await comecar(page);
-  const folha = await maisOpcoes(page);
+  const folha = await listaDoTreino(page);
   await page.goBack();
   await expect(folha).toBeHidden();
   await expect(page).toHaveURL(/\/treino$/);
@@ -69,7 +68,7 @@ test('o voltar do celular fecha a folha aberta e só depois sai do treino', asyn
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page).toHaveURL(/\/treino$/);
   // fechada pelo botão, não sobra passo: o próximo voltar sai da tela
-  await maisOpcoes(page);
+  await listaDoTreino(page);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.waitForTimeout(100);
@@ -80,7 +79,7 @@ test('o voltar do celular fecha a folha aberta e só depois sai do treino', asyn
 test('recarregar com uma folha aberta não deixa um "voltar" que não faz nada', async ({ page }) => {
   await comecar(page);
   const antes = page.url();
-  await maisOpcoes(page);
+  await listaDoTreino(page);
   await page.waitForFunction(() => (window.history.state as { folha?: boolean } | null)?.folha);
   await page.reload();
   await page.waitForFunction(() => !(window.history.state as { folha?: boolean } | null)?.folha);
@@ -99,13 +98,13 @@ test('sair da tela por um botão de dentro da folha não deixa passo sobrando', 
   await expect(page.getByRole('heading', { name: 'Treino concluído' })).toBeVisible();
 });
 
-test('"Série feita" não sai do lugar quando a reserva é escolhida', async ({ page }) => {
+test('"Começar agora" não sai do lugar quando a reserva é respondida', async ({ page }) => {
   await comecar(page);
-  await page.getByLabel('Carga', { exact: true }).selectOption('8');
-  const botao = page.getByRole('button', { name: /^Série feita/ });
+  await escolherPeso(page, '8');
+  await page.getByRole('button', { name: 'Fiz a série' }).click();
+  const botao = seguirDoDescanso(page);
   const antes = (await botao.boundingBox())!.y;
   await page.getByRole('radio', { name: '2', exact: true }).check();
-  await expect(botao).not.toHaveAttribute('aria-disabled');
   expect(Math.abs((await botao.boundingBox())!.y - antes)).toBeLessThanOrEqual(1);
 });
 
@@ -118,21 +117,23 @@ test('no descanso, a ação principal fica no mesmo lugar e à vista a cada sér
   const y1 = (await acao.boundingBox())!.y;
   await expect(acao).toBeEnabled();
   await acao.click();
-  await expect(descanso(page)).toContainText(/A seguir · série 3|A seguir · exercício/);
+  await serie(page);
+  await expect(descanso(page)).toContainText(/A seguir, série 3|A seguir, exercício/);
   await expect(acao).toBeInViewport({ ratio: 1 });
   expect(Math.abs((await acao.boundingBox())!.y - y1)).toBeLessThanOrEqual(1);
 });
 
-test('quando o tempo acaba, os três botões ficam, e "+15 s" ainda soma', async ({ page }) => {
+test('quando o tempo acaba, os botões ficam no lugar, e "+15 s" ainda soma', async ({ page }) => {
   await comecar(page);
   await serie(page);
-  for (let n = 0; n < 40; n++) {
-    const menos = descanso(page).getByRole('button', { name: '−15 s' });
-    if (await menos.isDisabled()) break;
-    await menos.click();
-  }
+  // o descanso guardado no aparelho, com o fim já passado
+  await page.evaluate(() => {
+    const d = JSON.parse(localStorage.getItem('treino-mvp:descanso')!) as { fim: number };
+    localStorage.setItem('treino-mvp:descanso', JSON.stringify({ ...d, fim: Date.now() - 2000 }));
+  });
+  await page.reload();
   await expect(descanso(page)).toContainText('Hora da próxima série');
-  await expect(descanso(page).getByRole('button', { name: 'Ok', exact: true })).toBeVisible();
+  await expect(seguirDoDescanso(page)).toBeVisible();
   await descanso(page).getByRole('button', { name: '+15 s' }).click();
   await expect(descanso(page).getByRole('timer')).toHaveText(/^0:1\d$/);
 });
@@ -143,7 +144,7 @@ test('o som do descanso se desliga ali mesmo, e a escolha fica no aparelho', asy
   const som = descanso(page).getByRole('button', { name: 'Som do fim do descanso' });
   await expect(som).toHaveAttribute('aria-pressed', 'true');
   await som.click();
-  await expect(som).toHaveText('Som desligado');
+  await expect(som).toHaveAttribute('aria-pressed', 'false');
   expect(await page.evaluate(() => localStorage.getItem('treino-som-descanso'))).toBe('nao');
 });
 
@@ -151,7 +152,7 @@ test('a troca se desfaz com um toque enquanto a alternativa não tem série', as
   await comecar(page);
   const nome = await page.locator('.ex-sessao h1').innerText();
   const trocar = await abrirTrocar(page);
-  await trocar.getByRole('button').first().click();
+  await trocar.locator('.opcoes-de-troca button').first().click();
   await expect(page.locator('.ex-sessao h1')).not.toHaveText(nome);
   await page.getByRole('button', { name: 'Desfazer a troca' }).click();
   await expect(page.locator('.ex-sessao h1')).toHaveText(nome);
@@ -187,9 +188,9 @@ test('com um exercício pulado, o fim da lista leva de volta a ele', async ({ pa
   }, ultimo);
   await page.reload();
   await serie(page);
-  await expect(descanso(page)).toContainText(/A seguir · exercício 1 de/);
+  await expect(descanso(page)).toContainText(/A seguir, exercício 1 de/);
   await expect(descanso(page)).toContainText(primeiro);
-  await descanso(page).getByRole('button', { name: 'Pular' }).click();
+  await seguirDoDescanso(page).click();
   await expect(page.locator('.ex-sessao h1')).toHaveText(primeiro);
 });
 
@@ -197,33 +198,35 @@ test('com um exercício pulado, o fim da lista leva de volta a ele', async ({ pa
 test('com o app fechado no meio, voltam a série preenchida, o exercício aberto e o relógio do descanso', async ({ page }) => {
   await comecar(page);
   await serie(page);
-  await descanso(page).getByRole('button', { name: 'Mudar', exact: true }).click();
-  await page.getByRole('button', { name: 'Mais uma repetição' }).click();
-  await page.getByRole('radio', { name: '3', exact: true }).check();
-  const reps = await page.locator('output.valor-grande:visible').innerText();
+  // outro exercício aberto pela lista, com o descanso correndo numa faixa
+  await irAoExercicio(page, 3);
+  await expect(page.getByRole('button', { name: /^Descanso/ })).toBeVisible();
+  await pesoSeFaltar(page, { index: 3 });
+  await mudarReps(page, 1);
+  const reps = (await repsDaSerie(page).getAttribute('aria-label'))!;
+  const peso = (await pesoDaSerie(page).getAttribute('aria-label'))!;
   const nome = await page.locator('.ex-sessao h1').innerText();
   // outra aba do mesmo aparelho: a memória da aba não vem junto, como no app fechado pelo celular
   const outra = await page.context().newPage();
   await page.close();
   await outra.goto('/treino');
   await expect(descanso(outra).getByRole('timer')).toHaveText(/^\d:\d\d$/);
-  await descanso(outra).getByRole('button', { name: 'Mudar', exact: true }).click();
   await expect(outra.locator('.ex-sessao h1')).toHaveText(nome);
-  await expect(outra.locator('output.valor-grande:visible')).toHaveText(reps);
-  await expect(outra.getByRole('radio', { name: '3', exact: true })).toBeChecked();
+  await expect(repsDaSerie(outra)).toHaveAttribute('aria-label', reps);
+  await expect(pesoDaSerie(outra)).toHaveAttribute('aria-label', peso);
 });
 
 test('"Quantas ainda conseguiria?" em branco salva a série, e tocar de novo limpa a resposta', async ({ page }) => {
   await comecar(page);
-  await page.getByLabel('Carga', { exact: true }).selectOption('8');
+  await escolherPeso(page, '8');
+  await page.getByRole('button', { name: 'Fiz a série' }).click();
+  await expect(descanso(page)).toBeVisible();
   const dois = page.getByRole('radio', { name: '2', exact: true });
   await dois.click();
   await expect(dois).toBeChecked();
   await dois.click();
   await expect(dois).not.toBeChecked();
   await expect(page.getByText('Não sabe? Deixe em branco.')).toBeVisible();
-  await page.getByRole('button', { name: /^Série feita/ }).click();
-  await expect(descanso(page)).toBeVisible();
   await expect.poll(async () => (await guardado(page)).sessaoAtual!.exercicios[0]!.series[0]).toMatchObject({ carga: { tipo: 'kg', kg: 8 }, em: expect.any(String) as unknown });
   expect((await guardado(page)).sessaoAtual!.exercicios[0]!.series[0]).not.toHaveProperty('rir');
 });
@@ -231,7 +234,7 @@ test('"Quantas ainda conseguiria?" em branco salva a série, e tocar de novo lim
 test('"Trocar sempre" deixa a alternativa no programa, e um toque volta ao de antes', async ({ page }) => {
   await comecar(page);
   const nome = await page.locator('.ex-sessao h1').innerText();
-  await (await abrirTrocar(page)).getByRole('button').first().click();
+  await (await abrirTrocar(page)).locator('.opcoes-de-troca button').first().click();
   await page.getByRole('button', { name: 'Trocar sempre' }).click();
   await expect(page.getByRole('button', { name: 'Só neste treino' })).toBeVisible();
   const nova = await page.locator('.ex-sessao h1').innerText();

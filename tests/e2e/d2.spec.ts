@@ -1,5 +1,5 @@
 import { expect, test, tocarEmEntendi } from './base';
-import { ana, folhaPronta, marcarItem, sobreOPrograma, verAvisos } from './jornada';
+import { abrirGuiaCompleto, ana, escolherPeso, folhaPronta, marcarItem, seguirDoDescanso, sobreOPrograma, verAvisos } from './jornada';
 import { semToquePequeno } from './toque';
 
 // Pacote D2, "nada se perde no meio do caminho" (22/11/2026): um teste de tela para cada item do aceite
@@ -86,7 +86,7 @@ test('o guia que não baixa mostra um aviso com a volta ao treino, sem a tela de
   await ana(page);
   await page.getByRole('button', { name: /^Começar/ }).click();
   await expect(page.getByRole('region', { name: /^Série 1/ })).toBeVisible();
-  await page.getByRole('link', { name: 'Ver como fazer' }).click();
+  await abrirGuiaCompleto(page);
   await expect(page.getByRole('heading', { name: 'O guia não carregou agora' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Algo deu errado nesta tela' })).toHaveCount(0);
   await expect(page.getByRole('status')).toContainText('O seu treino continua guardado.');
@@ -114,19 +114,18 @@ for (const [largura, altura] of [[390, 844], [320, 640]] as const)
     await semToquePequeno(page);
   });
 
-test('depois de salvar a série o foco vai para o descanso; o "Série feita" apagado continua na ordem do foco', async ({ page }) => {
+test('depois de salvar a série o foco vai para o descanso; o "Fiz a série" apagado continua na ordem do foco', async ({ page }) => {
   await ana(page);
   await page.getByRole('button', { name: /^Começar/ }).click();
   const registro = page.getByRole('region', { name: /^Série 1/ });
   await expect(registro).toBeVisible();
   // apagado, o botão recebe o foco pelo teclado e diz o que falta
-  const feita = registro.getByRole('button', { name: /^Série feita/ });
+  const feita = registro.getByRole('button', { name: 'Fiz a série' });
   await expect(feita).toBeDisabled();
   await feita.focus();
   await expect(feita).toBeFocused();
   await expect(feita).toHaveAccessibleDescription(/Falta escolher a carga/);
-  await page.getByLabel('Carga', { exact: true }).selectOption({ index: 3 });
-  await registro.getByRole('radio', { name: '3', exact: true }).check();
+  await escolherPeso(page, { index: 3 });
   await feita.click();
   const descanso = page.getByRole('region', { name: 'Descanso' });
   await expect(descanso).toBeVisible();
@@ -147,10 +146,10 @@ test('sinal de alerta tocado sem querer: a orientação aparece, "Toquei sem que
   await ana(page);
   await page.getByRole('button', { name: /^Começar/ }).click();
   const registro = page.getByRole('region', { name: /^Série 1/ });
-  await page.getByLabel('Carga', { exact: true }).selectOption({ index: 3 });
-  await registro.getByRole('radio', { name: '3', exact: true }).check();
-  await registro.getByRole('button', { name: /^Série feita/ }).click();
-  await page.getByRole('region', { name: 'Descanso' }).getByRole('button', { name: 'Pular' }).click();
+  await escolherPeso(page, { index: 3 });
+  await registro.getByRole('button', { name: 'Fiz a série' }).click();
+  await page.getByRole('radio', { name: '3', exact: true }).check();
+  await seguirDoDescanso(page).click();
   await page.getByRole('button', { name: 'Senti algo' }).click();
   await folhaPronta(page);
   await page.getByRole('dialog', { name: 'O que você sentiu?' }).getByRole('button', { name: 'Tontura, dor no peito, falta de ar ou coração irregular' }).click();

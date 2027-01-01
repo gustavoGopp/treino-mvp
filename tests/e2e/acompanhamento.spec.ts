@@ -1,5 +1,5 @@
 import { expect, test, type Page } from './base';
-import { ana, entenda, folhaPronta, porQueDaSugestao, sobreOPrograma, terminarTreino, verAvisos } from './jornada';
+import { ana, entenda, escolherPeso, esperaPeso, folhaPronta, porQueDaSugestao, sobreOPrograma, terminarTreino, verAvisos } from './jornada';
 import { comHistorico } from './apoio/historico';
 import { semToquePequeno } from './toque';
 
@@ -54,13 +54,13 @@ test('volta depois de 22 dias: a mensagem sem culpa, menos séries e a carga 10%
   // 2 séries: o 1º exercício do programa tem 4, e a semana 1 da volta tem cerca de metade. Desde o pacote 2 (15/11/2026)
   // é o goblet (dois lados, 8–15, sem "cada lado"); do R5d até lá, o búlgaro ("2 × 8–12 cada lado"). 1 série da sessão de
   // qualidade dos treinos até o R5d (o abdominal protegido tirava 2; qualidade-treinos.md, F.5).
-  await expect(page.locator('p.meta').first()).toHaveText('2 séries de 8 a 15');
-  await expect(page.locator('.rir-meta')).toContainText('meta de hoje: 3 ou 4');
+  await expect(page.getByText('Série 1 de 2')).toBeVisible();
+  await expect(page.locator('p.meta.alvo')).toHaveText('8 a 15 repetições, sobrando 3 ou 4');
   await expect(page.getByText('Hoje: 9 kg')).toBeVisible();
   const motivo = await porQueDaSugestao(page, 'Agachamento goblet com calcanhar elevado');
   await expect(motivo).toContainText(/Última vez: 10 kg\. Volta da pausa: 10% mais leve/);
   await page.goto('/treino');
-  await expect(page.getByLabel('Carga', { exact: true })).toHaveValue('9');
+  await esperaPeso(page, '9');
   await print(page, 'volta-treino');
   await semToquePequeno(page);
 });
@@ -73,7 +73,7 @@ test('menos de 14 dias: nenhuma mensagem e a mesma carga', async ({ page }) => {
   ]);
   await expect(page.getByRole('region', { name: 'Bem-vindo de volta!' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Começar o treino Corpo todo A' }).click();
-  await expect(page.getByLabel('Carga', { exact: true })).toHaveValue('10');
+  await esperaPeso(page, '10');
 });
 
 test('abre "a sua semana" pela faixa do Seu treino: treinos, séries por músculo e semanas com treino', async ({ page }) => {
@@ -215,9 +215,9 @@ test('com o sinal, recebe a sugestão da semana leve: o toque "hoje foi" no fim 
     { dia: 1, quando: '2026-11-03T13:00:00.000Z' },
   ]);
   await page.getByRole('button', { name: 'Começar o treino Corpo todo C' }).click();
-  await page.getByLabel('Carga', { exact: true }).selectOption('10');
-  await page.getByRole('radio', { name: '2', exact: true }).check();
-  await page.getByRole('button', { name: /^Série feita/ }).click();
+  await escolherPeso(page, '10');
+  // na dupla, a pergunta das sobras vem no descanso do fim da rodada: aqui a série fica em branco
+  await page.getByRole('button', { name: 'Fiz a série' }).click();
   await terminarTreino(page);
 
   await expect(page.getByRole('heading', { name: 'Treino concluído' })).toBeVisible();

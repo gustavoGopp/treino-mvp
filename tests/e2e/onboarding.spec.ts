@@ -1,5 +1,5 @@
 import { expect, test, type Page } from './base';
-import { abrirExercicio, abrirLista, ana, detalhesDo, folhaPronta, marcarItem, minutosPorTreino, porQueDaSugestao, pronto, sobreOPrograma, terminarTreino, triagem, triagemNenhuma, verAvisos } from './jornada';
+import { abrirExercicio, abrirLista, ana, detalhesDo, escolherPeso, esperaPeso, folhaPronta, marcarItem, minutosPorTreino, pesoDaSerie, porQueDaSugestao, pronto, sobreOPrograma, terminarTreino, triagem, triagemNenhuma, verAvisos } from './jornada';
 
 test('do zero ao programa em menos de 5 minutos (persona Ana)', async ({ page }) => {
   const inicio = Date.now();
@@ -33,7 +33,7 @@ test('do zero ao programa em menos de 5 minutos (persona Ana)', async ({ page })
   await expect(painel.getByRole('button', { name: /Stiff com halteres/ })).toBeVisible();
   await page.getByRole('tab', { name: 'Corpo todo A', exact: true }).click();
   folha = await abrirExercicio(page, /Agachamento goblet/);
-  await folha.getByRole('link', { name: 'Ver como fazer' }).click();
+  await folha.getByRole('link', { name: 'Ver como fazer', exact: true }).click();
   await expect(page).toHaveURL(/\/guia\/goblet\?de=programa&dia=corpo-a&ex=goblet$/);
   await expect(page.getByRole('heading', { name: 'Agachamento goblet com calcanhar elevado' })).toBeVisible();
 
@@ -314,10 +314,13 @@ test('kit típico de casa: o programa diz que supôs o kit, e "Meus pesos são o
   await expect(page.getByRole('region', { name: /^Marcados \(2\)/ })).toContainText('Halteres fixos');
   await page.goto('/programa');
   await page.getByRole('button', { name: /^Começar/ }).click();
-  // a lista de cargas é a do kit (2 a 10 kg, de 2 em 2), com as saídas no fim ("Outro peso…" desde 26/11/2026)
-  const carga = page.getByLabel('Carga', { exact: true });
-  await expect(carga.locator('option')).toHaveText(['Escolha', '2 kg', '4 kg', '6 kg', '8 kg', '10 kg', 'Outro peso…', 'Meus pesos são outros…']);
-  await carga.selectOption({ label: 'Meus pesos são outros…' });
+  // a estante é a do kit (2 a 10 kg, de 2 em 2), com as saídas embaixo
+  const pesos = page.getByRole('group', { name: 'Pesos' }).getByRole('button');
+  await pesoDaSerie(page).click();
+  await folhaPronta(page);
+  await expect(pesos).toHaveText(['2 kg', '4 kg', '6 kg', '8 kg', '10 kg']);
+  await expect(page.getByRole('button', { name: 'Digitar outro peso' })).toBeVisible();
+  await page.getByRole('button', { name: 'Meus pesos são outros' }).click();
   const folha = page.getByRole('dialog', { name: 'Seus halteres' });
   await folhaPronta(page);
   await expect(folha).toContainText('O app supôs halteres até 10 kg.');
@@ -325,36 +328,39 @@ test('kit típico de casa: o programa diz que supôs o kit, e "Meus pesos são o
   await folha.getByLabel('16 kg', { exact: true }).check();
   await folha.getByRole('button', { name: 'Guardar' }).click();
   await expect(folha).toHaveCount(0);
-  await expect(carga.locator('option')).toHaveText(['Escolha', '2 kg', '4 kg', '6 kg', '8 kg', '10 kg', '12 kg', '14 kg', '16 kg', 'Outro peso…', 'Meus pesos são outros…']);
+  await pesoDaSerie(page).click();
+  await expect(pesos).toHaveText(['2 kg', '4 kg', '6 kg', '8 kg', '10 kg', '12 kg', '14 kg', '16 kg']);
   // a correção ficou no local: o programa deixa de dizer "kit típico", e a lista de cargas continua a nova depois de recarregar
   await page.reload();
-  await expect(page.getByLabel('Carga', { exact: true }).locator('option')).toHaveCount(11);
+  await pesoDaSerie(page).click();
+  await expect(pesos).toHaveCount(8);
+  await page.keyboard.press('Escape');
   await terminarTreino(page);
   await page.goto('/programa');
   await expect(page.getByText('Montado para um kit típico')).toHaveCount(0);
 });
 
 // Peso livre (pedido do Gustavo, 26/11/2026; progressao.incremento.halteres): a lista de halteres "de 2 em 2" não tinha 9,
-// e nada passava do mais pesado. Agora "Outro peso…" aceita qualquer valor, e ele entra na lista.
-test('"Outro peso…" registra qualquer carga, fora do passo e acima do mais pesado da lista', async ({ page }) => {
+// e nada passava do mais pesado. "Digitar outro peso" aceita qualquer valor, e ele entra na lista.
+test('"Digitar outro peso" registra qualquer carga, fora do passo e acima do mais pesado da lista', async ({ page }) => {
   await ateOEquipamento(page, 'treina');
   await page.getByRole('button', { name: 'Casa com halteres e elásticos' }).click();
   await page.getByRole('button', { name: 'Gerar meu programa' }).click();
   await page.getByRole('button', { name: /^Começar/ }).click();
-  const carga = page.getByLabel('Carga', { exact: true });
-  for (const [digitado, kg] of [['9', '9 kg'], ['35', '35 kg'], ['22.5', '22,5 kg']] as const) {
-    await carga.selectOption({ label: 'Outro peso…' });
-    const folha = page.getByRole('dialog', { name: 'Carga' });
+  const folha = page.getByRole('dialog', { name: 'Qual peso?' });
+  for (const [digitado, kg] of [['9', '9'], ['35', '35'], ['22.5', '22,5']] as const) {
+    await pesoDaSerie(page).click();
     await folhaPronta(page);
+    await folha.getByRole('button', { name: 'Digitar outro peso' }).click();
     await folha.getByLabel('Carga usada').fill(digitado);
     await folha.getByRole('button', { name: 'Pronto' }).click();
     await expect(folha).toHaveCount(0);
-    // o número aparece no seletor, como uma opção da lista, e fica escolhido
-    await expect(carga.locator('option:checked')).toHaveText(kg);
+    await esperaPeso(page, kg);
   }
-  // o menos anda a partir do valor digitado, para o peso da lista logo abaixo
-  await page.getByRole('button', { name: 'Menos carga' }).click();
-  await expect(carga.locator('option:checked')).toHaveText('10 kg');
+  // o peso digitado entra na estante, no lugar dele, e vem marcado
+  await pesoDaSerie(page).click();
+  await expect(folha.getByRole('group', { name: 'Pesos' }).getByRole('button')).toHaveText(['2 kg', '4 kg', '6 kg', '8 kg', '10 kg', '22,5 kg']);
+  await expect(folha.getByRole('button', { name: '22,5 kg' })).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('atalho "academia completa": nada vem marcado, o toque marca o conjunto e os detalhes vêm com valores típicos', async ({ page }) => {
@@ -408,18 +414,18 @@ test('academia completa: a menor anilha fica em "Meus locais", e no treino a car
   await page.goto('/programa');
   await page.getByRole('button', { name: /^Começar/ }).click();
   await expect(page.getByRole('heading', { name: 'Leg press' })).toBeVisible();
-  const livre = page.getByRole('button', { name: 'Digitar o total de anilhas' });
-  await expect(livre).toContainText('—');
-  await livre.click();
-  const folha = page.getByRole('dialog', { name: 'Carga' });
+  await expect(pesoDaSerie(page)).toHaveAccessibleName(/escolher o peso/);
+  await pesoDaSerie(page).click();
+  const folha = page.getByRole('dialog', { name: 'Qual peso?' });
   await folhaPronta(page);
+  await folha.getByRole('button', { name: 'Digitar outro peso' }).click();
   await folha.getByLabel('Total de anilhas, somando os dois lados').fill('15');
   await folha.getByRole('button', { name: 'Pronto' }).click();
   await expect(folha).toHaveCount(0);
-  await expect(livre).toContainText('15 kg');
-  // o mais põe um par da menor anilha (2 kg de cada lado)
-  await page.getByRole('button', { name: 'Mais um par de anilhas' }).click();
-  await expect(livre).toContainText('19 kg');
+  await esperaPeso(page, '15');
+  // a estante anda de par em par da menor anilha (2 kg de cada lado)
+  await escolherPeso(page, '16');
+  await esperaPeso(page, '16');
 });
 
 test('lote 3: a busca acha o item pelo nome em qualquer categoria, e o detalhe que falta abre sozinho ao gerar', async ({ page }) => {
@@ -616,9 +622,8 @@ test('catálogo do R0c: equipamento novo sem desenho, estações do multifuncion
   const cartao = await abrirExercicio(page, /Agachamento no hack/);
   await expect(cartao.getByText('Montagem segura')).toBeVisible();
   await expect(cartao.getByText(/solte a trava de segurança/)).toBeVisible();
-  // sessão de textos (16/11/2026): as alternativas ficam a um toque, todas de uma vez (antes: 3 à vista e "ver mais")
-  await expect(cartao.locator('summary', { hasText: /^Alternativas \(\d+\)$/ })).toBeVisible();
-  await expect(cartao.getByText(/^Ver mais \d+ opç/)).toHaveCount(0);
+  // as alternativas ficam à vista, e um toque troca (01/01/2027)
+  await expect(cartao.locator('.opcoes-de-troca li > button').first()).toBeVisible();
   await cartao.getByRole('button', { name: 'Fechar' }).click();
   // A extensora vem da estação do multifuncional (no dia B).
   await page.getByRole('tab', { name: 'Corpo todo B', exact: true }).click();

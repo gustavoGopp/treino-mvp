@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from './base';
-import { ana, entenda, porQueDaSugestao, sobreOPrograma } from './jornada';
+import { abrirGuiaCompleto, ana, entenda, porQueDaSugestao, sobreOPrograma } from './jornada';
 
 // Sessão de textos (16/11/2026, decisão do Gustavo: "quero bem menos que isso"). A explicação saiu das telas: o selo
 // de evidência e o "por quê?" só aparecem em "Entenda o treino" (Meus dados), que reúne o porquê de cada coisa, o nível
@@ -97,7 +97,7 @@ test('fora de "Entenda o treino", nenhum selo e nenhum "por quê?" nas telas do 
   await page.getByRole('button', { name: /^Começar o treino/ }).click();
   await expect(page.getByRole('region', { name: /^Série \d/ })).toBeVisible();
   await semExplicacao('treino');
-  await page.getByRole('link', { name: 'Ver como fazer' }).click();
+  await abrirGuiaCompleto(page);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await semExplicacao('guia');
   // no guia, os sinais de alerta e a ação ficam à vista

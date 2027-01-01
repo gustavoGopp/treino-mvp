@@ -1,5 +1,5 @@
 import { expect, test, type Page } from './base';
-import { ana } from './jornada';
+import { abrirGuiaCompleto, ana } from './jornada';
 
 // Content-Security-Policy (vercel.json): a prévia local serve os mesmos cabeçalhos da produção (vite.config.ts), então
 // este teste roda o app de verdade sob a política. Qualquer recurso barrado aparece no console como violação.
@@ -37,7 +37,7 @@ test('a política de segurança de conteúdo vem no cabeçalho e não barra nada
   await page.getByRole('tab', { name: 'Corpo todo A', exact: true }).click();
   await page.getByRole('button', { name: 'Começar o treino Corpo todo A' }).click();
   await expect(page).toHaveURL(/\/treino$/);
-  await page.getByRole('link', { name: 'Ver como fazer' }).click();
+  await abrirGuiaCompleto(page);
   await expect(page).toHaveURL(/\/guia\//);
   await expect(page.locator('svg').first()).toBeVisible();
   await page.goto('/semana');

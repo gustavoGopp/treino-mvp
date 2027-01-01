@@ -1,6 +1,6 @@
 import { comHistorico, type SessaoFeita } from './apoio/historico';
 import { expect, test, type Page } from './base';
-import { ana, proximoExercicio, terminarTreino } from './jornada';
+import { ana, escolherPeso, esperaPeso, mudarReps, fizASerie, proximoExercicio, repsDaSerie, seguirDoDescanso, terminarTreino } from './jornada';
 import { semToquePequeno } from './toque';
 
 // A entrega "carga com motivo" (docs/revisoes/carga-com-motivo; 28/12/2026) na tela: a meta em números, as repetições já
@@ -18,11 +18,9 @@ async function noSupino(page: Page) {
   await proximoExercicio(page);
   await expect(page.getByRole('heading', { name: 'Supino reto com halteres' })).toBeVisible();
 }
-const reps = (page: Page) => page.getByRole('group', { name: 'Repetições' }).locator('output');
 async function serie(page: Page, sobrando = '3') {
-  await page.getByRole('radio', { name: sobrando, exact: true }).check();
-  await page.getByRole('button', { name: /^Série feita/ }).click();
-  const pular = page.getByRole('button', { name: 'Pular' });
+  await fizASerie(page, sobrando);
+  const pular = seguirDoDescanso(page);
   if (await pular.isVisible()) await pular.click();
 }
 
@@ -43,20 +41,20 @@ test('a meta em números, cada série já com o que foi feito nela e, no fim, um
   await expect(page.getByText('Hoje: 10 kg. Busque 9, 7.')).toBeVisible();
   await expect(page.getByText('Última vez: 8, 7.')).toBeVisible();
   // a meta fica só no texto: o campo abre com o que foi feito
-  await expect(reps(page)).toHaveText('8');
+  await expect(repsDaSerie(page)).toHaveAccessibleName('Repetições: 8');
   await print(page, 'meta');
   await semToquePequeno(page);
 
   // outra carga: a meta some; de volta, ela volta
-  await page.getByLabel('Carga', { exact: true }).selectOption('9');
+  await escolherPeso(page, '9');
   await expect(page.getByText('Hoje: 10 kg.', { exact: true })).toBeVisible();
   await expect(page.getByText(/Busque/)).toHaveCount(0);
-  await page.getByLabel('Carga', { exact: true }).selectOption('10');
-  await page.getByRole('button', { name: 'Mais uma repetição', exact: true }).click();
+  await escolherPeso(page, '10');
+  await mudarReps(page, 1);
   await serie(page);
 
   await expect(page.getByText('Busque 7 nesta série.')).toBeVisible();
-  await expect(reps(page)).toHaveText('7');
+  await expect(repsDaSerie(page)).toHaveAccessibleName('Repetições: 7');
   await serie(page);
   await terminarTreino(page);
   await expect(page.getByRole('heading', { name: 'Treino concluído' })).toBeVisible();
@@ -71,8 +69,8 @@ test('a carga sobe: a nova já vem escolhida, com o mínimo da faixa e o motivo 
   await noSupino(page);
   await expect(page.getByText('Hoje: 11 kg. Busque 6 ou mais.')).toBeVisible();
   await expect(page.getByText('Última vez, com 10 kg: 10, 10.')).toBeVisible();
-  await expect(page.getByLabel('Carga', { exact: true })).toHaveValue('11');
-  await expect(reps(page)).toHaveText('6');
+  await esperaPeso(page, '11');
+  await expect(repsDaSerie(page)).toHaveAccessibleName('Repetições: 6');
   await print(page, 'sobe');
 });
 
@@ -106,11 +104,12 @@ test('com dor de 3 a 5 anotada, a tela para de pedir as repetições de antes', 
   await page.getByRole('tab', { name: 'Corpo todo A', exact: true }).click();
   await noSupino(page);
   await expect(page.getByText(/^Hoje: 8 kg\. Busque/)).toBeVisible();
+  await page.getByRole('button', { name: 'Fiz a série' }).click();
   await page.getByRole('radio', { name: '3', exact: true }).check();
-  await page.getByRole('button', { name: /^Série feita/ }).click();
   await page.getByRole('button', { name: 'Senti algo' }).click();
   await page.getByRole('region', { name: 'Senti algo' }).getByRole('button', { name: '4', exact: true }).click();
   await page.keyboard.press('Escape');
+  await seguirDoDescanso(page).click();
   await expect(page.getByRole('list', { name: 'Séries feitas' })).toContainText('dor 4');
   await expect(page.getByText(/nesta série\.$/)).toHaveCount(0);
 });

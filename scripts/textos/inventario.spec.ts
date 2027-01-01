@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
-import { abrirExercicio, abrirLista, abrirTrocar, ana, detalhesDo, entenda, folhaPronta, maisOpcoes, marcarItem, minutosPorTreino, terminarTreino, triagem, triagemNenhuma, verAvisos } from '../../tests/e2e/jornada';
+import { abrirExercicio, abrirLista, abrirTrocar, ana, detalhesDo, entenda, folhaPronta, escolherPeso, listaDoTreino, pesoSeFaltar, seguirDoDescanso, marcarItem, minutosPorTreino, terminarTreino, triagem, triagemNenhuma, verAvisos } from '../../tests/e2e/jornada';
 import { comHistorico, estadoDaPersona, estadoGuardado, Roteiro, semear, type Fluxo, type SessaoSemeada } from './colher';
 
 // Inventário dos textos do app (16/11/2026): percorre o app inteiro e grava todo texto que cada tela, folha, bloco que
@@ -606,7 +606,7 @@ const comecarTreino = async (page: Page) => {
 const nomeDoExercicio = async (page: Page) => (await page.locator('h1.titulo').innerText()).trim();
 /** Vai ao exercício seguinte pelo "⋯"; devolve false se não há próximo. */
 async function proximo(r: Roteiro): Promise<boolean> {
-  const folha = await maisOpcoes(r.page);
+  const folha = await listaDoTreino(r.page);
   const botao = folha.getByRole('button', { name: 'Próximo', exact: true });
   if (!(await botao.isEnabled())) {
     await r.fecharFolha();
@@ -616,23 +616,17 @@ async function proximo(r: Roteiro): Promise<boolean> {
   await r.page.waitForTimeout(400);
   return true;
 }
-/** Preenche o que falta da série aberta (a carga e a reserva) sem registrar. */
+/** Preenche o que falta da série aberta (a carga) sem registrar. */
 async function preencherSerie(page: Page, indiceDaCarga = 3) {
   const registro = page.getByRole('region', { name: /^Série \d/ });
   await expect(registro).toBeVisible();
-  const carga = page.getByLabel('Carga', { exact: true });
-  const mais = registro.getByRole('button', { name: /^(Mais carga|Próxima placa|Mais anilha de cada lado|Mais contrapeso)/ }).first();
-  if ((await carga.count()) && (await carga.evaluate((e) => e.tagName === 'SELECT'))) {
-    if (!(await carga.inputValue())) await carga.selectOption({ index: indiceDaCarga });
-  } else if ((await mais.count()) && (await registro.locator('.carga-valor').first().innerText()).trim() === '—') await mais.click();
-  const rir = registro.getByRole('radio', { name: '2', exact: true });
-  if (!(await rir.isChecked())) await rir.check();
+  await pesoSeFaltar(page, { index: indiceDaCarga });
 }
 async function serieFeita(page: Page, { pular = true } = {}) {
   await preencherSerie(page);
-  await page.getByRole('region', { name: /^Série \d/ }).getByRole('button', { name: /^Série feita/ }).click();
+  await page.getByRole('region', { name: /^Série \d/ }).getByRole('button', { name: 'Fiz a série' }).click();
   if (pular) {
-    const b = page.getByRole('region', { name: 'Descanso' }).getByRole('button', { name: /^(Pular|Ok)$/ });
+    const b = page.getByRole('region', { name: 'Descanso' }).locator('.descanso-acao').getByRole('button');
     if (await b.isVisible().catch(() => false)) await b.click();
   }
 }
@@ -671,18 +665,16 @@ roteiro('treino-ana', 10, 'treino', 'ana', async (r, page) => {
     await r.fecharFolha();
   });
   await r.passo('treino, o que falta na série', async () => {
-    await page.getByRole('radio', { name: '2', exact: true }).check();
     await r.foto('serie-falta-a-carga', { titulo: 'Treino: série com a reserva e sem a carga ("Falta escolher a carga.")', comoChegar: 'Treino → marcar a reserva sem escolher a carga.', tipo: 'erro' });
     await page.reload();
     await expect(page.getByRole('region', { name: /^Série \d/ })).toBeVisible();
-    await page.getByLabel('Carga', { exact: true }).selectOption({ index: 3 });
+    await escolherPeso(page, { index: 3 });
     await r.foto('serie-falta-a-reserva', { titulo: 'Treino: série com a carga e sem a reserva ("Falta dizer quantas ainda conseguiria.")', comoChegar: 'Treino → escolher a carga sem marcar a reserva.', tipo: 'erro' });
   });
-  await page.getByLabel('Carga', { exact: true }).selectOption({ index: 3 });
+  await escolherPeso(page, { index: 3 });
   await page.getByRole('button', { name: 'Mais uma repetição' }).click();
-  await page.getByRole('radio', { name: '2', exact: true }).check();
   await r.foto('serie-preenchida', { titulo: 'Treino: 1ª série preenchida', comoChegar: 'Treino → escolher a carga, +1 repetição e a reserva 2.' });
-  await page.getByRole('button', { name: /^Série feita/ }).click();
+  await page.getByRole('button', { name: 'Fiz a série' }).click();
   await expect(page.getByRole('region', { name: 'Descanso' })).toBeVisible();
   await r.foto('descanso', { titulo: 'Treino: descanso depois da 1ª série (com "Série 1 salva · Desfazer")', comoChegar: 'Treino → "Série feita".' });
   await r.passo('treino, senti algo', async () => {
@@ -694,7 +686,7 @@ roteiro('treino-ana', 10, 'treino', 'ana', async (r, page) => {
     await page.waitForTimeout(300);
   });
   await r.passo('treino, mais opções', async () => {
-    await maisOpcoes(page);
+    await listaDoTreino(page);
     await r.foto('folha-mais-opcoes', { titulo: 'Folha "Mais opções" (com uma série feita)', comoChegar: 'Treino → "⋯".', tipo: 'folha' });
     await r.fecharFolha();
   });
@@ -732,15 +724,15 @@ roteiro('treino-ana', 10, 'treino', 'ana', async (r, page) => {
         const voltar = page.getByRole('button', { name: /^(Descanso|Hora da próxima série)/ });
         if (await voltar.count()) {
           await voltar.click();
-          for (let k = 0; k < 12 && !(await page.locator('.descanso-topo').getByText('Hora da próxima série').isVisible()); k++) await page.getByRole('button', { name: '−15 s' }).click();
+          await page.waitForTimeout(100_000); // o descanso não encurta mais: espera o fim
           await r.foto('hora-da-proxima-serie', { titulo: 'Treino: fim do descanso, com a tela invertida ("Hora da próxima série")', comoChegar: 'Descanso → "−15 s" até o relógio passar de zero.', tipo: 'aviso' });
-          await page.getByRole('button', { name: 'Ok' }).click();
+          await seguirDoDescanso(page).click();
         }
       }
     }
   });
   await r.passo('treino, terminar', async () => {
-    await (await maisOpcoes(page)).getByRole('button', { name: 'Terminar o treino agora' }).click();
+    await (await listaDoTreino(page)).getByRole('button', { name: 'Terminar o treino agora' }).click();
     await folhaPronta(page);
     await r.foto('folha-terminar-com-serie', { titulo: 'Folha "Terminar o treino agora?" (com série registrada)', comoChegar: 'Treino → "⋯" → "Terminar o treino agora".', tipo: 'folha' });
     await r.fecharFolha();
@@ -768,23 +760,22 @@ roteiro('treino-ana-extras', 20, 'treino', 'ana', async (r, page) => {
     await folhaDoSelo(r, 'aviso-dor-folha-selo', page.locator('.aviso-seguranca button.selo'), { titulo: 'Folha "De onde vem isto" (o selo da escala de dor)', comoChegar: 'Treino → aviso de dor → toque no selo.' });
   });
   await r.passo('dor com o halter mais leve', async () => {
-    await page.getByLabel('Carga', { exact: true }).selectOption({ index: 1 });
-    await page.getByRole('radio', { name: '2', exact: true }).check();
-    await page.getByRole('region', { name: /^Série \d/ }).getByRole('button', { name: /^Série feita/ }).click();
+    await escolherPeso(page, { index: 1 });
+    await page.getByRole('region', { name: /^Série \d/ }).getByRole('button', { name: 'Fiz a série' }).click();
     await (await sentiAlgo(page)).getByRole('button', { name: '4', exact: true }).click();
     await expect(page.getByRole('alert')).toContainText('Não há carga menor aqui');
     await r.foto('aviso-dor-4-sem-carga-menor', { titulo: 'Treino: nota de dor 4 com o halter mais leve (não há carga menor)', comoChegar: 'Treino → série com o halter de 1 kg → "Senti algo" → nota 4.', tipo: 'aviso' });
-    await page.getByRole('region', { name: 'Descanso' }).getByRole('button', { name: 'Pular' }).click();
+    await seguirDoDescanso(page).click();
     await r.foto('serie-depois-da-calibracao', { titulo: 'Treino: 2ª série, com a mensagem da calibração e as séries feitas (uma com dor)', comoChegar: 'Treino → 1ª série feita → "Pular" o descanso.' });
     await folhaDoSelo(r, 'folha-selo-da-calibracao', page.locator('p.calibracao button.selo'), { titulo: 'Folha "De onde vem isto" (o selo da calibração)', comoChegar: 'Treino → mensagem da calibração → toque no selo.' });
   });
   await r.passo('dor com carga para reduzir', async () => {
-    await page.getByLabel('Carga', { exact: true }).selectOption({ index: 6 });
-    await page.getByRole('region', { name: /^Série \d/ }).getByRole('button', { name: /^Série feita/ }).click();
+    await escolherPeso(page, { index: 6 });
+    await page.getByRole('region', { name: /^Série \d/ }).getByRole('button', { name: 'Fiz a série' }).click();
     await (await sentiAlgo(page)).getByRole('button', { name: '4', exact: true }).click();
     await expect(page.getByRole('alert')).toContainText('Reduza a carga');
     await r.foto('aviso-dor-4', { titulo: 'Treino: nota de dor 4 depois de uma série ("Reduza a carga…")', comoChegar: 'Treino → série com 6 kg → "Senti algo" → nota 4.', tipo: 'aviso' });
-    const pular = page.getByRole('region', { name: 'Descanso' }).getByRole('button', { name: 'Pular' });
+    const pular = seguirDoDescanso(page);
     if (await pular.isVisible()) await pular.click();
   });
   await r.passo('exercício completo', async () => {
@@ -792,7 +783,7 @@ roteiro('treino-ana-extras', 20, 'treino', 'ana', async (r, page) => {
     for (let n = 0; n < 6 && (await page.getByRole('region', { name: /^Série \d/ }).isVisible()); n++) await serieFeita(page, { pular: false });
     await expect(page.getByRole('region', { name: 'Descanso' })).toBeVisible();
     await r.foto('descanso-entre-exercicios', { titulo: 'Treino: descanso depois da última série do exercício ("A seguir · exercício 2 de 6")', comoChegar: 'Treino → registrar todas as séries do exercício.' });
-    await page.getByRole('region', { name: 'Descanso' }).getByRole('button', { name: 'Pular' }).click();
+    await seguirDoDescanso(page).click();
     await expect(page.getByText('Séries completas.')).toBeVisible();
     await r.foto('exercicio-completo', { titulo: 'Treino: exercício com as séries completas', comoChegar: 'Treino → todas as séries do exercício → "Pular" o descanso.' });
     await page.getByRole('navigation', { name: 'Exercícios' }).getByRole('button', { name: 'Próximo exercício' }).click();
@@ -828,7 +819,7 @@ roteiro('treino-ana-extras', 20, 'treino', 'ana', async (r, page) => {
     for (let n = 0; n < 6 && (await page.getByRole('region', { name: /^Série \d/ }).isVisible()); n++) await serieFeita(page);
     await expect(page.getByRole('navigation', { name: 'Exercícios' }).getByRole('button', { name: 'Terminar treino' })).toBeVisible();
     await r.foto('ultimo-exercicio-completo', { titulo: 'Treino: último exercício com as séries completas ("Terminar treino")', comoChegar: 'Treino → último exercício → registrar todas as séries.' });
-    await (await maisOpcoes(page)).getByRole('button', { name: 'Terminar o treino agora' }).click();
+    await (await listaDoTreino(page)).getByRole('button', { name: 'Terminar o treino agora' }).click();
     await folhaPronta(page);
     await r.foto('folha-terminar-com-exercicios-por-fazer', { titulo: 'Folha "Terminar o treino agora?" (com exercícios feitos e por fazer)', comoChegar: 'Treino com vários exercícios feitos → "⋯" → "Terminar o treino agora".', tipo: 'folha' });
     await r.fecharFolha();
@@ -865,11 +856,11 @@ roteiro('treino-ana-texto', 30, 'treino', 'ana', async (r, page) => {
   await page.getByRole('tab').nth(1).click();
   await comecarTreino(page);
   await r.passo('terminar sem série', async () => {
-    await (await maisOpcoes(page)).getByRole('button', { name: 'Terminar o treino agora' }).click();
+    await (await listaDoTreino(page)).getByRole('button', { name: 'Terminar o treino agora' }).click();
     await folhaPronta(page);
     await r.foto('folha-terminar-sem-serie', { titulo: 'Folha "Terminar o treino agora?" (sem nenhuma série)', comoChegar: 'Treino recém-aberto → "⋯" → "Terminar o treino agora".', tipo: 'folha' });
     await r.fecharFolha();
-    await maisOpcoes(page);
+    await listaDoTreino(page);
     await r.foto('folha-mais-opcoes-sem-serie', { titulo: 'Folha "Mais opções" (no 1º exercício, sem série feita)', comoChegar: 'Treino recém-aberto → "⋯".', tipo: 'folha' });
     await r.fecharFolha();
   });
@@ -1026,7 +1017,7 @@ roteiro('guia-ana', 10, 'guia', 'ana', async (r, page) => {
     await page.getByRole('link', { name: 'Voltar ao treino' }).click();
     await expect(page).toHaveURL(/\/treino$/);
     await preencherSerie(page);
-    await page.getByRole('region', { name: /^Série \d/ }).getByRole('button', { name: /^Série feita/ }).click();
+    await page.getByRole('region', { name: /^Série \d/ }).getByRole('button', { name: 'Fiz a série' }).click();
     await expect(page.getByRole('region', { name: 'Descanso' })).toBeVisible();
     await page.getByRole('link', { name: 'Ver como fazer' }).click();
     await guiaPronto(page);
@@ -1123,10 +1114,9 @@ roteiro('fim-ana', 10, 'fim-e-semana', 'ana', async (r, page) => {
   await page.goto('/programa');
   await inicioPronto(page);
   await comecarTreino(page);
-  await page.getByLabel('Carga', { exact: true }).selectOption({ index: 3 });
+  await escolherPeso(page, { index: 3 });
   await page.getByRole('button', { name: 'Mais uma repetição' }).click();
-  await page.getByRole('radio', { name: '2', exact: true }).check();
-  await page.getByRole('button', { name: /^Série feita/ }).click();
+  await page.getByRole('button', { name: 'Fiz a série' }).click();
   await terminarTreino(page);
   await expect(page).toHaveURL(/\/treino\/fim$/);
   await r.foto('fim-do-treino', { titulo: 'Fim do treino com 1 série (o 1º treino da Ana)', comoChegar: 'Treino → 1 série → "⋯" → "Terminar o treino agora" → "Terminar o treino".' });
@@ -1829,7 +1819,7 @@ roteiro('erros', 30, 'avisos-e-erros', 'ana', async (r, page) => {
     await expect(page.getByRole('alert').filter({ hasText: 'Não foi possível salvar neste aparelho.' })).toBeVisible();
     await r.foto('nao-foi-possivel-salvar-treino', { titulo: 'Treino com o aviso "Não foi possível salvar neste aparelho."', comoChegar: 'O aparelho recusa a gravação (forçado na colheita) → "Começar o treino".', tipo: 'erro' });
     await preencherSerie(page);
-    await page.getByRole('region', { name: /^Série \d/ }).getByRole('button', { name: /^Série feita/ }).click();
+    await page.getByRole('region', { name: /^Série \d/ }).getByRole('button', { name: 'Fiz a série' }).click();
     await expect(page.getByText('Série 1 anotada, mas não salva')).toBeVisible();
     await r.foto('nao-foi-possivel-salvar-serie', { titulo: 'Descanso com "Série 1 anotada, mas não salva"', comoChegar: 'O aparelho recusa a gravação → "Série feita".', tipo: 'erro' });
     await page.getByRole('link', { name: /^Voltar ao início/ }).click();

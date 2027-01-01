@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from './base';
-import { ana } from './jornada';
+import { abrirGuiaCompleto, ana } from './jornada';
 
 test('do início ao guia: troca de exercício, modo e vista', async ({ page }) => {
   // lote 3 do redesign: a boas-vindas não tem mais o atalho; o guia abre pelo endereço
@@ -121,7 +121,7 @@ test('o guia tem a página principal marcada e os exercícios do catálogo como 
 test('no guia aberto pelo treino, "Senti algo" volta ao treino com a folha de segurança aberta', async ({ page }) => {
   await ana(page);
   await page.getByRole('button', { name: /^Começar o treino/ }).click();
-  await page.getByRole('link', { name: 'Ver como fazer' }).click();
+  await abrirGuiaCompleto(page);
   await expect(page).toHaveURL(/\/guia\//);
   await page.getByRole('button', { name: 'Senti algo' }).click();
   await expect(page).toHaveURL(/\/treino$/);

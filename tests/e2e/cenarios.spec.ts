@@ -1,7 +1,7 @@
 import { botaoEntendi, expect, test, tocarEmEntendi, type Page } from './base';
 import { criterios as osQuatro, semPassarDaMargem } from './criterios';
 import { pararNoSupino, supinoDoDiaSeguinte } from './apoio/parada';
-import { abrirExercicio, abrirTrocar, ana, detalhesDo, entenda, folhaPronta, maisOpcoes, marcarItem, pronto, proximoExercicio, sobreOPrograma, terminarTreino, verAvisos } from './jornada';
+import { abrirExercicio, abrirGuiaCompleto, abrirTrocar, ana, detalhesDo, entenda, folhaPronta, listaDoTreino, marcarItem, pesoDaSerie, pesoSeFaltar, pronto, proximoExercicio, repsDaSerie, seguirDoDescanso, sobreOPrograma, terminarTreino, verAvisos } from './jornada';
 
 // Redesign (06/11/2026), lote 1: os 4 critérios (toque de 44 px, contraste, texto cortado e foco coberto) em todas as
 // telas, nos 7 cenários que o protótipo mediu (docs/revisoes/redesign/proposta.md, seção 13). Os cenários de 320 px,
@@ -47,11 +47,8 @@ async function preparar(page: Page, c: Cenario) {
 async function salvarSerie(page: Page) {
   // a tela do treino chega num pedaço próprio: espera a série antes de olhar a carga (o `count` não espera)
   await expect(page.getByRole('region', { name: /^Série \d/ })).toBeVisible();
-  const carga = page.getByLabel('Carga', { exact: true });
-  if ((await carga.count()) && (await carga.evaluate((e) => e.tagName === 'SELECT')) && !(await carga.inputValue())) await carga.selectOption({ index: 6 });
-  const rir = page.getByRole('radio', { name: '2', exact: true });
-  if (!(await rir.isChecked())) await rir.check();
-  await page.getByRole('button', { name: /^Série feita/ }).click();
+  await pesoSeFaltar(page, { index: 6 });
+  await page.getByRole('button', { name: 'Fiz a série' }).click();
 }
 
 async function comecar(page: Page, { barraFixa = false } = {}) {
@@ -154,13 +151,21 @@ const GRUPOS: Record<string, (page: Page) => Promise<void>> = {
     await abrirTrocar(page);
     await criterios(page);
     await page.keyboard.press('Escape');
-    await maisOpcoes(page);
-    await criterios(page); // o "⋯"
+    await listaDoTreino(page);
+    await criterios(page); // a lista do treino
+    await page.keyboard.press('Escape');
+    await pesoDaSerie(page).click();
+    await folhaPronta(page);
+    await criterios(page); // a estante de pesos
+    await page.keyboard.press('Escape');
+    await repsDaSerie(page).click();
+    await folhaPronta(page);
+    await criterios(page); // as repetições
     await page.keyboard.press('Escape');
     await salvarSerie(page);
     await expect(page.getByRole('region', { name: 'Descanso' })).toBeVisible();
     await criterios(page); // descanso
-    await page.getByRole('button', { name: 'Pular' }).click();
+    await seguirDoDescanso(page).click();
     await criterios(page); // série 2
     for (let i = 0; i < 3; i++) await proximoExercicio(page);
     await expect(page.getByRole('heading', { name: /Barra fixa só na descida/ })).toBeVisible();
@@ -182,7 +187,7 @@ const GRUPOS: Record<string, (page: Page) => Promise<void>> = {
   // lote 2
   guia: async (page) => {
     await comecar(page);
-    await page.getByRole('link', { name: 'Ver como fazer' }).click();
+    await abrirGuiaCompleto(page);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     for (const modo of ['Técnica', 'Erros', 'Músculos', 'Trajetória']) {
       await page.getByRole('button', { name: modo, exact: true }).click();
@@ -211,7 +216,7 @@ const GRUPOS: Record<string, (page: Page) => Promise<void>> = {
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await criterios(page);
     // lote 5: as folhas de Meus dados e o diálogo de apagar
-    for (const linha of ['Estilo do Boneco', 'Guardar uma cópia', 'Trazer uma cópia', 'Apagar todos os dados']) {
+    for (const linha of ['Cores da tela', 'Estilo do Boneco', 'Guardar uma cópia', 'Trazer uma cópia', 'Apagar todos os dados']) {
       await page.getByRole('button', { name: linha }).click();
       await folhaPronta(page);
       await criterios(page);

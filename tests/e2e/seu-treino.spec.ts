@@ -25,17 +25,15 @@ for (const [largura, altura] of [
 
 // R5-anim, lote 2 (10/11/2026): a ponte com halter ganhou animação; o exercício sem animação com montagem segura do
 // dia A passa a ser a barra só na descida, que entra com uma barra fixa no equipamento da Ana.
-test('a folha do exercício com travas ou ancoragem traz a montagem segura aberta e as alternativas a um toque', async ({ page }) => {
+test('a folha do exercício com travas ou ancoragem traz a montagem segura aberta e as alternativas à vista', async ({ page }) => {
   await ana(page, { equipamentoExtra: async (p) => void (await marcarItem(p, 'Barra fixa')) });
   await page.getByRole('tabpanel').getByRole('button', { name: /Barra fixa só na descida/ }).click();
   const folha = page.getByRole('dialog', { name: /Barra fixa só na descida/ });
   await expect(folha.getByText('Montagem segura')).toBeVisible();
   // sessão de textos (16/11/2026): os motivos do exercício saíram da folha ("Entenda o treino" → "Os exercícios")
   await expect(folha.getByText(/^Por que este exercício/)).toHaveCount(0);
-  // sessão de textos (16/11/2026): as alternativas ficam a um toque
-  await expect(folha.getByText(/^Se o equipamento estiver ocupado/)).toBeHidden();
-  await folha.locator('summary', { hasText: /^Alternativas \(\d+\)$/ }).click();
-  await expect(folha.getByText(/^Se o equipamento estiver ocupado/)).toBeVisible();
+  // as alternativas ficam à vista, e um toque troca (01/01/2027)
+  await expect(folha.getByRole('region', { name: 'Trocar exercício' }).locator('.opcoes-de-troca li > button').first()).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(folha).toBeHidden();
   await expect(page.getByRole('tabpanel').getByRole('button', { name: /Barra fixa só na descida/ })).toBeFocused();

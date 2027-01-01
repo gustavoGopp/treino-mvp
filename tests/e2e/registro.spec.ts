@@ -1,7 +1,7 @@
 import { expect, test, type Page } from './base';
 import { execFileSync } from 'node:child_process';
 import type { Estado } from '../../src/storage/esquema';
-import { ana, lerAntesDeTocar, maisOpcoes, porQueDaSugestao } from './jornada';
+import { ana, escolherPeso, fizASerie, lerAntesDeTocar, listaDoTreino, pesoDaSerie, pesoSeFaltar, porQueDaSugestao, seguirDoDescanso } from './jornada';
 
 // R5a, o registro que não engana (seguranca.dor.escala; registro.treino-feito), nas 6 personas fictícias. O estado de
 // cada uma é gravado direto no aparelho (IndexedDB), com o cadastro feito e o programa do gerador, sem histórico
@@ -42,33 +42,19 @@ async function comecar(page: Page): Promise<string> {
 }
 
 /**
- * Registra 1 série do exercício aberto, com a carga que vier (ou a mais leve da lista, ou um degrau), RIR 2.
- * Com `acimaDaMaisLeve`, escolhe uma carga que tenha outra menor abaixo (a 3ª da lista, ou 3 toques em "Mais carga").
+ * Registra 1 série do exercício aberto, com a carga que vier (ou a mais leve da estante), RIR 2.
+ * Com `acimaDaMaisLeve`, escolhe uma carga que tenha outra menor abaixo (a 3ª da estante).
  * Devolve se existe uma carga menor que a registrada (no 1º degrau do peso do corpo e do elástico, não existe).
  */
 async function umaSerie(page: Page, { acimaDaMaisLeve = false } = {}): Promise<boolean> {
   const registro = page.getByRole('region', { name: /^Série \d/ });
   await expect(registro).toBeVisible();
-  let temMenor = false;
-  const carga = page.getByLabel('Carga', { exact: true });
-  const mais = page.getByRole('button', { name: 'Mais carga' });
-  if ((await carga.count()) && (await carga.evaluate((e) => e.tagName === 'SELECT'))) {
-    if (acimaDaMaisLeve) {
-      await carga.selectOption({ index: 3 });
-      temMenor = true;
-    } else if (!(await carga.inputValue())) await carga.selectOption({ index: 1 });
-  } else if (await mais.count()) {
-    if ((await page.locator('.carga-valor').first().innerText()) === '—') await mais.click();
-    if (acimaDaMaisLeve) {
-      await mais.click();
-      await mais.click();
-      temMenor = true;
-    }
-  }
-  const rir = registro.getByRole('radio', { name: '2', exact: true });
-  if (!(await rir.isChecked())) await rir.check();
-  await registro.getByRole('button', { name: /^Série feita/ }).click();
-  const pular = page.getByRole('button', { name: 'Pular' });
+  // no peso do corpo e no elástico, o ladrilho é o da dificuldade
+  const temMenor = acimaDaMaisLeve && !/^Dificuldade/.test((await pesoDaSerie(page).getAttribute('aria-label'))!);
+  if (temMenor) await escolherPeso(page, { index: 3 });
+  else await pesoSeFaltar(page);
+  await fizASerie(page);
+  const pular = seguirDoDescanso(page);
   if (await pular.isVisible()) await pular.click();
   return temMenor;
 }
@@ -93,7 +79,7 @@ for (const nome of NOMES) {
       // A nota sobrevive a fechar o app (está no treino salvo, não só na tela).
       await page.reload();
       await expect(page.getByRole('list', { name: 'Séries feitas' })).toContainText('dor 4');
-      await (await maisOpcoes(page)).getByRole('button', { name: 'Terminar o treino agora' }).click();
+      await (await listaDoTreino(page)).getByRole('button', { name: 'Terminar o treino agora' }).click();
       await lerAntesDeTocar(page);
       await page.getByRole('dialog', { name: 'Terminar o treino agora?' }).getByRole('button', { name: 'Terminar o treino', exact: true }).click();
       await expect(page.getByRole('heading', { name: 'Treino concluído' })).toBeVisible();
@@ -110,7 +96,7 @@ for (const nome of NOMES) {
     test('"Começar" e "Terminar" sem série mantém o mesmo dia e oferece descartar', async ({ page }) => {
       await semear(page, estadoDaPersona(nome));
       const dia = await comecar(page);
-      await (await maisOpcoes(page)).getByRole('button', { name: 'Terminar o treino agora' }).click();
+      await (await listaDoTreino(page)).getByRole('button', { name: 'Terminar o treino agora' }).click();
       await lerAntesDeTocar(page);
       const confirma = page.getByRole('dialog', { name: 'Terminar o treino agora?' });
       await expect(confirma).toContainText('Nenhuma série registrada');
@@ -119,7 +105,7 @@ for (const nome of NOMES) {
       await expect(page.getByRole('button', { name: `Começar o treino ${dia}` })).toBeVisible();
       // "Guardar mesmo assim": fica no histórico, mas não conta, e o dia continua o mesmo.
       await comecar(page);
-      await (await maisOpcoes(page)).getByRole('button', { name: 'Terminar o treino agora' }).click();
+      await (await listaDoTreino(page)).getByRole('button', { name: 'Terminar o treino agora' }).click();
       await lerAntesDeTocar(page);
       await page.getByRole('dialog', { name: 'Terminar o treino agora?' }).getByRole('button', { name: 'Guardar mesmo assim' }).click();
       await page.getByRole('link', { name: 'Voltar ao início' }).click();
@@ -132,7 +118,7 @@ test('apagar o último treino, com confirmação, volta a rotação ao dia dele'
   await semear(page, estadoDaPersona('ana'));
   const dia = await comecar(page);
   await umaSerie(page);
-  await (await maisOpcoes(page)).getByRole('button', { name: 'Terminar o treino agora' }).click();
+  await (await listaDoTreino(page)).getByRole('button', { name: 'Terminar o treino agora' }).click();
   await lerAntesDeTocar(page);
   await page.getByRole('dialog', { name: 'Terminar o treino agora?' }).getByRole('button', { name: 'Terminar o treino', exact: true }).click();
   await page.getByRole('button', { name: 'Apagar este treino', exact: true }).click();

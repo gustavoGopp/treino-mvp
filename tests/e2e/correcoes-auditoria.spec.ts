@@ -1,5 +1,5 @@
 import { expect, test, type Page } from './base';
-import { ana, proximoExercicio, terminarTreino, triagem, verAvisos } from './jornada';
+import { abrirGuiaCompleto, ana, proximoExercicio, terminarTreino, triagem, verAvisos } from './jornada';
 
 // Três correções da auditoria de 12/11/2026, cada uma com o caso que falhava.
 
@@ -47,10 +47,10 @@ test('"Senti algo" tocado no guia volta ao exercício que estava aberto, não ao
     await proximoExercicio(page);
     await expect(titulo).not.toHaveText(aberto);
     aberto = (await titulo.innerText()).trim();
-    if (await page.getByRole('link', { name: 'Ver como fazer' }).isVisible()) break;
+    if (await page.getByRole('button', { name: /^Como fazer/ }).isVisible()) break;
   }
   expect(aberto).not.toBe(primeiro);
-  await page.getByRole('link', { name: 'Ver como fazer' }).click();
+  await abrirGuiaCompleto(page);
   await expect(page).toHaveURL(/\/guia\/.+de=treino/);
   await page.getByRole('button', { name: 'Senti algo' }).click();
   await expect(page).toHaveURL(/\/treino$/);
@@ -235,13 +235,12 @@ test('a folha recebe as regras de .app, a de baixo fica inerte e o foco volta a 
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
-  // no treino: "⋯" → "Trocar exercício" troca uma folha pela outra; ao fechar, o foco volta ao "⋯"
+  // no treino: "Trocar" abre a folha; ao fechar, o foco volta a ele
   await page.goto('/programa');
   await comecar(page);
-  const mais = page.getByRole('button', { name: /^Mais opções/ });
+  const mais = page.getByRole('button', { name: 'Trocar', exact: true });
   await mais.click();
-  await page.getByRole('dialog', { name: 'Mais opções' }).getByRole('button', { name: 'Trocar exercício' }).click();
-  const trocar = page.getByRole('dialog', { name: 'Trocar só neste treino por:' });
+  const trocar = page.getByRole('dialog', { name: 'Trocar por:' });
   await expect(trocar).toBeVisible();
   await trocar.getByRole('button', { name: 'Fechar' }).click();
   await expect(trocar).toHaveCount(0);
