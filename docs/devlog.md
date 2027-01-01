@@ -2878,3 +2878,17 @@ A nota de dor, as quedas do drop set e a marca de "acertando o peso" ficam na s�
 **Decisões.** Os textos de saúde não mudaram uma palavra, nem o formato dos dados. A cor nunca é o único sinal. O Boneco continua o mesmo, num componente fácil de trocar pela versão 3D.
 
 **Rascunho de post.** "Mostrei cinco visuais criativos. Nota dez, e nenhum servia para quem está com o halter na mão. O que foi para o app responde a três perguntas: qual exercício, quanto pegar, como mudar."
+
+---
+
+## A pessoa em 3D (01/01/2027)
+
+**De onde veio.** O Gustavo não queria mais animação no estilo antigo e pediu a melhor versão possível. Depois de três protótipos, escolheu a pessoa em 3D com o músculo aceso, e os 171 exercícios passaram por seis revisores e uma conferência por medida (`animacao-3d.md`, `revisoes/boneco-3d`).
+
+**O que mudou para quem usa.** A série, o guia e as listas mostram uma pessoa em 3D, que gira com o dedo. Em "Músculos", o corpo aparece por dentro, com o músculo do exercício aceso. Quem preferir o Boneco escolhe em "Meus dados".
+
+![A pessoa em 3D no celular](revisoes/boneco-3d/feito-celular.png)
+
+**Decisões.** O movimento continua saindo do motor de regras: o 3D só o veste. Tudo é calculado antes, e o celular só mistura posições vizinhas. Onde o 3D não roda, fica o desenho de antes.
+
+**Rascunho de post.** "Troquei o boneco do meu app por uma pessoa em 3D. O teste mais simples foi o que mais ajudou: em 58 exercícios, a aba de erros mostrava o movimento certo. Bonito e errado passa fácil pelo olho; por um teste, não."
