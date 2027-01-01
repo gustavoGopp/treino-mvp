@@ -9,6 +9,7 @@ import { Aparelho } from './pecas';
 import type { Cabecalho3d, Modo3d, NomeDaCamera } from './tipos';
 import URL_GENTE from './corpo/gente.bin?url';
 import URL_MUSCULOS from './corpo/musculos.bin?url';
+import { medidorDeLentidao, pontosPorNivel } from './nitidez';
 
 // O palco 3D do app: um só, com uma tela (canvas) só, que muda de lugar conforme a parte do app que está mostrando o
 // movimento. Não sabe de React: quem o usa é src/features/guia/Palco3d.tsx.
@@ -94,8 +95,7 @@ export class Palco {
   /** A câmera: onde está e para onde vai. `mao`: a pessoa girou com o dedo. */
   private giro = { az: 0, el: 0, az1: 0, el1: 0, alvo: [0, 0, 0] as [number, number, number], mao: false, salta: true };
   private nivel = 0;
-  private lentos = 0;
-  private medidos = 0;
+  private readonly lentidao = medidorDeLentidao();
   private readonly reduzido = matchMedia('(prefers-reduced-motion: reduce)');
   private ro: ResizeObserver;
   private io: IntersectionObserver;
@@ -156,7 +156,6 @@ export class Palco {
       this.tracar(cena.mov);
     }
     this.cena = cena;
-    this.lentos = this.medidos = 0;
     this.giro.mao = false;
     this.giro.salta = true;
     this.ultimo = '';
@@ -211,23 +210,12 @@ export class Palco {
     this.desenhar(passo);
     this.medir(dt);
   };
-  /** Quantos pontos por ponto de tela: os do celular (em geral 3) e, se ele não dá conta, menos, um degrau de cada vez. */
   private pontos() {
-    return Math.min(devicePixelRatio, [3, 2, 1.5][this.nivel]!);
+    return pontosPorNivel(devicePixelRatio, this.nivel);
   }
-  /**
-   * Se o celular não dá conta, a imagem fica mais leve aos poucos: primeiro menos pontos e sombra menor; por fim, sem sombra.
-   * Só conta a lentidão que dura (30 de 45 quadros): o engasgo de abrir a tela baixava a nitidez pelo resto do uso (01/01/2027).
-   */
+  /** Se o celular não dá conta, a imagem fica mais leve aos poucos: menos pontos e sombra menor; por fim, sem sombra. */
   private medir(dt: number) {
-    if (this.nivel >= 2) return;
-    this.medidos++;
-    if (dt > 0.045) this.lentos++;
-    if (this.medidos < 45) return;
-    const pesado = this.lentos >= 30;
-    this.lentos = 0;
-    this.medidos = 0;
-    if (!pesado) return;
+    if (this.nivel >= 2 || !this.lentidao(dt)) return;
     this.nivel++;
     this.re.setPixelRatio(this.pontos());
     if (this.nivel === 1) {
