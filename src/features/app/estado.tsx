@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { gerarPrograma, type Programa, type Resultado } from '../../domain/gerador';
 import { estadoVazio, inventarioPrincipal, localPrincipal, perfilDe, type Estado } from '../../storage/esquema';
-import { anotarPendente, apagar, carregar, copiarSeSePerde, guardarIlegivel, pedirPersistencia, salvar } from '../../storage/idb';
+import { guardarCopiaAntes, type Motivo } from '../../storage/copias';
+import { anotarPendente, apagar, carregar, guardarIlegivel, pedirPersistencia, salvar } from '../../storage/idb';
 
 // Estado do app: carregado do IndexedDB uma vez e salvo a cada mudança feita pela pessoa.
 // Sem biblioteca de estado: um contexto e funções puras sobre o Estado.
@@ -18,9 +19,11 @@ type Contexto = {
   /** null = ainda não pediu; true/false = resposta do navegador. */
   persistente: boolean | null;
   atualizar: (f: (e: Estado) => Estado) => void;
-  /** Troca tudo por outro estado. Antes, o de agora vai para as cópias automáticas (storage/copias.ts). Resolve depois de gravar.
-   * `soOPrograma`: nada além do programa muda, e a cópia é a do programa. */
-  substituir: (e: Estado, soOPrograma?: boolean) => Promise<void>;
+  /**
+   * Troca tudo por outro estado. Antes, o de agora vai para as cópias automáticas (storage/copias.ts); se ela não couber no
+   * aparelho, nada muda e a resposta é `false`. Resolve depois de gravar.
+   */
+  substituir: (e: Estado, motivo?: Motivo) => Promise<boolean>;
   limpar: () => Promise<void>;
 };
 
@@ -65,8 +68,7 @@ export function EstadoProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const gravar = useCallback((novo: Estado, trocaTudo = false) => {
-    const antes = atual.current;
+  const gravar = useCallback((novo: Estado) => {
     atual.current = novo;
     setEstado(novo);
     setErroCarga(undefined);
@@ -83,7 +85,7 @@ export function EstadoProvider({ children }: { children: ReactNode }) {
       });
     }
     // Uma gravação recusada não trava as seguintes: cada uma tenta de novo, e o aviso some quando uma der certo.
-    fila.current = fila.current.then(() => copiarSeSePerde(antes, novo, trocaTudo)).then(() => salvar(novo, anotacao)).then(
+    fila.current = fila.current.then(() => salvar(novo, anotacao)).then(
       () => setErroAoSalvar(false),
       () => setErroAoSalvar(true),
     );
@@ -100,10 +102,28 @@ export function EstadoProvider({ children }: { children: ReactNode }) {
       erroAoSalvar,
       persistente,
       atualizar: (f) => void gravar(f(atual.current)),
-      // um app ainda vazio não tem o que guardar
-      substituir: (e, soOPrograma = false) => gravar(e, !soOPrograma && (!!atual.current.programa || atual.current.historico.length > 0)),
+      substituir: async (e, motivo = 'troca') => {
+        // Na fila, como as gravações: "Apagar tudo" espera por ela, e nada é gravado no meio.
+        const troca = fila.current.then(async () => {
+          for (let antes: Estado | undefined; antes !== atual.current; ) {
+            antes = atual.current; // se algo mudar enquanto a cópia é feita, ela é refeita
+            // um app ainda vazio não tem o que guardar
+            if (antes.programa || antes.historico.length) await guardarCopiaAntes(motivo, antes);
+          }
+          void gravar(e);
+        });
+        fila.current = troca.catch(() => undefined);
+        try {
+          await troca;
+        } catch {
+          return false;
+        }
+        await fila.current;
+        return true;
+      },
       limpar: async () => {
-        await fila.current; // uma gravação a caminho não pode trazer de volta o que foi apagado
+        // uma gravação ou uma troca a caminho não pode trazer de volta o que foi apagado
+        for (let f; f !== fila.current; ) await (f = fila.current);
         await apagar();
         falhou.current = false;
         setCargaFalhou(false);

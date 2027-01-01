@@ -6,8 +6,8 @@ import { NOME_GRUPO } from '../../domain/gerador';
 import { NOME_CURTO } from '../onboarding/inventarioForm';
 import type { Estado } from '../../storage/esquema';
 import { lerCopia, type CopiaLida } from '../../storage/arquivo';
-import { lerCopias, type CopiaLegivel } from '../../storage/lerCopias';
-import { consultarPersistencia, lerBruto, lerIlegivel } from '../../storage/idb';
+import { consultarPersistencia, lerCopias, lerIlegivel, lerNaoLidas, type CopiaLegivel } from '../../storage/lerCopias';
+import { lerBruto } from '../../storage/idb';
 import { migrar } from '../../storage/migracao';
 import { AvisoSalvar } from '../app/avisos';
 import { baixarCopia } from '../app/copia';
@@ -64,17 +64,17 @@ export function Dados() {
     };
   }, []);
   // O dado antigo que o app não leu: ainda na chave principal (cargaFalhou) ou já guardado à parte, depois de um salvar.
-  const [temIlegivel, setTemIlegivel] = useState(false);
+  const [naoLidos, setNaoLidos] = useState<unknown[]>([]);
   // As cópias automáticas (storage/copias.ts) e, se a versão de hoje já lê o dado antigo, ele também.
   const [copias, setCopias] = useState<CopiaLegivel[]>([]);
   const [relerCopias, setRelerCopias] = useState(0);
   useEffect(() => {
     let vivo = true;
-    void Promise.all([lerIlegivel(), lerCopias()])
-      .then(([bruto, lista]) => {
+    void Promise.all([lerIlegivel(), lerCopias(), lerNaoLidas()])
+      .then(([bruto, lista, naoLidas]) => {
         if (!vivo) return;
         const lido = bruto === undefined ? undefined : migrar(bruto);
-        setTemIlegivel(!!lido && !lido.ok);
+        setNaoLidos([...(lido && !lido.ok ? [bruto] : []), ...naoLidas]);
         setCopias(lido?.ok ? [{ em: RESERVA, motivo: 'ilegivel', estado: lido.estado }, ...lista] : lista);
       })
       .catch(() => undefined);
@@ -114,12 +114,14 @@ export function Dados() {
   const exportarNaoLido = async () => {
     setMsg('');
     try {
-      const bruto = cargaFalhou ? await lerBruto() : await lerIlegivel();
-      if (bruto === undefined) {
+      const guardado = cargaFalhou ? await lerBruto() : undefined;
+      const brutos = [...(guardado === undefined ? [] : [guardado]), ...naoLidos];
+      if (!brutos.length) {
         setErro('Não há dados antigos guardados neste aparelho.');
         return;
       }
-      baixarCopia(bruto, new Date(), false);
+      // um arquivo só, mesmo com mais de um dado: o celular pode barrar o segundo arquivo seguido
+      baixarCopia(brutos.length === 1 ? brutos[0] : brutos, new Date(), false);
       setErro('');
       setMsg('Arquivo exportado com os dados que o app não conseguiu ler. Guarde-o: ele tem seus dados de saúde.');
     } catch {
@@ -144,37 +146,42 @@ export function Dados() {
     else setErro(`Não foi possível importar. ${r.erro} Seus dados atuais não foram alterados.`);
   };
 
+  /** Troca os dados e deixa o "Desfazer" à mão. Se não der para guardar os de hoje, não troca nada e diz por quê. */
+  const trocar = async (novo: Estado, motivo?: 'programa') => {
+    if (!(await substituir(novo, motivo))) {
+      setErro('Não deu para guardar os dados de hoje antes da troca, e nada mudou. Exporte uma cópia, libere espaço no aparelho e tente de novo.');
+      return false;
+    }
+    setDesfazer({ estado, ultimaCopia });
+    setRelerCopias((n) => n + 1);
+    return true;
+  };
+
   /** Troca os dados pelos da cópia que a tela acabou de mostrar. */
-  const importar = (c: CopiaLida) => {
-    trocar(c.estado);
+  const importar = async (c: CopiaLida) => {
+    fecharTrazer();
+    if (!(await trocar(c.estado))) return;
     // o que está no aparelho agora é o que está nesta cópia: a data dela é a da última cópia (data no futuro não vale)
     if (c.feitaEm && Date.parse(c.feitaEm) <= Date.now()) gravarLocal(LOCAL.ultimaCopia, c.feitaEm);
     else apagarLocal(LOCAL.ultimaCopia);
     setUltimaCopia(lerLocal(LOCAL.ultimaCopia));
-    fecharTrazer();
     setMsg('Dados importados.');
   };
-
-  /** Troca os dados e deixa o "Desfazer" à mão. Devolve quando a gravação terminou. */
-  const trocar = (novo: Estado, soOPrograma = false) => {
-    setDesfazer({ estado, ultimaCopia });
-    return substituir(novo, soOPrograma).then(() => setRelerCopias((n) => n + 1));
-  };
-  const voltarAtras = () => {
-    if (!desfazer) return;
-    void substituir(desfazer.estado).then(() => setRelerCopias((n) => n + 1));
+  const voltarAtras = async () => {
+    setErro('');
+    if (!desfazer || !(await trocar(desfazer.estado))) return;
     if (desfazer.ultimaCopia) gravarLocal(LOCAL.ultimaCopia, desfazer.ultimaCopia);
     else apagarLocal(LOCAL.ultimaCopia);
     setUltimaCopia(desfazer.ultimaCopia);
     setDesfazer(null);
     setMsg('Tudo como estava antes.');
   };
-  const voltarA = (c: CopiaLegivel) => {
+  const voltarA = async (c: CopiaLegivel) => {
     const soPrograma = c.motivo === 'programa';
-    void trocar(soPrograma ? comProgramaDeAntes(estado, c.estado) : comCopiaDeAntes(estado, c, agoraIso()), soPrograma);
-    setFolha(null);
     setErro('');
-    setMsg(soPrograma ? 'Programa de antes de volta.' : 'Dados de volta.');
+    setFolha(null);
+    const ok = soPrograma ? await trocar(comProgramaDeAntes(estado, c.estado), 'programa') : await trocar(comCopiaDeAntes(estado, c, agoraIso()));
+    if (ok) setMsg(soPrograma ? 'Programa de antes de volta.' : 'Dados de volta.');
   };
 
   /** Fechar sem importar esquece o arquivo: a folha reabre vazia, e o erro dele não fica na página. */
@@ -229,7 +236,7 @@ export function Dados() {
             {erroCarga}
           </div>
         )}
-        {(cargaFalhou || temIlegivel) && (
+        {(cargaFalhou || naoLidos.length > 0) && (
           <div className="warnbox pilha" role="note">
             <p>Os dados que o app não conseguiu ler continuam guardados neste aparelho. Exporte-os para não perdê-los.</p>
             <button type="button" className="btn sec" onClick={() => void exportarNaoLido()}>
@@ -306,7 +313,7 @@ export function Dados() {
             </button>
           </div>
           {desfazer && !estado.sessaoAtual && (
-            <button type="button" className="link-botao desfazer-geracao" onClick={voltarAtras}>
+            <button type="button" className="link-botao desfazer-geracao" onClick={() => void voltarAtras()}>
               Desfazer a troca
             </button>
           )}
@@ -428,7 +435,7 @@ export function Dados() {
               className="btn"
               disabled={!copiaLida}
               aria-describedby={nomeArquivo ? undefined : 'falta-arquivo'}
-              onClick={() => copiaLida && importar(copiaLida)}
+              onClick={() => copiaLida && void importar(copiaLida)}
             >
               Importar dados
             </button>
@@ -439,7 +446,7 @@ export function Dados() {
             )}
           </Folha>
         )}
-        {folha === 'voltar' && <ComoEstava copias={copias} estado={estado} treinos={emTreinos} aoVoltar={voltarA} aoFechar={() => setFolha(null)} />}
+        {folha === 'voltar' && <ComoEstava copias={copias} estado={estado} treinos={emTreinos} aoVoltar={(c) => void voltarA(c)} aoFechar={() => setFolha(null)} />}
         {folha === 'foto' && fotoEm && (
           <Folha titulo="Foto do equipamento" aoFechar={() => setFolha(null)}>
             <p>

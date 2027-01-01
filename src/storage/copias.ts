@@ -14,11 +14,13 @@ export type Motivo = 'programa' | 'troca' | 'versao' | 'ilegivel';
 export type CopiaGuardada = { em: string; motivo: Motivo; estado: unknown };
 
 /** Guarda uma cópia. O código da lista vem à parte (limite de peso da 1ª tela); o service worker já o tem no aparelho. */
-export const guardarCopiaAntes = async (motivo: Motivo, estado: unknown, em: string): Promise<void> => (await import('./guardarCopia')).porNaLista({ em, motivo, estado });
+export const guardarCopiaAntes = async (motivo: Motivo, estado: unknown): Promise<void> =>
+  (await import('./guardarCopia')).porNaLista({ em: new Date().toISOString(), motivo, estado });
 
 export const apagarCopias = (): Promise<void> => del(CHAVE_COPIAS);
 
-const receita = (e: Estado) => JSON.stringify(e.programa?.programa.dias.map((d) => [d.id, d.exercicios.map((x) => [x.exId, x.series, x.reps, x.rir])]));
+/** Os exercícios, as séries e as repetições de cada dia: dois programas com a mesma receita são o mesmo para a pessoa. */
+export const receita = (e: Pick<Estado, 'programa'>) => JSON.stringify(e.programa?.programa.dias.map((d) => [d.id, d.exercicios.map((x) => [x.exId, x.series, x.reps, x.rir])]));
 
 /**
  * O que a gravação de `depois` por cima de `antes` tiraria da pessoa: treinos terminados ('troca') ou o programa

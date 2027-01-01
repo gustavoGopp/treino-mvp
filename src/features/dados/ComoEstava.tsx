@@ -42,7 +42,7 @@ export function ComoEstava({ copias, estado, treinos, aoVoltar, aoFechar }: { co
           );
         })}
       </ul>
-      {copias.some((c) => c.motivo !== 'programa') && <p className="ajuda">Os treinos feitos depois da cópia e as respostas de saúde de hoje ficam.</p>}
+      {copias.some((c) => c.motivo !== 'programa') && <p className="ajuda">Os treinos feitos depois da cópia ficam. Se as respostas de saúde não forem as mesmas, valem as mais cautelosas.</p>}
     </Folha>
   );
 }

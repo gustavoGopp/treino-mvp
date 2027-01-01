@@ -43,7 +43,7 @@ const NOME_DO_KIT: Record<string, string> = { casa: 'casa', condominio: 'condom√
 
 
 export function Programa() {
-  const { estado, atualizar, substituir } = useApp();
+  const { estado, atualizar } = useApp();
   const [aviso, setAviso] = useState('');
   // o cadastro de antes de gerar o programa de novo, para o "Desfazer" (ver `desfazerGeracao`)
   const [antesDeGerar, setAntesDeGerar] = useState<Estado | null>(null);
@@ -115,7 +115,7 @@ export function Programa() {
   // programa de antes fica em Ajustes, em "Voltar a como estava" (storage/copias.ts).
   const desfazerGeracao = () => {
     if (!antesDeGerar || estado.sessaoAtual) return;
-    void substituir(antesDeGerar, true);
+    atualizar(() => antesDeGerar);
     setAntesDeGerar(null);
     setDiaSel(0);
     setAviso('Programa de antes de volta.');

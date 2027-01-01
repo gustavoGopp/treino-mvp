@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { lerCopias } from '../../storage/lerCopias';
-import { lerIlegivel } from '../../storage/idb';
+import { lerCopias, lerIlegivel } from '../../storage/lerCopias';
 import { migrar } from '../../storage/migracao';
 
 /** Quem já treinou e vê as boas-vindas perdeu algo de vista: se há uma cópia automática com treinos, a tela diz onde ela está. */

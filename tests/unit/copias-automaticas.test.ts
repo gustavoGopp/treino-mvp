@@ -1,10 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const banco = vi.hoisted(() => ({ dados: new Map<string, unknown>(), cheio: false }));
+const banco = vi.hoisted(() => ({ dados: new Map<string, unknown>(), cabem: Infinity, estourado: false }));
 vi.mock('idb-keyval', () => {
   const copia = (v: unknown) => (v === undefined ? undefined : structuredClone(v));
   const set = async (k: string, v: unknown) => {
-    if (banco.cheio && (k === 'copias-antes' || banco.dados.has('copias-antes'))) throw new DOMException('cheio', 'QuotaExceededError');
+    if (banco.estourado && banco.dados.has(k)) throw new DOMException('cheio', 'QuotaExceededError');
+    // "cabem" é quantas cópias o aparelho aguenta: acima disso, só entra a gravação que as diminui
+    const ja = (banco.dados.get('copias-antes') as unknown[] | undefined)?.length ?? 0;
+    const ficam = k === 'copias-antes' ? (v as unknown[]).length : ja;
+    if (ficam > banco.cabem && !(k === 'copias-antes' && ficam < ja)) throw new DOMException('cheio', 'QuotaExceededError');
     banco.dados.set(k, copia(v));
   };
   return {
@@ -16,12 +20,13 @@ vi.mock('idb-keyval', () => {
 });
 
 import { gerarPrograma } from '../../src/domain/gerador';
+import { gerarDoEstado } from '../../src/features/app/estado';
 import { comCopiaDeAntes, comProgramaDeAntes, porQueNaoVoltarOPrograma } from '../../src/features/dados/voltar';
 import { oQueSePerde, type CopiaGuardada } from '../../src/storage/copias';
-import { comCopia, MAX_POR_MOTIVO } from '../../src/storage/guardarCopia';
+import { abrirEspaco, comCopia, MAX_POR_MOTIVO } from '../../src/storage/guardarCopia';
 import { VERSAO_ESTADO, type Estado } from '../../src/storage/esquema';
-import { anotarPendente, apagar, carregar, copiarSeSePerde, guardarIlegivel, salvar } from '../../src/storage/idb';
-import { lerCopias } from '../../src/storage/lerCopias';
+import { anotarPendente, apagar, carregar, guardarIlegivel, salvar } from '../../src/storage/idb';
+import { lerCopias, lerNaoLidas } from '../../src/storage/lerCopias';
 import { PERSONAS } from '../personas';
 
 // As cópias automáticas do aparelho e o "Voltar a como estava" (01/01/2027). Persona fictícia Ana.
@@ -51,7 +56,8 @@ const guardadas = () => (banco.dados.get('copias-antes') ?? []) as CopiaGuardada
 const local = new Map<string, string>();
 beforeEach(() => {
   banco.dados.clear();
-  banco.cheio = false;
+  banco.cabem = Infinity;
+  banco.estourado = false;
   local.clear();
   vi.stubGlobal('localStorage', { getItem: (k: string) => local.get(k) ?? null, setItem: (k: string, v: string) => void local.set(k, v), removeItem: (k: string) => void local.delete(k) });
 });
@@ -60,7 +66,7 @@ describe('a lista de cópias', () => {
   const c = (motivo: CopiaGuardada['motivo'], em: string, estado: unknown = em): CopiaGuardada => ({ motivo, em, estado });
   it('guarda 3 de cada motivo, da mais nova à mais velha, sem um motivo empurrar o outro', () => {
     let l: CopiaGuardada[] = [c('troca', '2026-12-01')];
-    for (let i = 1; i <= 5; i++) l = comCopia(l, c('programa', `2026-12-1${i}`));
+    for (let i = 1; i <= 5; i++) l = comCopia(l, c('programa', `2026-12-1${i}`, { programa: { programa: { dias: [{ id: `d${i}`, exercicios: [] }] } } }));
     expect(l.filter((x) => x.motivo === 'programa').map((x) => x.em)).toEqual(['2026-12-15', '2026-12-14', '2026-12-13']);
     expect(l.filter((x) => x.motivo === 'troca')).toHaveLength(1);
     expect(MAX_POR_MOTIVO).toBe(3);
@@ -71,6 +77,21 @@ describe('a lista de cópias', () => {
     expect(comCopia(v, c('versao', '2026-12-10T20:00', { versao: 10, x: 2 }))).toHaveLength(1);
     expect(comCopia(v, c('versao', '2026-12-10T20:00', { versao: 11 }))).toHaveLength(2);
     expect(comCopia(v, c('versao', '2026-12-11T08:00', { versao: 10, x: 2 }))).toHaveLength(2);
+  });
+});
+
+describe('o mesmo programa', () => {
+  it('alternar entre programas não gasta as vagas: o original fica', () => {
+    const original = ana(1);
+    const a = outroPrograma(original);
+    const b = outroPrograma(a);
+    let l: CopiaGuardada[] = [];
+    [original, b, a, { ...b, historico: [sessao(3)] }, { ...a, historico: [sessao(4)] }].forEach((estado, i) => (l = comCopia(l, { motivo: 'programa', em: `${i}`, estado })));
+    expect(l.map((x) => x.em)).toEqual(['4', '3', '0']);
+  });
+  it('o que acabou de ir inteiro para a lista não entra de novo só pelo programa', () => {
+    const l = comCopia([], { motivo: 'troca', em: '1', estado: ana(1) });
+    expect(comCopia(l, { motivo: 'programa', em: '2', estado: ana(1) })).toEqual(l);
   });
 });
 
@@ -108,14 +129,38 @@ describe('guardar antes', () => {
     await carregar();
     expect(guardadas()).toEqual([]);
   });
-  it('sem espaço: o app abre, e a gravação do treino ganha das cópias', async () => {
+  it('sem espaço: o app abre, e a gravação do treino ganha das cópias menos importantes', async () => {
     banco.dados.set('estado', ana(10));
-    banco.cheio = true;
+    banco.cabem = 0;
     expect((await carregar()).estado.historico).toHaveLength(1);
-    banco.dados.set('copias-antes', [{ em: 'x', motivo: 'troca', estado: 1 }]);
+    const c = (motivo: string, em: string) => ({ motivo, em, estado: em });
+    banco.dados.set('copias-antes', [c('troca', 't2'), c('programa', 'p1'), c('versao', 'v1'), c('ilegivel', 'i1'), c('troca', 't1')]);
+    banco.cabem = 2;
     await salvar(ana(10, 12));
     expect((banco.dados.get('estado') as Estado).historico).toHaveLength(2);
-    expect(banco.dados.has('copias-antes')).toBe(false);
+    expect(guardadas().map((x) => x.em)).toEqual(['t2', 'i1']);
+    // nada mais pode sair: a gravação é recusada, e a tela avisa
+    banco.cabem = 1;
+    await expect(salvar(ana(10, 12, 14))).rejects.toThrow('cheio');
+    expect(guardadas().map((x) => x.em)).toEqual(['t2', 'i1']);
+  });
+  it('com o espaço estourado, nem a lista menor entra por cima: ela é apagada e regravada sem a que saiu', async () => {
+    banco.dados.set('copias-antes', [{ motivo: 'troca', em: 't', estado: 1 }, { motivo: 'versao', em: 'v', estado: 1 }]);
+    banco.estourado = true;
+    expect(await abrirEspaco()).toBe(true);
+    expect(guardadas().map((x) => x.em)).toEqual(['t']);
+    expect(await abrirEspaco()).toBe(false);
+  });
+  it('outra aba gravou um treino que esta não viu: ele vai para as cópias antes de sumir', async () => {
+    banco.dados.set('estado', ana(10, 12));
+    await salvar(ana(10));
+    expect(guardadas()[0]).toMatchObject({ motivo: 'troca', estado: { historico: [{ id: 's10' }, { id: 's12' }] } });
+  });
+  it('diário com atualização no meio: o dado do formato antigo também é copiado', async () => {
+    banco.dados.set('estado', { ...ana(10), versao: 10 });
+    anotarPendente(ana(10, 12));
+    await carregar();
+    expect(guardadas().find((c) => c.motivo === 'versao')!.estado).toMatchObject({ versao: 10 });
   });
   it('a página que sai no meio da troca ainda guarda como estava', async () => {
     const e = ana(10);
@@ -137,11 +182,13 @@ describe('guardar antes', () => {
     await guardarIlegivel();
     expect(banco.dados.get('estado-ilegivel')).toEqual({ marca: 2 });
     expect(guardadas()[0]!.estado).toEqual({ marca: 1 });
+    expect(await lerNaoLidas()).toEqual([{ marca: 1 }]);
   });
   it('apagar tudo apaga também as cópias', async () => {
     const e = ana(10);
-    await copiarSeSePerde(e, outroPrograma(e));
     banco.dados.set('estado', e);
+    await salvar(outroPrograma(e));
+    expect(guardadas()).toHaveLength(1);
     banco.dados.set('estado-ilegivel', 1);
     await apagar();
     expect([...banco.dados.keys()]).toEqual([]);
@@ -179,14 +226,37 @@ describe('voltar', () => {
     expect(comCopiaDeAntes(ana(11, 12, 14), c, AGORA).historico.map((s) => s.id)).toEqual(['s10', 's12', 's14']);
     expect(comCopiaDeAntes(ana(9), { ...c, em: 'reserva', motivo: 'ilegivel' }, AGORA).historico.map((s) => s.id)).toEqual(['s9', 's10', 's12']);
   });
-  it('a resposta de saúde de hoje fica: com um "sim" novo, o programa da cópia não volta', () => {
-    const c = { em: '2026-12-13T00:00:00.000Z', motivo: 'versao' as const, estado: { ...ana(10), sessaoAtual: sessao(12) } };
-    const hoje = ana(10);
-    hoje.triagem = { ...hoje.triagem!, respostas: { ...hoje.triagem!.respostas, peito: true } };
-    const r = comCopiaDeAntes(hoje, c, AGORA);
-    expect(r.triagem).toEqual(hoje.triagem);
+  it('as respostas de saúde mais cautelosas valem, estejam hoje ou na cópia', () => {
+    const c = { em: '2026-12-13T00:00:00.000Z', motivo: 'troca' as const, estado: { ...ana(10), sessaoAtual: sessao(12) } };
+    const comPeito = ana(10);
+    comPeito.triagem = { ...comPeito.triagem!, respostas: { ...comPeito.triagem!.respostas, peito: true } };
+    const r = comCopiaDeAntes(comPeito, c, AGORA);
+    expect(r.triagem!.respostas.peito).toBe(true);
     expect(r.programa).toBeUndefined();
     expect(r.sessaoAtual).toBeUndefined();
+    // o "sim" estava na cópia, e o arquivo trazido depois dizia "não"
+    const r2 = comCopiaDeAntes(ana(10), { ...c, estado: comPeito }, AGORA);
+    expect(r2.triagem!.respostas.peito).toBe(true);
+    expect(r2.programa).toEqual(comPeito.programa); // pausado pela triagem, como estava na cópia
+  });
+  it('treino encerrado por alerta nunca sai, e o mesmo treino vale na forma mais nova', () => {
+    const alerta = { ...sessao(11), encerradaPorAlerta: true };
+    const c = { em: '2026-12-13T00:00:00.000Z', motivo: 'troca' as const, estado: ana(10, 12) };
+    expect(comCopiaDeAntes({ ...ana(), historico: [alerta] }, c, AGORA).historico).toContainEqual(alerta);
+    const reaberto = { ...sessao(12), fim: '2026-12-12T11:20:00.000Z', encerradaPorAlerta: true };
+    expect(comCopiaDeAntes({ ...ana(), historico: [reaberto] }, c, AGORA).historico.at(-1)).toEqual(reaberto);
+  });
+  it('a rotina volta com os dias e a divisão que montaram o programa, mesmo que a cópia já trouxesse os novos', () => {
+    for (const divisao of [undefined, ana().programa!.programa.divisaoId]) {
+      const cadastro = ana(10);
+      const rotina = { ...cadastro.rotina!, ...(divisao ? { divisao } : {}) };
+      const antes = { ...cadastro, rotina, programa: { programa: gerarDoEstado({ ...cadastro, rotina })!, geradoEm: AGORA } };
+      const dias = antes.rotina.diasSemana === 5 ? 4 : 5;
+      for (const nova of [{ diasSemana: dias }, { divisao: 'full-body' }, { diasSemana: dias, divisao: 'full-body' }] as Partial<NonNullable<Estado['rotina']>>[]) {
+        const copia = { ...antes, rotina: { ...antes.rotina, ...nova } };
+        expect(comProgramaDeAntes(copia, copia).rotina).toEqual(antes.rotina);
+      }
+    }
   });
   it('num app vazio, volta a cópia como era', () => {
     const e = ana(10);

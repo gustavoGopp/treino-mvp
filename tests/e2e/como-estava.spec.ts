@@ -101,3 +101,42 @@ test('apagar todos os dados apaga as cópias automáticas', async ({ page }) => 
   await expect(page.getByText('Dados apagados deste aparelho.')).toBeVisible();
   for (const chave of ['estado', 'estado-ilegivel', 'copias-antes']) expect(await guardado(page, chave)).toBeUndefined();
 });
+
+test('sem espaço para guardar os dados de hoje, trazer uma cópia não troca nada e diz por quê', async ({ page }) => {
+  await ana(page);
+  await comHistorico(page, [{ dia: 0, quando: '2026-10-27T13:00:00.000Z' }]);
+  const e = await guardado<Guardado>(page, 'estado');
+  await page.addInitScript(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (v: unknown, k?: IDBValidKey) {
+      if (k === 'copias-antes') throw new DOMException('cheio', 'QuotaExceededError');
+      return put.call(this, v, k);
+    };
+  });
+  await page.goto('/dados');
+  await page.getByRole('button', { name: 'Trazer uma cópia' }).click();
+  await folhaPronta(page);
+  const texto = JSON.stringify({ app: 'treino-mvp', exportadoEm: '2026-10-20T10:00:00.000Z', estado: { ...e, historico: [] } });
+  await page.getByLabel('Arquivo exportado pelo treino-mvp').setInputFiles({ name: 'c.json', mimeType: 'application/json', buffer: Buffer.from(texto) });
+  await page.getByRole('button', { name: 'Importar dados' }).click();
+  await expect(page.getByText(/Não deu para guardar os dados de hoje antes da troca/)).toBeVisible();
+  expect((await guardado<Guardado>(page, 'estado')).historico).toHaveLength(1);
+});
+
+test('apagar tudo logo depois de uma troca: a troca não traz nada de volta', async ({ page }) => {
+  await ana(page);
+  await mudarDiasEAtualizar(page);
+  const folha = await abrir(page);
+  await folha.getByRole('button', { name: 'Voltar a este programa' }).click();
+  await expect(page.getByRole('status')).toHaveText('Programa de antes de volta.');
+  // Os toques são dados de uma vez, sem esperar a troca terminar.
+  await page.evaluate(async () => {
+    const botao = (t: string) => Array.from(document.querySelectorAll('button')).find((b) => b.textContent?.trim() === t);
+    botao('Desfazer a troca')!.click();
+    botao('Apagar todos os dados')!.click();
+    while (!botao('Apagar tudo')) await new Promise((r) => requestAnimationFrame(r));
+    botao('Apagar tudo')!.click();
+  });
+  await expect(page.getByText('Dados apagados deste aparelho.')).toBeVisible();
+  for (const chave of ['estado', 'copias-antes']) expect(await guardado(page, chave)).toBeUndefined();
+});
