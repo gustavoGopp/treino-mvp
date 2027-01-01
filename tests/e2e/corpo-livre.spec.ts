@@ -1,5 +1,5 @@
 import { expect, test, type Page } from './base';
-import { marcarItem, minutosPorTreino, seguirDoDescanso, sobreOPrograma, triagemNenhuma } from './jornada';
+import { marcarItem, minutosPorTreino, seguirDoDescanso, sobreOPrograma, triagemNenhuma, verOTreino } from './jornada';
 
 // Sessão de equipamento mínimo: o caminho de quem não tem nada, do cadastro ao 1º treino. Persona fictícia Elisa
 // (tests/personas): iniciante, 3 dias de 30 min, sem prioridade, "Corpo livre" (nenhum equipamento).
@@ -33,7 +33,7 @@ test('Corpo livre: sem nada marcado, o programa sai só com o peso do corpo, diz
   await expect(page.getByText(/Sem equipamento: o programa usa o chão, uma parede e uma cadeira firme/)).toBeVisible();
   // lote 3 do redesign: o equipamento gera o programa (o "Tudo certo?" saiu)
   await page.getByRole('button', { name: 'Gerar meu programa' }).click();
-  await expect(page.getByRole('heading', { name: 'Seu treino', exact: true })).toBeVisible();
+  await verOTreino(page);
 
   // Sem nada para puxar, a divisão é de corpo todo, e o aviso diz o que falta, sem sugerir compra.
   for (const dia of ['Corpo todo A', 'Corpo todo B', 'Corpo todo C']) await expect(page.getByRole('tab', { name: dia, exact: true })).toBeVisible();

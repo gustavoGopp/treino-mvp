@@ -91,9 +91,8 @@ test('com um treino aberto, o programa não é gerado de novo: a mudança espera
   const titulo = page.locator('h1.titulo');
   await expect(titulo).toHaveText('Agachamento goblet com calcanhar elevado');
   await page.getByRole('link', { name: /Voltar ao início/ }).click();
-  await page.getByRole('navigation', { name: 'Seções' }).getByRole('link', { name: 'Meus dados' }).click();
-  await page.getByRole('link', { name: 'Algo a evitar' }).click();
-  await page.getByText('Exercícios a evitar', { exact: true }).click();
+  await page.getByRole('navigation', { name: 'Seções' }).getByRole('link', { name: 'Ajustes' }).click();
+  await page.getByRole('link', { name: 'O que evitar' }).click();
   await page.getByLabel('Agachamento goblet com calcanhar elevado', { exact: true }).check();
   await page.getByRole('button', { name: 'Salvar e gerar o programa' }).click();
   await expect(page.getByRole('heading', { name: 'Seu treino', exact: true })).toBeVisible();
@@ -201,7 +200,7 @@ test('a folha recebe as regras de .app, a de baixo fica inerte e o foco volta a 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await ana(page);
   // uma folha e outra por cima (o selo de uma regra). Sessão de textos (16/11/2026): os selos saíram da folha do
-  // exercício; a folha sobre folha que resta é a da privacidade em Meus dados ("o que sai daqui", com o selo da foto).
+  // exercício; a folha sobre folha que resta é a da privacidade em Ajustes ("o que sai daqui", com o selo da foto).
   await page.goto('/dados');
   await page.getByRole('button', { name: 'o que sai daqui' }).click();
   const deBaixo = page.getByRole('dialog').first();

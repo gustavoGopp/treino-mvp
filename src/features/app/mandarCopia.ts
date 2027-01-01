@@ -47,6 +47,6 @@ export async function guardarCopia(estado: unknown, agora = new Date()): Promise
 export const RESPOSTA_DA_COPIA: Record<DestinoDaCopia, string> = {
   mandada: 'Cópia mandada. Confira se ela chegou.',
   baixada: 'Arquivo exportado. Guarde-o num lugar seguro: ele tem seus dados de saúde.',
-  cancelada: 'A cópia não foi mandada. Em “Meus dados” dá para baixar o arquivo.',
+  cancelada: 'A cópia não foi mandada. Em “Ajustes” dá para baixar o arquivo.',
   aberta: '',
 };

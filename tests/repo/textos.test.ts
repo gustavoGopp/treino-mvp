@@ -28,17 +28,17 @@ describe('textos do app', () => {
 });
 
 // Auditoria de 12/11/2026: os termos mandavam a pessoa a "Exportar meus dados" e "Refazer a triagem e o perfil",
-// botões que não existem em Meus dados.
-describe('os termos citam só o que existe em Meus dados', () => {
-  it('cada caminho "Meus dados → X" dos termos é um título ou botão da tela Meus dados', () => {
+// botões que não existem em Ajustes.
+describe('os termos citam só o que existe em Ajustes', () => {
+  it('cada caminho "Ajustes → X" dos termos é um título ou botão da tela Ajustes', () => {
     const termos = readFileSync('src/features/termos/Termos.tsx', 'utf8');
     const dados = readFileSync('src/features/dados/Dados.tsx', 'utf8');
-    const linhas = termos.split('\n').filter((l) => l.includes('“Meus dados” →'));
+    const linhas = termos.split('\n').filter((l) => l.includes('“Ajustes” →'));
     expect(linhas.length).toBeGreaterThanOrEqual(4);
     for (const linha of linhas) {
       const citados = [...linha.slice(linha.indexOf('→')).matchAll(/“([^”]+)”/g)].map((m) => m[1]!);
       expect(citados.length, linha).toBeGreaterThan(0);
-      for (const nome of citados) expect(dados.includes(`titulo="${nome}"`) || dados.includes(`>\n          ${nome}\n`) || new RegExp(`>\\s*${nome}\\s*<`).test(dados), `"${nome}" não existe em Meus dados`).toBe(true);
+      for (const nome of citados) expect(dados.includes(`titulo="${nome}"`) || dados.includes(`valor="${nome}"`) || dados.includes(`>\n          ${nome}\n`) || new RegExp(`>\\s*${nome}\\s*<`).test(dados), `"${nome}" não existe em Ajustes`).toBe(true);
     }
   });
 });

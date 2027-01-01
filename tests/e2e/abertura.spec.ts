@@ -45,7 +45,7 @@ test('erro forçado numa tela: mostra a saída, exporta os dados dali, avisa o p
   await expect(page.getByRole('heading', { name: 'Seu treino', exact: true })).toBeVisible();
 });
 
-test('Meus dados: a última cópia, o armazenamento negado, os termos e o canal de problema', async ({ page }) => {
+test('Ajustes: a última cópia, o armazenamento negado, os termos e o canal de problema', async ({ page }) => {
   await ana(page);
   await page.goto('/dados');
   await expect(page.getByText('Última cópia: nenhuma cópia ainda')).toBeVisible();

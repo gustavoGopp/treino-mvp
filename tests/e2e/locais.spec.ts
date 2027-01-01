@@ -13,8 +13,8 @@ test('cadastra o 2º local, escolhe onde treinar hoje, vê a troca explicada e c
   await ana(page);
 
   // 1. Meus locais: o 1º local tem o nome neutro.
-  // lote 4 do redesign: o convite saiu do início; os locais ficam em Meus dados.
-  await page.getByRole('navigation', { name: 'Seções' }).getByRole('link', { name: 'Meus dados' }).click();
+  // lote 4 do redesign: o convite saiu do início; os locais ficam em Ajustes.
+  await page.getByRole('navigation', { name: 'Seções' }).getByRole('link', { name: 'Ajustes' }).click();
   await page.getByRole('link', { name: 'Meus locais' }).click();
   await expect(page.getByRole('heading', { name: 'Meus locais' })).toBeVisible();
   await expect(page.getByRole('list', { name: 'Locais' })).toContainText('Meu local');
@@ -32,10 +32,10 @@ test('cadastra o 2º local, escolhe onde treinar hoje, vê a troca explicada e c
   await expect(page.getByRole('list', { name: 'Locais' })).toContainText('Academia');
 
   // 3. Onde vou treinar hoje: um toque; a prévia mostra cada troca com o motivo.
-  // lote 5 do redesign: Locais tem a barra de baixo, com Meus dados aceso, e o voltar "Meus dados" no alto
+  // lote 5 do redesign: Locais tem a barra de baixo, com Ajustes aceso, e o voltar "Ajustes" no alto
   const nav = page.getByRole('navigation', { name: 'Seções' });
-  await expect(nav.getByRole('link', { name: 'Meus dados' })).toHaveAttribute('aria-current', 'page');
-  await expect(page.locator('header.top').getByRole('link', { name: 'Meus dados', exact: true })).toBeVisible();
+  await expect(nav.getByRole('link', { name: 'Ajustes' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('header.top').getByRole('link', { name: 'Ajustes', exact: true })).toBeVisible();
   await nav.getByRole('link', { name: 'Treino' }).click();
   const onde = page.getByRole('group', { name: 'Onde vou treinar hoje?' });
   await expect(onde.getByRole('button', { name: 'Meu local' })).toHaveAttribute('aria-pressed', 'true');

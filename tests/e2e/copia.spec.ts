@@ -28,7 +28,7 @@ const comCompartilhar = (page: Page, erro?: string) =>
 const copias = (page: Page) => page.evaluate(() => (window as unknown as { __copias: { nome: string; tipo: string; texto: string; chaves: string[] }[] }).__copias);
 const ultima = (page: Page) => page.evaluate(() => localStorage.getItem('treino-ultima-copia'));
 
-test('no fim do treino, manda a cópia pelo celular; ela volta em Meus dados, com a data e os treinos à vista', async ({ page }) => {
+test('no fim do treino, manda a cópia pelo celular; ela volta em Ajustes, com a data e os treinos à vista', async ({ page }) => {
   await comCompartilhar(page);
   await ana(page);
   await comHistorico(page, TREINOS);
@@ -154,7 +154,7 @@ test('o lembrete do início manda a cópia; quem desiste continua com os botões
   await lembrete(page).getByRole('button', { name: 'Agora não' }).click();
   await expect(lembrete(page)).toBeHidden();
   await page.reload();
-  await expect(page.getByRole('link', { name: 'Meus dados' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Ajustes' })).toBeVisible();
   await expect(lembrete(page)).toBeHidden();
 });
 
@@ -170,7 +170,7 @@ test.describe('sem o cache do app', () => {
     });
     await comHistorico(page, TRES);
     await expect.poll(() => barrados).toBeGreaterThan(0);
-    await expect(page.getByRole('link', { name: 'Meus dados' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Ajustes' })).toBeVisible();
     await expect(page.getByText('Algo deu errado')).toHaveCount(0);
   });
 });

@@ -10,7 +10,7 @@ import { Erros, Escolha, Marcar, Numero, Passo, Revelar, numeroOu } from '../app
 
 // Passo 4: dias por semana, minutos por sessão e grupos prioritários, uma pergunta por vez. A divisão (opcional) saiu
 // do cadastro na reformulação visual (design v2, item E): sem escolha, o gerador usa a recomendada; ela é escolhida
-// depois, em "Meus dados", que abre esta mesma tela com ?de=dados.
+// depois, em "Ajustes", que abre esta mesma tela com ?de=dados.
 const DIAS = [2, 3, 4, 5, 6] as const;
 /** Minutos por toque (R1); "outro" abre o campo numérico. Nada vem marcado. */
 export const MINUTOS = [30, 45, 60, 75, 90] as const;
@@ -30,12 +30,12 @@ export function Rotina() {
   const salva = estado.rotina;
   const [busca] = useSearchParams();
   const deDados = busca.get('de') === 'dados';
-  // "Objetivo", em Meus dados, abre esta tela já na pergunta do objetivo
-  const noObjetivo = useRef<HTMLDivElement>(null);
-  const focoNoObjetivo = deDados && busca.get('foco') === 'objetivo';
+  // cada bloco de Ajustes abre esta tela já na pergunta dele (?foco=minutos, objetivo ou divisao)
+  const formulario = useRef<HTMLFormElement>(null);
+  const foco = deDados ? busca.get('foco') : null;
   useEffect(() => {
-    if (focoNoObjetivo) noObjetivo.current?.scrollIntoView?.({ block: 'start' });
-  }, [focoNoObjetivo]);
+    if (foco) formulario.current?.querySelector(`[data-pergunta="${CSS.escape(foco)}"]`)?.scrollIntoView?.({ block: 'start' });
+  }, [foco]);
   const [dias, setDias] = useState<(typeof DIAS)[number] | undefined>(salva?.diasSemana);
   const [min, setMin] = useState(salva ? String(salva.minutosSessao) : '');
   // Um valor salvo fora dos botões abre em "Outro", com o número dele.
@@ -91,8 +91,8 @@ export function Rotina() {
   };
 
   return (
-    <Passo id="rotina" titulo="Rotina" deDados={deDados}>
-      <form onSubmit={enviar} noValidate className="form">
+    <Passo id="rotina" titulo="Rotina" deDados={deDados} tituloSoLeitor>
+      <form ref={formulario} onSubmit={enviar} noValidate className="form perguntas">
         {tentou && <Erros erros={erros} />}
         <Escolha
           nome="dias"
@@ -112,7 +112,7 @@ export function Rotina() {
           linha
         />
         {(dias || deDados) && (
-          <Revelar semRolar={deDados}>
+          <Revelar semRolar={deDados} pergunta="minutos">
             <Escolha
               nome="minutos"
               legenda="Quantos minutos por treino?"
@@ -126,7 +126,7 @@ export function Rotina() {
                     </>
                   ) as ReactNode,
                 })),
-                { id: 'outro' as OpcaoMinutos, texto: 'Outro' as ReactNode },
+                { id: 'outro' as OpcaoMinutos, texto: (<span className="palavra">Outro</span>) as ReactNode },
               ]}
               valor={opMin}
               aoMudar={escolherMin}
@@ -149,7 +149,7 @@ export function Rotina() {
           </Revelar>
         )}
         {((dias && opMin) || deDados) && (
-          <Revelar semRolar={deDados}>
+          <Revelar semRolar={deDados} pergunta="divisao">
             <fieldset className="campo">
               <legend>Priorizar algum grupo? (opcional)</legend>
               <p className="ajuda">
@@ -168,23 +168,6 @@ export function Rotina() {
                 </p>
               )}
             </fieldset>
-            {/* lote 3 do redesign: o objetivo saiu do cadastro ("ganhar músculo" é o padrão) e fica em Meus dados */}
-            {deDados && (
-            <div ref={noObjetivo} className="ancora-objetivo">
-            <Escolha
-              nome="objetivo"
-              legenda="O que você quer agora? (opcional)"
-              ajuda={
-                <>
-                  Sem escolha, o programa é para ganhar músculo.
-                </>
-              }
-              opcoes={OBJETIVOS_TEXTO}
-              valor={objetivo}
-              aoMudar={setObjetivo}
-            />
-            </div>
-            )}
           </Revelar>
         )}
         {deDados && dias && opcoesDivisao.length > 1 && (
@@ -217,6 +200,20 @@ export function Rotina() {
             )}
             <p className="ajuda">Os minutos de cada treino aparecem no programa, porque dependem do seu equipamento.</p>
           </fieldset>
+        )}
+        {/* lote 3 do redesign: o objetivo saiu do cadastro ("ganhar músculo" é o padrão) e fica em Ajustes; vem depois do
+            foco e da divisão, que o bloco "Divisão e foco" abre juntos */}
+        {deDados && (
+          <div data-pergunta="objetivo" className="ancora-objetivo">
+            <Escolha
+              nome="objetivo"
+              legenda="O que você quer agora? (opcional)"
+              ajuda="Sem escolha, o programa é para ganhar músculo."
+              opcoes={OBJETIVOS_TEXTO}
+              valor={objetivo}
+              aoMudar={setObjetivo}
+            />
+          </div>
         )}
         {((dias && opMin) || deDados) && (
           <div className="acao-fixa">

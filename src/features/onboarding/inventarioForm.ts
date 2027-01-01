@@ -373,3 +373,22 @@ export function aplicarAtalho(f: FormInventario, id: Atalho['id']): FormInventar
 export function inventarioDoKitPeloFormulario(id: Atalho['id']): Inventario | null {
   return deForm(aplicarAtalho(formVazio(), id)).inventario;
 }
+
+/** O detalhe do item em poucas palavras, no cartão dele ("2 a 40 kg"); sem resposta, "Detalhes". */
+export function resumoDoItem(f: FormInventario, id: ItemId): string {
+  const lista = (ps: number[]) => (ps.length ? `${ps.slice(0, 3).map(numeroBr).join(', ')}${ps.length > 3 ? ` e mais ${ps.length - 3}` : ''} kg` : '');
+  const forcas = (n: string) => (n ? `${n} ${n === '1' ? 'força' : 'forças'}` : '');
+  const n = f.multifuncional.estacoes.length;
+  const textos: Partial<Record<ItemId, string>> = {
+    halteres_fixos: f.halteres.min && f.halteres.max ? `${f.halteres.min.replace('.', ',')} a ${f.halteres.max.replace('.', ',')} kg` : '',
+    anilhas_e_manoplas: f.anilhas.manoplas ? `${f.anilhas.manoplas} ${f.anilhas.manoplas === '1' ? 'manopla' : 'manoplas'}` : '',
+    polia_simples: f.poliaSimples.altura ? NOME_ALTURA[f.poliaSimples.altura] : '',
+    banco_regulavel: f.bancoRegulavel.declina === undefined ? '' : f.bancoRegulavel.declina ? 'Declina' : 'Não declina',
+    elasticos: forcas(f.elasticos.intensidades),
+    mini_band: forcas(f.miniBand.intensidades),
+    multifuncional: n ? `${n} ${n === 1 ? 'estação' : 'estações'}` : '',
+    kettlebell: lista(f.kettlebell.pesos),
+    caneleiras: lista(f.caneleiras.pesos),
+  };
+  return textos[id] || 'Detalhes';
+}

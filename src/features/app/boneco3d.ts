@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 
 // A pessoa em 3D (01/01/2027; docs/animacao-3d.md) é o jeito padrão de mostrar o movimento. O desenho do motor (o
 // Boneco) fica como reserva, com as mesmas abas: aparelho sem placa de vídeo, navegador antigo, modo de economia de dados
-// ou arquivo que não baixou. Quem preferir o Boneco escolhe em "Meus dados" (EstiloBoneco.tsx). É uma preferência de tela
+// ou arquivo que não baixou. Quem preferir o Boneco escolhe em "Ajustes" (EstiloBoneco.tsx). É uma preferência de tela
 // deste aparelho: fica no localStorage, fora dos dados de treino, como o estilo do Boneco.
 const CHAVE = 'treino-mvp:boneco-3d';
 const ler = () => {

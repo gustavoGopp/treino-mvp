@@ -1,5 +1,5 @@
 // Conveniências do aparelho guardadas no localStorage, fora do estado versionado (src/storage/), como o convite da foto.
-// Nada daqui é dado de saúde. "Apagar tudo" em Meus dados apaga também estas chaves.
+// Nada daqui é dado de saúde. "Apagar tudo" em Ajustes apaga também estas chaves.
 
 export const LOCAL = {
   /** Código de convite da foto (M4). */

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { aplicarAtalho, CATEGORIAS, comSugestoes, deForm, formVazio, inventarioDoKitPeloFormulario, itensDaCategoria, paraForm, type FormInventario } from '../../src/features/onboarding/inventarioForm';
+import { aplicarAtalho, CATEGORIAS, comSugestoes, deForm, formVazio, inventarioDoKitPeloFormulario, itensDaCategoria, paraForm, resumoDoItem, type FormInventario } from '../../src/features/onboarding/inventarioForm';
 import { ATALHO, ATALHOS, inventarioDoKit, ITENS_DE_ANILHA, kitTipicoDe } from '../../src/domain/taxonomia/atalhos';
 import { gerarPrograma } from '../../src/domain/gerador';
 import { cargasHalter, comHalterMaisPesado, HALTER, inventarioSchema, ITEM_IDS, sanarInventario, type Inventario } from '../../src/domain/taxonomia/equipamentos';
@@ -374,5 +374,13 @@ describe('"Meus pesos são outros": o halter mais pesado corrige o kit típico',
   it('sem halteres fixos, ou com um peso que não é peso, nada muda', () => {
     expect(comHalterMaisPesado({ elasticos: { intensidades: 3 } }, 10)).toEqual({ elasticos: { intensidades: 3 } });
     for (const ruim of [0, -2, Number.NaN]) expect(comHalterMaisPesado(casa, ruim)).toBe(casa);
+  });
+});
+
+describe('o resumo do item marcado, no cartão do equipamento', () => {
+  it('diz a faixa dos halteres, e cai em "Detalhes" quando ainda não há o que dizer', () => {
+    const f = { ...formVazio(), marcados: ['halteres_fixos'] } as ReturnType<typeof formVazio>;
+    expect(resumoDoItem({ ...f, halteres: { ...f.halteres, min: '1', max: '12', passo: '1' } }, 'halteres_fixos')).toBe('1 a 12 kg');
+    expect(resumoDoItem(f, 'voador')).toBe('Detalhes');
   });
 });

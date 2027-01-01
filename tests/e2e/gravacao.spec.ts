@@ -22,7 +22,7 @@ test('o "sim" da triagem refeita fica guardado mesmo se a página recarrega no m
 });
 
 // Auditoria de 12/11/2026: quando o aparelho recusava a gravação (sem espaço, aba anônima), "Série N salva" seguia
-// aparecendo e o erro só era mostrado na boas-vindas e em Meus dados.
+// aparecendo e o erro só era mostrado na boas-vindas e em Ajustes.
 test('o erro ao salvar aparece no treino, no resumo e no programa, com o botão de exportar', async ({ page }) => {
   await page.addInitScript(() => {
     const put = IDBObjectStore.prototype.put;

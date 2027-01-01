@@ -6,7 +6,7 @@ import { definir3d, imagem3d, pode3d, use3d } from '../app/boneco3d';
 import type { Estilo } from '../app/estiloBoneco';
 import { Icone } from '../app/icones';
 
-// "Meus dados" → Estilo do Boneco: o cinza é o padrão e o cor de pele é a opção (decisão do Gustavo, 16/11/2026). Os
+// "Ajustes" → Estilo do Boneco: o cinza é o padrão e o cor de pele é a opção (decisão do Gustavo, 16/11/2026). Os
 // dois são o mesmo corpo do motor novo; muda a cor. O Boneco de antes, a Silhueta e o clássico saíram do app.
 // Sessão de textos (16/11/2026, decisões do Gustavo): a folha são os dois bonecos para tocar, cada um com um nome de
 // uma palavra embaixo ("Manequim" e "Pessoa"; a pesquisa 04 de docs/revisoes/textos/pesquisa dá imagem com nome como o

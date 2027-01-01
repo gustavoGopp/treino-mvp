@@ -96,16 +96,13 @@ test('as cores da tela: escuras por escolha, guardadas, e de volta às do celula
   const claro = await fundo();
   await page.goto('/dados');
   const escolher = async (nome: string) => {
-    await page.getByRole('button', { name: /^Cores da tela/ }).click();
-    await folhaPronta(page);
-    await page.getByRole('dialog', { name: 'Cores da tela' }).getByText(nome, { exact: true }).click();
+    await page.getByRole('radio', { name: nome, exact: true }).check();
   };
   await escolher('Escuras');
   await expect.poll(fundo).not.toBe(claro);
   await page.reload();
   expect(await fundo()).not.toBe(claro);
-  if (await page.getByRole('dialog').count()) await page.keyboard.press('Escape');
-  await escolher('Como no celular');
+  await escolher('Do celular');
   await expect.poll(fundo).toBe(claro);
 });
 

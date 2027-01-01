@@ -24,7 +24,7 @@ export function Termos() {
   const responsavel = RESPONSAVEL || 'quem te mandou o link do app';
   return (
     <div className="wrap app">
-      <Topo voltar={{ para: voltar, rotulo: estado.programa ? 'Meus dados' : 'Início' }} />
+      <Topo voltar={{ para: voltar, rotulo: estado.programa ? 'Ajustes' : 'Início' }} />
       <main className="conteudo termos">
         <Titulo>Termos de uso e privacidade</Titulo>
         {/* os termos são um documento para ler: os selos dele (a regra e a fonte de cada afirmação) continuam aqui */}
@@ -81,7 +81,7 @@ export function Termos() {
           <p>
             O navegador pode apagar os dados de um site: o Safari do iPhone, depois de 7 dias de uso do Safari sem abrir o app (quando o
             app não está instalado na tela de início); qualquer navegador, se faltar espaço. Por isso, exporte uma cópia de vez em quando
-            em “Meus dados”. <Selo id="dados.copia" /> O arquivo exportado tem os seus dados de saúde: guarde com cuidado e só mande a
+            em “Ajustes”. <Selo id="dados.copia" /> O arquivo exportado tem os seus dados de saúde: guarde com cuidado e só mande a
             alguém se quiser. A cópia só sai do aparelho quando você a manda, para onde você escolher. Quem mantém o app não a recebe.
           </p>
         </section>
@@ -90,7 +90,7 @@ export function Termos() {
           <section aria-labelledby="aviso-titulo" id="aviso">
             <h2 id="aviso-titulo">O aviso do fim do descanso</h2>
             <p>
-              O aviso é opcional e só existe se você tocar em “Avisar” e o celular der a permissão. Você pode desligar em “Meus dados”.{' '}
+              O aviso é opcional e só existe se você tocar em “Avisar” e o celular der a permissão. Você pode desligar em “Ajustes”.{' '}
               <Selo id="privacidade.aviso-descanso" />
             </p>
             <p>
@@ -118,7 +118,7 @@ export function Termos() {
             por dia. Eles não dizem quem você é.
           </p>
           <p>
-            A data da autorização fica só neste aparelho. Você pode retirá-la quando quiser, de graça, na tela da foto ou em “Meus dados”
+            A data da autorização fica só neste aparelho. Você pode retirá-la quando quiser, de graça, na tela da foto ou em “Ajustes”
             (LGPD, art. 8º, § 5º). As fotos já enviadas seguem o prazo de apagamento da Anthropic.
           </p>
         </section>
@@ -139,10 +139,10 @@ export function Termos() {
             retirar o consentimento. Como os dados ficam no seu aparelho, quase tudo você faz sozinho:
           </p>
           <ul className="lista">
-            <li>ver e levar os dados: “Meus dados” → “Guardar uma cópia”;</li>
-            <li>corrigir: “Meus dados” → “Refazer a triagem”, “Rotina e divisão”, “Objetivo”, “Algo a evitar” ou “Meus locais”;</li>
-            <li>apagar: “Meus dados” → “Apagar todos os dados”;</li>
-            <li>retirar a autorização da foto: “Meus dados” → “Foto do equipamento”.</li>
+            <li>ver e levar os dados: “Ajustes” → “Guardar uma cópia”;</li>
+            <li>corrigir: “Ajustes” → “Refazer as perguntas de saúde”, “Divisão e foco”, “Objetivo”, “O que evitar” ou “Meus locais”;</li>
+            <li>apagar: “Ajustes” → “Apagar todos os dados”;</li>
+            <li>retirar a autorização da foto: “Ajustes” → “Foto do equipamento”.</li>
           </ul>
           <p>
             Para o resto, ou para qualquer dúvida, fale com o contato acima; o pedido é atendido sem custo (art. 18, § 5º). Você também

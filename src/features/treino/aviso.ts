@@ -34,7 +34,7 @@ export function estadoDoAviso(): EstadoDoAviso {
   return escolha === 'sim' && Notification.permission === 'granted' ? 'ligado' : 'perguntar';
 }
 
-/** Dá para ligar o aviso neste aparelho (Meus dados oferece, mesmo depois de um "Agora não"): o navegador tem avisos e não os negou. */
+/** Dá para ligar o aviso neste aparelho (Ajustes oferece, mesmo depois de um "Agora não"): o navegador tem avisos e não os negou. */
 export function avisoDisponivel(): boolean {
   return !!AVISO_CHAVE && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && Notification.permission !== 'denied';
 }
@@ -66,12 +66,12 @@ export async function ligarAviso(): Promise<EstadoDoAviso> {
   }
 }
 
-/** "Agora não" e "Entendi": a pergunta não volta no descanso. Em Meus dados, o aviso continua podendo ser ligado. */
+/** "Agora não" e "Entendi": a pergunta não volta no descanso. Em Ajustes, o aviso continua podendo ser ligado. */
 export function recusarAviso(): void {
   gravarLocal(LOCAL.avisoDescanso, 'nao');
 }
 
-/** Meus dados, "Desligar": apaga o endereço de aviso deste aparelho. A pergunta volta no próximo descanso. */
+/** Ajustes, "Desligar": apaga o endereço de aviso deste aparelho. A pergunta volta no próximo descanso. */
 export async function desligarAviso(): Promise<void> {
   apagarLocal(LOCAL.avisoDescanso);
   assinatura = null;

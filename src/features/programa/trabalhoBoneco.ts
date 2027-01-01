@@ -43,7 +43,7 @@ export function animacao(animacaoId: string): Promise<Exercicio | undefined> {
   return carregados.get(animacaoId)!;
 }
 
-/** A animação que serve de prévia dos desenhos em "Meus dados". */
+/** A animação que serve de prévia dos desenhos em "Ajustes". */
 const DA_PREVIA = 'goblet';
 
 /** A resposta de um pedido da tela. */

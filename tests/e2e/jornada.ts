@@ -73,7 +73,7 @@ export async function ana(
   await minutosPorTreino(page, minutos);
   await page.getByLabel('Pernas', { exact: true }).check();
   await page.getByLabel('Glúteos', { exact: true }).check();
-  // A divisão saiu do cadastro (design v2, item E): é escolhida depois, em "Meus dados".
+  // A divisão saiu do cadastro (design v2, item E): é escolhida depois, em "Ajustes".
   await p();
   await page.getByRole('button', { name: 'Continuar' }).click();
 
@@ -89,14 +89,21 @@ export async function ana(
   await p();
   // lote 3 do redesign: o "Tudo certo?" saiu; o equipamento gera o programa
   await page.getByRole('button', { name: 'Gerar meu programa' }).click();
-  await expect(page.getByRole('heading', { name: 'Seu treino', exact: true })).toBeVisible();
+  await verOTreino(page);
   if (divisao) await escolherDivisao(page, divisao);
 }
 
-/** Escolhe a divisão em "Meus dados" → "Rotina e divisão" e aceita a versão nova do programa. */
+/** O fim do cadastro: "Seu treino está pronto", e dali o treino de hoje (visual novo, parte C). */
+export async function verOTreino(page: Page) {
+  await expect(page.getByRole('heading', { name: 'Seu treino está pronto' })).toBeVisible();
+  await page.getByRole('link', { name: 'Ver o treino de hoje' }).click();
+  await expect(page.getByRole('heading', { name: 'Seu treino', exact: true })).toBeVisible();
+}
+
+/** Escolhe a divisão em "Ajustes" → "Divisão e foco" e aceita a versão nova do programa. */
 export async function escolherDivisao(page: Page, divisao: string) {
   await page.goto('/dados');
-  await page.getByRole('link', { name: 'Rotina e divisão' }).click();
+  await page.getByRole('link', { name: 'Divisão e foco' }).click();
   await grupo(page, /Como prefere dividir/).getByLabel(divisao).check();
   await page.getByRole('button', { name: 'Salvar' }).click();
   await expect(page.getByRole('heading', { name: 'Seu treino', exact: true })).toBeVisible();
@@ -277,7 +284,9 @@ export async function marcarItem(page: Page, nome: string, marcado = true) {
   const caixa = page.locator('.grade-2').getByLabel(nome, { exact: true });
   const chips = page.getByRole('group', { name: 'Categorias' }).getByRole('button');
   for (let i = 0; i < (await chips.count()) && !(await caixa.count()); i++) await chips.nth(i).click();
-  await caixa.setChecked(marcado);
+  // em "Marcados" o item desmarcado some da grade: o toque, sem reler a caixa
+  if (marcado) await caixa.check();
+  else if (await caixa.isChecked()) await page.locator('.item-eq').filter({ has: page.getByLabel(nome, { exact: true }) }).click();
   const folha = page.getByRole('dialog', { name: nome });
   if (marcado && (await folha.count())) await folhaPronta(page);
   return folha;

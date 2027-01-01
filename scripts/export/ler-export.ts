@@ -1,4 +1,4 @@
-// Lê um export do app ("Meus dados" → "Guardar uma cópia") e imprime o que a frente D mediu no simulador, agora com
+// Lê um export do app ("Ajustes" → "Guardar uma cópia") e imprime o que a frente D mediu no simulador, agora com
 // o uso real: os tipos de sugestão, os "estagnados", as semanas leves e as calibrações longas (R5a; d-longo-prazo.md,
 // opção 1e). Nada sai do computador: o script só lê o arquivo e imprime números. Nunca versione um export real.
 //

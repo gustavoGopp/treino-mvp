@@ -1,7 +1,7 @@
 import { botaoEntendi, expect, test, tocarEmEntendi, type Page } from './base';
 import { criterios as osQuatro, semPassarDaMargem } from './criterios';
 import { pararNoSupino, supinoDoDiaSeguinte } from './apoio/parada';
-import { abrirExercicio, abrirGuiaCompleto, abrirTrocar, ana, detalhesDo, entenda, folhaPronta, listaDoTreino, marcarItem, pesoDaSerie, pesoSeFaltar, pronto, proximoExercicio, repsDaSerie, seguirDoDescanso, sobreOPrograma, terminarTreino, verAvisos } from './jornada';
+import { abrirExercicio, abrirGuiaCompleto, abrirTrocar, ana, detalhesDo, entenda, folhaPronta, listaDoTreino, marcarItem, pesoDaSerie, pesoSeFaltar, pronto, proximoExercicio, repsDaSerie, seguirDoDescanso, sobreOPrograma, terminarTreino, verAvisos, verOTreino } from './jornada';
 
 // Redesign (06/11/2026), lote 1: os 4 critérios (toque de 44 px, contraste, texto cortado e foco coberto) em todas as
 // telas, nos 7 cenários que o protótipo mediu (docs/revisoes/redesign/proposta.md, seção 13). Os cenários de 320 px,
@@ -113,7 +113,9 @@ const GRUPOS: Record<string, (page: Page) => Promise<void>> = {
     await criterios(page); // a folha da foto
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Gerar meu programa' }).click();
-    await expect(page.getByRole('heading', { name: 'Seu treino', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Seu treino está pronto' })).toBeVisible();
+    await criterios(page); // o fim do cadastro
+    await verOTreino(page);
     await criterios(page); // o programa recém-gerado
   },
   // lote 4
@@ -125,7 +127,7 @@ const GRUPOS: Record<string, (page: Page) => Promise<void>> = {
     await abrirExercicio(page, /./);
     await criterios(page); // a folha do exercício
     await page.keyboard.press('Escape');
-    // sessão de textos (16/11/2026): "Sobre o programa" saiu do início; a página "Entenda o treino" entra em Meus dados
+    // sessão de textos (16/11/2026): "Sobre o programa" saiu do início; a página "Entenda o treino" entra em Ajustes
     if (await page.locator('.aviso-linha').count()) {
       await verAvisos(page);
       await criterios(page); // a folha dos avisos
@@ -220,13 +222,19 @@ const GRUPOS: Record<string, (page: Page) => Promise<void>> = {
     await page.goto('/dados');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await criterios(page);
-    // lote 5: as folhas de Meus dados e o diálogo de apagar
-    for (const linha of ['Cores da tela', 'Estilo do Boneco', 'Guardar uma cópia', 'Trazer uma cópia', 'Apagar todos os dados']) {
+    // lote 5: as folhas de Ajustes e o diálogo de apagar
+    for (const linha of ['Guardar uma cópia', 'Trazer uma cópia', 'Apagar todos os dados']) {
       await page.getByRole('button', { name: linha }).click();
       await folhaPronta(page);
       await criterios(page);
       await page.keyboard.press('Escape');
     }
+    await page.goto('/comecar/restricoes');
+    await page.locator('.linha-evitar').first().click();
+    await page.locator('.chip-evitar').first().click();
+    await criterios(page); // o que evitar, com um aparelho e um exercício marcados
+    await page.goto('/comecar/rotina?de=dados');
+    await criterios(page); // a rotina aberta por Ajustes, com o objetivo e a divisão
     await page.goto('/locais');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await criterios(page);

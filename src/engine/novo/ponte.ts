@@ -132,7 +132,7 @@ export function miniaturaDoMotorNovo(ex: Exercicio, tema: TemaDaTela = 'claro', 
   return partes(svgDaCena(ex, f.instanteDaMiniatura, { corpo: CORPO, vista: v, boneco: desenhoDe(estilo), modo: 'mus', mini: true }, quadroDaVista(ex, v, true), tema));
 }
 
-/** A prévia de um desenho em "Meus dados": o exercício pedido (o agachamento goblet) de lado, no fundo do movimento, no modo Músculos. */
+/** A prévia de um desenho em "Ajustes": o exercício pedido (o agachamento goblet) de lado, no fundo do movimento, no modo Músculos. */
 export function previaDoMotorNovo(ex: Exercicio, estilo: string, tema: TemaDaTela = 'claro') {
   const f = fichaDoMotorNovo(ex);
   const v = ex.vistas[0]! as IdVista;

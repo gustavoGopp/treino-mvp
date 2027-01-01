@@ -122,13 +122,11 @@ test('se o sistema tira a placa de vídeo com o palco fora da tela, o 3D volta n
   expect(await pintados(page, '.palco-repouso')).toBeGreaterThan(100);
 });
 
-test('quem prefere o Boneco escolhe em "Meus dados", e pode voltar ao 3D', async ({ page }) => {
+test('quem prefere o Boneco escolhe em "Ajustes", e pode voltar ao 3D', async ({ page }) => {
   await ligar3d(page);
   await ana(page);
   await page.goto('/dados');
-  await page.getByRole('button', { name: 'Estilo do Boneco' }).click();
-  await folhaPronta(page);
-  const opcao = (name: string) => page.getByRole('dialog', { name: 'Estilo do Boneco' }).getByRole('radio', { name, exact: true });
+  const opcao = (name: string) => page.getByRole('radiogroup', { name: 'Estilo do Boneco' }).getByRole('radio', { name, exact: true });
   await expect(opcao('3D')).toBeChecked();
   await opcao('Manequim').check();
   await page.goto('/guia/goblet');

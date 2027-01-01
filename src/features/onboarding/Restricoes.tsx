@@ -1,12 +1,16 @@
 import { useMemo, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { BIBLIOTECA } from '../../domain/biblioteca';
-import { capacidades, ITENS, ITEM_IDS, type ItemId } from '../../domain/taxonomia/equipamentos';
+import { BIBLIOTECA, type Exercicio } from '../../domain/biblioteca';
+import { capacidades, ITEM_IDS, type ItemId } from '../../domain/taxonomia/equipamentos';
 import { inventarioDeTodos, primeiroPassoPendente } from '../../storage/esquema';
 import { agoraIso, comProgramaNovo, useApp } from '../app/estado';
-import { Marcar, Titulo, Topo } from '../app/ui';
+import { corDo, NOME_DA_COR } from '../app/cor';
+import { Icone } from '../app/icones';
+import { Titulo, Topo } from '../app/ui';
+import { MiniaturaAoChegar } from '../programa/MiniaturaDe';
+import { NOME_CURTO } from './inventarioForm';
 
-// "Algo a evitar" (lote 3 do redesign; pedido 5): saiu do cadastro e fica em Meus dados. Equipamentos que a pessoa tem
+// "O que evitar" (lote 3 do redesign; pedido 5): saiu do cadastro e fica em Ajustes. Equipamentos que a pessoa tem
 // mas prefere não usar e exercícios a evitar; ao salvar, o programa é gerado de novo. Sem nada aqui, vale "nada a evitar".
 
 export function Restricoes() {
@@ -38,38 +42,55 @@ export function Restricoes() {
     navigate('/programa');
   };
 
+  // primeiro o que está no programa de hoje, com o desenho; o resto do que dá para fazer com o equipamento fica fechado. O
+  // que já está marcado saiu do programa, então aparece junto com os do programa: é o que a pessoa veio conferir ou tirar.
+  const noPrograma = new Set([...(estado.programa?.programa.dias ?? []).flatMap((d) => d.exercicios.map((x) => x.exId)), ...(salva?.evitarExercicios ?? [])]);
+  const doPrograma = possiveis.filter((x) => noPrograma.has(x.id));
+  const outros = possiveis.filter((x) => !noPrograma.has(x.id));
+  const linha = (ex: Exercicio) => (
+    <li key={ex.id} data-cor={corDo(ex.id)}>
+      <label className="linha-evitar">
+        <MiniaturaAoChegar exId={ex.id} />
+        <span>
+          <b>{ex.nome}</b>
+          <small>{NOME_DA_COR[corDo(ex.id)]}</small>
+        </span>
+        <input type="checkbox" checked={evitarEx.includes(ex.id)} aria-label={ex.nome} onChange={(ev) => setEvitarEx((x) => (ev.target.checked ? [...x, ex.id] : x.filter((y) => y !== ex.id)))} />
+      </label>
+    </li>
+  );
+
   return (
     <div className="wrap app">
-      <Topo voltar={{ para: '/dados', rotulo: 'Meus dados' }} />
+      <Topo voltar={{ para: '/dados', rotulo: 'Ajustes' }} />
       <main className="conteudo">
-        <Titulo>Algo a evitar</Titulo>
+        <Titulo>O que evitar</Titulo>
+        <p className="ajuda">Toque no que você não quer no treino.</p>
         <form onSubmit={enviar} noValidate className="form">
           {meusItens.length > 0 && (
             <fieldset className="campo">
-              <legend>Equipamento que prefere não usar</legend>
-              <div className="opcoes">
+              <legend>Aparelhos</legend>
+              <div className="evitar-aparelhos">
                 {meusItens.map((id) => (
-                  <Marcar key={id} marcado={evitarEq.includes(id)} aoMudar={(v) => setEvitarEq((x) => (v ? [...x, id] : x.filter((y) => y !== id)))}>
-                    {ITENS[id].nome}
-                  </Marcar>
+                  <label key={id} className="chip-evitar">
+                    <input type="checkbox" checked={evitarEq.includes(id)} onChange={(ev) => setEvitarEq((x) => (ev.target.checked ? [...x, id] : x.filter((y) => y !== id)))} />
+                    <span>{NOME_CURTO[id]}</span>
+                    <Icone nome="x" />
+                  </label>
                 ))}
               </div>
             </fieldset>
           )}
-          <details className="campo dobra" open={evitarEx.length > 0}>
-            <summary>Exercícios a evitar</summary>
-            <div className="opcoes">
-              {possiveis.map((ex) => (
-                <Marcar
-                  key={ex.id}
-                  marcado={evitarEx.includes(ex.id)}
-                  aoMudar={(v) => setEvitarEx((x) => (v ? [...x, ex.id] : x.filter((y) => y !== ex.id)))}
-                >
-                  {ex.nome}
-                </Marcar>
-              ))}
-            </div>
-          </details>
+          <fieldset className="campo">
+            <legend>Exercícios</legend>
+            <ul className="lista-de-exercicios">{doPrograma.map(linha)}</ul>
+          </fieldset>
+          {outros.length > 0 && (
+            <details className="campo dobra evitar">
+              <summary>Outros exercícios</summary>
+              <ul className="lista-de-exercicios">{outros.map(linha)}</ul>
+            </details>
+          )}
           <div className="acao-fixa">
             <button type="submit" className="btn">
               Salvar e gerar o programa

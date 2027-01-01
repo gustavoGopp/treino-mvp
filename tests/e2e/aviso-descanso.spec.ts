@@ -84,7 +84,7 @@ test('"Agora não": o pedido some e não volta', async ({ page }) => {
   await expect(page.getByRole('region', { name: 'Descanso' })).toBeVisible();
   await expect(pedido(page)).toHaveCount(0);
   expect(pedidos).toEqual([]);
-  // quem disse "Agora não" ainda pode ligar depois, em Meus dados
+  // quem disse "Agora não" ainda pode ligar depois, em Ajustes
   await page.goto('/dados');
   await page.getByRole('button', { name: /Aviso do descanso.*Desligado/ }).click();
   await expect(page.getByRole('button', { name: 'Ligar o aviso' })).toBeVisible();
@@ -154,7 +154,7 @@ test.describe('com a permissão dada', () => {
     await expect.poll(() => pedidos.length).toBe(2);
     expect(pedidos[1]).toEqual({ acao: 'desmarcar', mensagem: 'msg_teste_0001' });
 
-    // Meus dados mostra o aviso ligado e deixa desligar
+    // Ajustes mostra o aviso ligado e deixa desligar
     await page.goto('/dados');
     await page.getByRole('button', { name: /Aviso do descanso.*Ligado/ }).click();
     await page.getByRole('button', { name: 'Desligar o aviso' }).click();

@@ -309,7 +309,7 @@ export function programaDe(e: Pick<Estado, 'programa' | 'triagem' | 'trocasSempr
 
 /**
  * Perfil completo para o gerador, ou null se ainda falta algum passo do onboarding. "Algo a evitar" é opcional (pedido 5
- * do redesign, lote 3): sem `restricoes`, as duas listas valem vazias; ele mudou para Meus dados.
+ * do redesign, lote 3): sem `restricoes`, as duas listas valem vazias; ele mudou para Ajustes.
  */
 export function perfilDe(e: Estado): Perfil | null {
   if (!e.triagem || !e.nivel || !e.rotina) return null;
@@ -354,7 +354,7 @@ export function passoCompleto(e: Estado, id: PassoId): boolean {
     case 'triagem':
       // M6 (pedido 11): no 1º cadastro, quem guardou as respostas e ainda espera a avaliação ("Vou procurar avaliação
       // e volto depois") volta para a tela da pausa, e não para as perguntas seguintes. Com o cadastro já feito, a
-      // pausa aparece na tela do programa ("Programa pausado"), que tem a saída para "Meus dados".
+      // pausa aparece na tela do programa ("Programa pausado"), que tem a saída para "Ajustes".
       return !!e.triagem && !(avaliarTriagem(e.triagem).bloqueado && !e.nivel);
     case 'nivel':
       return !!e.nivel;

@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { folhaPronta, escolherPeso, listaDoTreino, seguirDoDescanso, marcarItem, minutosPorTreino, pronto, terminarTreino, triagemNenhuma } from '../../../tests/e2e/jornada';
+import { folhaPronta, escolherPeso, listaDoTreino, seguirDoDescanso, marcarItem, minutosPorTreino, pronto, terminarTreino, triagemNenhuma, verOTreino } from '../../../tests/e2e/jornada';
 
 // Fotografa o app de hoje, tela por tela, com a persona fictícia Ana (tests/personas): iniciante, halteres fixos de 1 a
 // 12 kg e banco reto, 3 x 45 min, prioridade pernas e glúteos. Cada projeto do playwright.config.ts é um tamanho e um
@@ -154,7 +154,7 @@ test('o app de hoje, tela por tela, com a Ana', async ({ page }, info) => {
   await page.getByRole('button', { name: 'Gerar meu programa' }).click();
 
   // ---- início ----
-  await expect(page.getByRole('heading', { name: 'Seu treino', exact: true })).toBeVisible();
+  await verOTreino(page);
   await foto('06-inicio', { acao: /^Começar o treino/, inteira: true });
   await passo('início, folha do exercício', async () => {
     // sem o apoio dos testes (que abre os blocos para conferi-los): a foto é da folha como ela abre

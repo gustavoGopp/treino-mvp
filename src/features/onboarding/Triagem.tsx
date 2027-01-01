@@ -166,7 +166,7 @@ export function Triagem() {
             <li key={c}>{c}</li>
           ))}
         </ul>
-        <p className="ajuda">Depois, os cuidados ficam em “Entenda o treino”, em Meus dados.</p>
+        <p className="ajuda">Depois, os cuidados ficam em “Entenda o treino”, em Ajustes.</p>
         <button type="button" className="btn" onClick={seguirComCuidados}>
           Entendi, continuar
         </button>

@@ -132,7 +132,7 @@ export function FolhaDoPeso({ op, valor, aoMudar, aoFechar, pesosOutros }: { op:
         >
           Guardar
         </button>
-        <p className="ajuda">Para dizer peso por peso, ou mudar outro equipamento, use “Meus locais”, em Meus dados. Se o programa mudar por causa disso, ele avisa depois do treino.</p>
+        <p className="ajuda">Para dizer peso por peso, ou mudar outro equipamento, use “Meus locais”, em Ajustes. Se o programa mudar por causa disso, ele avisa depois do treino.</p>
       </FolhaDoTreino>
     );
   const pesos = pesosDaEstante(op, agora);

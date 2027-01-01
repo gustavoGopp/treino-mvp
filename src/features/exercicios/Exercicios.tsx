@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { BIBLIOTECA, type Exercicio } from '../../domain/biblioteca';
 import { NOME_MUSCULO_CURTO } from '../../domain/gerador';
@@ -8,7 +8,7 @@ import { useApp } from '../app/estado';
 import { Icone } from '../app/icones';
 import { focoInteiro, NavInferior, Titulo } from '../app/ui';
 import { linkDoGuiaSolto } from '../guia/link';
-import { MiniaturaDe } from '../programa/MiniaturaDe';
+import { MiniaturaAoChegar } from '../programa/MiniaturaDe';
 
 // A aba Exercícios (visual novo, parte B, 01/01/2027): todos os exercícios do app, com busca e grupo muscular. Serve para ver
 // como se faz; quem escolhe o treino continua sendo o gerador, e a troca fica na lista do treino.
@@ -25,19 +25,6 @@ const TODOS = BIBLIOTECA.map((e) => ({ e, cor: corDo(e.id), nome: normalizar(e.n
 
 /** Onde a pessoa estava na lista, para a volta do guia cair no mesmo lugar. Vale enquanto o app está aberto. */
 let lugar: { busca: string; cor: Cor | ''; y: number } = { busca: '', cor: '', y: 0 };
-
-/** A miniatura só quando a linha chega perto da tela: são 171, e cada uma é uma imagem ou um desenho do motor. */
-function MiniaturaAoChegar({ exId }: { exId: string }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [perto, setPerto] = useState(() => typeof IntersectionObserver === 'undefined');
-  useEffect(() => {
-    if (perto || !ref.current) return;
-    const o = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && setPerto(true), { rootMargin: '300px' });
-    o.observe(ref.current);
-    return () => o.disconnect();
-  }, [perto]);
-  return perto ? <MiniaturaDe exId={exId} /> : <div ref={ref} className="miniatura" aria-hidden="true" />;
-}
 
 export function Exercicios() {
   const { estado } = useApp();

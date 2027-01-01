@@ -1,7 +1,7 @@
 import { expect, test, type Page } from './base';
 import { semToquePequeno } from './toque';
 import { semContrasteBaixo } from './contraste';
-import { abrirGuiaCompleto, ana } from './jornada';
+import { abrirGuiaCompleto, ana, verOTreino } from './jornada';
 
 // Reformulação visual (design v2): em todas as telas do uso, nos dois temas, toda área de toque tem 44 px ou mais
 // (CLAUDE.md) e todo texto tem o contraste mínimo da WCAG. Antes, o teste de toque cobria só as telas do R2 e o treino;
@@ -67,7 +67,7 @@ for (const tema of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: 'Academia completa' }).click();
     await conferir(page); // equipamento
     await page.getByRole('button', { name: 'Gerar meu programa' }).click();
-    await expect(page.getByRole('heading', { name: 'Seu treino', exact: true })).toBeVisible();
+    await verOTreino(page);
     await conferir(page); // o programa recém-gerado
   });
 }

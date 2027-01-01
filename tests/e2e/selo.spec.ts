@@ -6,7 +6,7 @@ import { semToquePequeno } from './toque';
 // Redesign (06/11/2026): o selo de evidência abre de onde vem a regra: um toque abre uma folha com a regra, o que o
 // nível quer dizer e as fontes por extenso (src/conteudo/fontes.json).
 // Sessão de textos (16/11/2026, decisão do Gustavo): o selo e o "por quê?" saíram de todas as telas e só aparecem em
-// "Entenda o treino" (Meus dados). A folha do selo é modal: a página inteira fica inerte.
+// "Entenda o treino" (Ajustes). A folha do selo é modal: a página inteira fica inerte.
 test('o selo abre a regra, o significado e as fontes; o foco fica na folha e volta ao selo', async ({ page }) => {
   await ana(page);
   const sobre = await sobreOPrograma(page);

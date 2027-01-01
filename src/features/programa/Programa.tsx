@@ -79,7 +79,7 @@ export function Programa() {
   if (triagem.bloqueado || !salvo || semExercicio) {
     return (
       <div className="wrap app">
-        <Topo direita={<Link to="/dados">Meus dados</Link>} />
+        <Topo direita={<Link to="/dados">Ajustes</Link>} />
         <main className="conteudo">
         <AvisoSalvar />
           <Titulo>Programa pausado</Titulo>
@@ -562,7 +562,7 @@ export function Programa() {
         <AvisoInstalar />
 
         {/* o lembrete de cópia (dados.copia). Sessão de textos (16/11/2026): "Como ler o seu treino" e "Sobre o programa"
-            saíram daqui e moram em "Entenda o treino" (Meus dados) */}
+            saíram daqui e moram em "Entenda o treino" (Ajustes) */}
         {!estado.sessaoAtual && <LembreteCopia estado={estado} />}
 
 
