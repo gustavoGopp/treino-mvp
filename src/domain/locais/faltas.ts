@@ -22,10 +22,13 @@ export const so = (inv: Inventario, f: Falta): Inventario => {
   return (e ? { multifuncional: { [e]: true } } : { [f]: inv[f as ItemId] ?? COMPLETO[f as ItemId] }) as Inventario;
 };
 
-/** As capacidades que o local perde com o que foi marcado. */
+/**
+ * As capacidades que o local perde com o que foi marcado. O aparelho conta com tudo o que poderia ter (o voador que inverte),
+ * porque o treino trazido pode usar o que o cadastro não diz; menos a polia, em que a altura diz qual das duas falta.
+ */
 export function perdidasPor(inv: Inventario, faltam: readonly Falta[]): Set<Capacidade> {
   const ficam = capacidades(semFaltas(inv, faltam));
-  return new Set(faltam.flatMap((f) => [...capacidades(so(inv, f))]).filter((c) => !ficam.has(c)));
+  return new Set(faltam.flatMap((f) => [...capacidades(so(f === 'polia_simples' ? inv : {}, f))]).filter((c) => !ficam.has(c)));
 }
 
 /** O exercício sai deste local por causa do que foi marcado? O que já não era possível antes, por outro motivo, fica como está. */

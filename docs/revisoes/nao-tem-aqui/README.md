@@ -20,6 +20,9 @@ O botão fica na folha do exercício e em "Trocar", durante o treino. A pessoa v
 ## Medida
 Seis perfis inventados, academia completa, um aparelho por vez: 82 casos mudavam o treino, com 151 trocas, todas com substituto. Montar de novo tiraria também um exercício que não dependia do aparelho em 21 deles. No prédio típico, tirar os halteres deixa 16 vagas sem substituto.
 
+## Revisão por quem não escreveu
+Nenhum achado grave; quatro médios e cinco leves em 01/01/2027. Oito consertados, com teste nos de conta: um aparelho que a pessoa evita segurava o exercício que perdeu o dele; a folha dizia "continua" para o que tinha sido posto só hoje; a pergunta abria vazia num caso do treino trazido; a avaliação do treino trazido e os ajustes sugeriam o que falta; um segundo substituto entrava na mesma vaga; o "Desfazer" levava junto outras escolhas; e dois casos do multifuncional sem estação. O nono ficou: quando o substituto do dia já está na lista, o treino aberto usa outro, e a tela diz "só neste treino", o que é verdade.
+
 ## Limites conhecidos
 - Não foi testado num celular de verdade.
 - O substituto é o equivalente da vaga, sem repensar a semana: ele pode repetir um exercício de outro dia.

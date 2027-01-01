@@ -38,7 +38,7 @@ export function opcoesDeFalta(exId: string, inventario: Inventario, faltam: read
     if (daqui.length) for (const f of daqui) saida.set(f, nomeDaFalta(f));
     else {
       // nunca esteve no cadastro: o primeiro item que a daria, com o nome do que o exercício pede
-      const f = FALTAS.find((x) => !faltam.includes(x) && CAPACIDADES[c](so(inv, x)));
+      const f = FALTAS.find((x) => !faltam.includes(x) && CAPACIDADES[c](so(x === 'polia_simples' ? inv : {}, x)));
       if (f && !saida.has(f)) saida.set(f, NOME_CAPACIDADE[c].charAt(0).toUpperCase() + NOME_CAPACIDADE[c].slice(1));
     }
   }

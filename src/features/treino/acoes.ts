@@ -1,10 +1,11 @@
 import { diaNoLocal, type DiaNoLocal } from '../../domain/locais';
 import { dependeDoQueFalta, perdidasPor } from '../../domain/locais/faltas';
+import { semFaltas } from '../../domain/locais/sem-faltas';
 import { alertaPendente, hojeDaSessao, hojeNoPrograma, opcoesDeHoje, proximoDia, type Hoje, type OpcoesSugestao, type Sessao } from '../../domain/sessao';
 import { comAjustes, SEM_AJUSTES, type AjustesDeHoje } from '../../domain/sessao/ajustes';
 import type { Inventario } from '../../domain/taxonomia/equipamentos';
-import { maquinasAnotadas, sessaoEmQuilo } from '../../domain/sessao/quilo';
-import { inventarioReal, localDaSessao, localDoPrograma, localDoTreino, localPorId, perfilDe, programaDe, type Estado } from '../../storage/esquema';
+import { maquinasAnotadas } from '../../domain/sessao/quilo';
+import { inventarioReal, localDaSessao, localDoPrograma, localDoTreino, localPorId, perfilDe, programaDe, type Estado, type Local } from '../../storage/esquema';
 
 // Ações sobre o treino em andamento (estado → estado). Puras: quem chama passa a data de agora e o fuso do aparelho.
 
@@ -40,13 +41,17 @@ export function diaDoTreino(
   const faltam = local?.faltam ?? [];
   const noDoPrograma = local?.id === doPrograma?.id;
   if (!perfil || !local || (noDoPrograma && !faltam.length)) return { dia: base, trocas: [], avisos: [], noLocalDoPrograma: true };
-  const d = diaNoLocal(base, perfil, inventarioReal(local), noDoPrograma ? { sai: (id, f) => dependeDoQueFalta(id, local.inventario, faltam, f), perdidas: perdidasPor(local.inventario, faltam) } : undefined);
+  const cadastro = semEvitados(e, local);
+  const d = diaNoLocal(base, perfil, inventarioReal(local), noDoPrograma ? { sai: (id, f) => dependeDoQueFalta(id, cadastro, faltam, f), perdidas: perdidasPor(cadastro, faltam) } : undefined);
   if (!faltam.length || !e.sessaoAtual || e.sessaoAtual.id !== s.id) return { ...d, noLocalDoPrograma: false };
   // o treino aberto não perde a prescrição do que já tem série feita, mesmo que a vaga tenha ficado sem substituto
   const vagas = new Set(d.dia.exercicios.map((x) => x.noLugarDe ?? x.exId));
   const feitas = base.exercicios.filter((x) => !vagas.has(x.exId) && e.sessaoAtual!.exercicios.some((y) => (y.noLugarDe ?? y.exId) === x.exId));
   return { ...d, dia: { ...d.dia, exercicios: [...d.dia.exercicios, ...feitas] }, noLocalDoPrograma: false };
 }
+
+/** O cadastro do local sem o que a pessoa pediu para evitar: o aparelho evitado não segura um exercício que perdeu o dele. */
+export const semEvitados = (e: Estado, local: Local): Inventario => semFaltas(local.inventario, e.restricoes?.evitarEquipamentos);
 
 /** Inventário do local de um treino (o do programa, se a sessão não diz). */
 export const inventarioDoTreino = (e: Estado, s?: Pick<Sessao, 'localId'>): Inventario =>
@@ -121,11 +126,6 @@ export function trocarSempre(e: Estado, diaId: string, vaga: string, entra: stri
 /** "Voltar ao de antes", no programa: a vaga volta ao exercício do programa a partir do próximo treino. */
 export const voltarAoDoPrograma = (e: Estado, diaId: string, entra: string, agora: string): Estado =>
   comTrocas(e, (e.trocasSempre ?? []).map((t) => (t.diaId === diaId && t.entra === entra && !t.ate ? { ...t, ate: agora } : t)));
-/** As máquinas em que o número anotado já era quilo (versão 11): converte os treinos e não pergunta de novo. */
-export function responderMaquinas(e: Estado, eramQuilo: { exId: string; localId: string }[], agora: string): Estado {
-  const converter = (s: Sessao) => sessaoEmQuilo(s, eramQuilo, (x) => localDaSessao(e, x));
-  return { ...e, historico: e.historico.map(converter), ...(e.sessaoAtual ? { sessaoAtual: converter(e.sessaoAtual) } : {}), maquinasEmKgEm: agora };
-}
 /** O que perguntar: as máquinas anotadas pelo número da placa, enquanto a pessoa não respondeu. */
 export const maquinasAPerguntar = (e: Estado) =>
   e.maquinasEmKgEm ? [] : maquinasAnotadas([...e.historico, ...(e.sessaoAtual ? [e.sessaoAtual] : [])], (s) => localDaSessao(e, s));

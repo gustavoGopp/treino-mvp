@@ -4,7 +4,7 @@ import type { Falta } from '../../domain/locais/sem-faltas';
 import type { ExercicioNoLocal } from '../../domain/locais';
 import type { Sessao } from '../../domain/sessao';
 import { comFaltam, localDoPrograma, localPorId, type Estado } from '../../storage/esquema';
-import { diaDoTreino, hojeDoEstado } from './acoes';
+import { diaDoTreino, hojeDoEstado, semEvitados } from './acoes';
 import { alternativasDeHoje, ficaNaTroca } from './durante';
 
 // "Não tem nesta academia" (local.treino-do-dia): marca o que falta num local, acerta o treino aberto e conta o que mudou em
@@ -22,14 +22,16 @@ export function marcarFalta(e: Estado, localId: string, falta: Falta, fusoMin = 
   if (!s || (s.localId ?? localDoPrograma(e)?.id) !== localId) return novo;
   const dia = diaDoTreino(novo, s, fusoMin)?.dia;
   if (!dia) return novo;
-  const sai = (id: string) => dependeDoQueFalta(id, local.inventario, faltam);
+  const cadastro = semEvitados(e, local);
+  const sai = (id: string) => dependeDoQueFalta(id, cadastro, faltam);
   const naLista = new Set(s.exercicios.filter((x) => !sai(x.exId)).map((x) => x.exId));
-  const exercicios = s.exercicios.flatMap((feito): Sessao['exercicios'] => {
+  const exercicios = s.exercicios.flatMap((feito, i): Sessao['exercicios'] => {
     if (!sai(feito.exId) || feito.interrompido) return [feito];
     const fica = ficaNaTroca(feito);
     const x = dia.exercicios.find((y) => vagaDe(y) === vagaDe(feito));
+    const jaTemOutro = s.exercicios.some((y, k) => k > i && vagaDe(y) === vagaDe(feito));
     // o que já tem série fica como foi feito; só o exercício tocado ganha substituto para o que falta dele
-    if (fica && (feito.exId !== tocado || !x || feito.series.length >= x.series)) return [feito];
+    if (fica && (feito.exId !== tocado || jaTemOutro || !x || feito.series.length >= x.series)) return [feito];
     const entra = x && alternativasDeHoje(s, [x.exId, ...x.alternativas]).find((id) => !sai(id) && !naLista.has(id));
     if (!entra) return fica ? [feito] : [];
     naLista.add(entra);
@@ -64,4 +66,10 @@ export function mudancas(antes: Estado, depois: Estado, localId: string, agora: 
       return y?.exId === x.exId ? [] : [{ dia: d.nome, sai: POR_ID[x.exId]!.nome, ...(y ? { entra: y.nome } : {}) }];
     });
   });
+}
+
+/** O exercício tocado sai mesmo, no programa ou só no treino de hoje? (não, se dá para fazer com o que sobra) */
+export function saiDoTreino(e: Estado, localId: string, exId: string): boolean {
+  const local = localPorId(e, localId)!;
+  return dependeDoQueFalta(exId, semEvitados(e, local), local.faltam ?? []);
 }

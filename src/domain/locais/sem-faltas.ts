@@ -14,7 +14,12 @@ export function semFaltas(inv: Inventario, faltam: readonly Falta[] = []): Inven
   const fica = Object.fromEntries(Object.entries(inv).filter(([k]) => !faltam.includes(k as Falta))) as Inventario;
   const estacoes = faltam.flatMap((f) => estacaoDe(f) ?? []);
   if (!fica.multifuncional || !estacoes.length) return fica;
-  return { ...fica, multifuncional: { ...fica.multifuncional, ...Object.fromEntries(estacoes.map((e) => [e, false])) } };
+  const torre = { ...fica.multifuncional, ...Object.fromEntries(estacoes.map((e) => [e, false])) };
+  // sem nenhuma estação sobrando, a torre também não conta
+  if (ESTACOES_MULTIFUNCIONAL.some((e) => torre[e])) return { ...fica, multifuncional: torre };
+  const { multifuncional: _, ...resto } = fica;
+  void _;
+  return resto as Inventario;
 }
 
 /** O cadastro tem este item, ou esta estação? */

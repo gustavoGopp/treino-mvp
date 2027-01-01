@@ -7,7 +7,7 @@ import { numeroBr } from '../../domain/numero';
 import { PROGRESSAO, VOLUME, type Nivel } from '../../domain/regras';
 import { ajustesPara, aplicarAjustes, avaliarProprio, oQueSobra, semForaDeHoje, type Ajuste, type Sobra } from '../../domain/treino-proprio/ajustes';
 import { montarProprio, type DiaProprio } from '../../domain/treino-proprio/programa';
-import { inventarioPrincipal, perfilDe, type Estado } from '../../storage/esquema';
+import { inventarioReal, localPrincipal, perfilDe, type Estado } from '../../storage/esquema';
 import { Corpo } from '../acompanhamento/Corpo';
 import { corDo, DO_MUSCULO } from '../app/cor';
 import { agoraIso, comProgramaNovo, useApp } from '../app/estado';
@@ -47,7 +47,8 @@ export function Resultado({ treino }: { treino: { dias: DiaProprio[]; foraDaCont
   const navigate = useNavigate();
   const noCadastro = useNoCadastro();
   const perfil = useMemo(() => perfilDe(estado), [estado]);
-  const inventario = inventarioPrincipal(estado);
+  const principal = localPrincipal(estado);
+  const inventario = useMemo(() => principal && inventarioReal(principal), [principal]);
   const c = useMemo(() => {
     if (!perfil || !inventario) return null;
     const dias = semForaDeHoje(treino.dias, perfil, inventario);

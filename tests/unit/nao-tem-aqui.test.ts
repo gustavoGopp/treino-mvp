@@ -2,13 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { opcoesDeFalta } from '../../src/domain/locais/opcoes-de-falta';
 import { semFaltas } from '../../src/domain/locais/sem-faltas';
 import { comInventarioEditado, editarComFaltas } from '../../src/features/locais/editar';
+import { BIBLIOTECA } from '../../src/domain/biblioteca';
+import { dependeDoQueFalta } from '../../src/domain/locais/faltas';
 import { possivelNoLocal } from '../../src/domain/locais/base';
 import { inventarioDoKit } from '../../src/domain/taxonomia/atalhos';
 import { inventarioSchema, ITEM_IDS } from '../../src/domain/taxonomia/equipamentos';
 import { comProgramaNovo, gerarDoEstado, mesmoConteudo } from '../../src/features/app/estado';
 import { diaDoTreino, hojeDoEstado, iniciarSessao } from '../../src/features/treino/acoes';
 import { registrarSerie, trocarExercicio } from '../../src/features/treino/durante';
-import { desfazerFalta, marcarFalta, mudancas } from '../../src/features/treino/faltas';
+import { desfazerFalta, marcarFalta, mudancas, saiDoTreino } from '../../src/features/treino/faltas';
 import { estadoSchema, inventarioReal, programaDe, type Estado } from '../../src/storage/esquema';
 import { migrar } from '../../src/storage/migracao';
 import { ana, bruno, carla, diego, elisa, fabio } from '../personas';
@@ -48,7 +50,7 @@ describe('marcar o que não tem', () => {
           for (const [diaId, lista] of Object.entries(listaDe(d))) {
             expect(lista.filter((id) => !possivelNoLocal(id, real))).toEqual([]);
             expect(new Set(lista).size).toBe(lista.length);
-            expect(antes[diaId]!.filter((id) => possivelNoLocal(id, real) && !lista.includes(id))).toEqual([]);
+            expect(antes[diaId]!.filter((id) => possivelNoLocal(id, semFaltas(real, p.perfil.evitarEquipamentos)) && !lista.includes(id))).toEqual([]);
           }
         }
       }
@@ -129,6 +131,43 @@ describe('com o treino aberto', () => {
     const feito = d.sessaoAtual!.exercicios.find((x) => x.series.length)!;
     expect(feito).toEqual(e.sessaoAtual!.exercicios[k]);
     expect(diaDoTreino(d, d.sessaoAtual!)!.dia.exercicios.some((x) => (x.noLugarDe ?? x.exId) === (feito.noLugarDe ?? feito.exId))).toBe(true);
+  });
+});
+
+describe('achados da revisão (01/01/2027)', () => {
+  it('um aparelho que a pessoa pediu para evitar não segura o exercício que perdeu o dele', () => {
+    const e: Estado = comProgramaNovo({ ...estadoDe({ ...ana, inventario: academia }), restricoes: { evitarExercicios: [], evitarEquipamentos: ['banco_reto'] } }, dia(0));
+    const d = marcarFalta(e, 'local-1', 'banco_regulavel');
+    const pode = semFaltas(academia, ['banco_reto', 'banco_regulavel']);
+    for (const id of Object.values(listaDe(d)).flat()) expect(possivelNoLocal(id, pode), id).toBe(true);
+  });
+  it('a folha sabe que sai o que foi posto só hoje', () => {
+    const e = iniciarSessao(doBruno(), dia(1), 'superior-a');
+    const d = marcarFalta(trocarExercicio(e, 0, 'supino-maquina'), 'local-1', 'supino_maquina', 0, 'supino-maquina');
+    expect(saiDoTreino(d, 'local-1', 'supino-maquina')).toBe(true);
+    expect(d.sessaoAtual!.exercicios.map((x) => x.exId)).not.toContain('supino-maquina');
+  });
+  it('todo exercício que pede aparelho tem o que perguntar, e marcar qualquer opção única o tira', () => {
+    for (const ex of BIBLIOTECA)
+      for (const inv of [academia, predio, {}]) {
+        const opcoes = opcoesDeFalta(ex.id, inv);
+        expect(opcoes.length > 0, ex.id).toBe(opcoesDeFalta(ex.id, {}).length > 0);
+        if (opcoes.length === 1) expect(dependeDoQueFalta(ex.id, inv, [opcoes[0]!.falta]), ex.id).toBe(true);
+      }
+  });
+  it('não entra um segundo substituto na mesma vaga', () => {
+    let e = registrarSerie(iniciarSessao(doBruno(), dia(1), 'inferior-a'), 0, serieTipica('leg-press'));
+    e = trocarExercicio(e, 0, 'agachamento-smith');
+    const d = marcarFalta(e, 'local-1', 'leg_press', 0, 'leg-press');
+    expect(d.sessaoAtual).toEqual(e.sessaoAtual);
+  });
+  it('sem nenhuma estação sobrando, o multifuncional sai; salvar o local sem ele mantém as faltas', () => {
+    const antes = { multifuncional: { puxador: true, extensora: true, placas: 15 } };
+    const faltam = ['multifuncional:puxador', 'multifuncional:extensora'] as const;
+    expect(semFaltas(antes, faltam)).toEqual({});
+    const salvo = editarComFaltas({}, antes, faltam);
+    expect(salvo.faltam).toEqual(faltam);
+    expect(semFaltas(salvo.inventario, salvo.faltam)).toEqual({});
   });
 });
 

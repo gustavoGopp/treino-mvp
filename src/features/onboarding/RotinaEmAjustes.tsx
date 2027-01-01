@@ -3,7 +3,7 @@ import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { GRUPOS, metaMaxima, nadaParaPuxar, type Grupo, type Objetivo } from '../../domain/gerador';
 import { opcoesDeDivisao, type DivisaoId } from '../../domain/gerador/divisoes';
 import { exerciciosPorSessao } from '../../domain/regras';
-import { inventarioPrincipal, perfilDe, primeiroPassoPendente } from '../../storage/esquema';
+import { inventarioReal, localPrincipal, perfilDe, primeiroPassoPendente } from '../../storage/esquema';
 import { NOME_GRUPO, notaDoFoco } from '../../domain/gerador/opcoes';
 import { useApp } from '../app/estado';
 import { DIAS, MINUTOS, minutosValidos, type OpcaoMinutos } from './rotinaOpcoes';
@@ -56,7 +56,7 @@ export function RotinaEmAjustes() {
   // divisao.sem-puxar: sem nenhum exercício de puxar no equipamento, a recomendada é a de corpo todo, como no gerador.
   const semPuxar = useMemo(() => {
     const perfil = perfilDe(estado);
-    const inventario = inventarioPrincipal(estado);
+    const inventario = localPrincipal(estado) && inventarioReal(localPrincipal(estado));
     return !!perfil && !!inventario && nadaParaPuxar(perfil, inventario);
   }, [estado]);
   const opcoesDivisao = dias ? opcoesDeDivisao(dias, metaMaxima(estado.nivel?.escolhido ?? 'intermediario', prioOrdenadas), semPuxar) : [];

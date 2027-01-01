@@ -970,7 +970,7 @@ export function Treino() {
             exId={feito.exId}
             localId={localDaqui}
             aoFechar={() => setPainel('nenhum')}
-            aoAjustar={(antes, depois) => {
+            aoAjustar={(_voltar, antes, depois) => {
               const lista = depois.sessaoAtual!.exercicios;
               setAntesDaFalta({ antes, sessao: JSON.stringify(lista) });
               setTroca(null);

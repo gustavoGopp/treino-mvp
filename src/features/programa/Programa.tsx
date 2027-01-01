@@ -13,9 +13,9 @@ import { paradaAnterior, proximoDia, sugestaoDoExercicio, treinoFeito, ultimaSer
 import { comAjustes, parNaLista, SEM_AJUSTES, vagaDe, type AjustesDeHoje } from '../../domain/sessao/ajustes';
 import { corDo, useCorDaTela, useCorDoTopo, type Cor } from '../app/cor';
 import { esquecerAjustes, gravarAjustes, lerAjustes } from './ajustesDeHoje';
-import { inventarioPrincipal, localDoPrograma, localDoTreino, perfilDe, primeiroPassoPendente, programaDe, type Estado } from '../../storage/esquema';
+import { inventarioPrincipal, inventarioReal, localPrincipal, localDoPrograma, localDoTreino, perfilDe, primeiroPassoPendente, programaDe, type Estado } from '../../storage/esquema';
 import { kitTipicoDe } from '../../domain/taxonomia/atalhos';
-import { alternarPreferencia, confirmarAvaliacaoDoAlerta, maquinasAPerguntar, opcoesDaCarga, responderMaquinas, trocaEmVigor, trocarSempre, voltarAoDoPrograma, diaDoTreino, hojeDoEstado, iniciarSessao } from '../treino/acoes';
+import { alternarPreferencia, confirmarAvaliacaoDoAlerta, maquinasAPerguntar, opcoesDaCarga, trocaEmVigor, trocarSempre, voltarAoDoPrograma, diaDoTreino, hojeDoEstado, iniciarSessao } from '../treino/acoes';
 import { alertaPendente } from '../../domain/sessao';
 import { agoraIso, comProgramaNovo, fusoDoAparelho, mesmoConteudo, resultadoDoEstado, useApp } from '../app/estado';
 import { Icone } from '../app/icones';
@@ -54,7 +54,7 @@ export function Programa() {
   const { estado, atualizar } = useApp();
   const [aviso, setAviso] = useState('');
   // o cadastro de antes de gerar o programa de novo, para o "Desfazer" (ver `desfazerGeracao`)
-  const [antesDeGerar, setAntesDeGerar] = useState<Estado | null>(null);
+  const [antesDeGerar, setAntesDeGerar] = useState<{ voltar: (e: Estado) => Estado; falta?: true } | null>(null);
   const navigate = useNavigate();
   /** O exercício com a folha aberta, pela vaga do programa. */
   const [aberto, setAberto] = useState<string | null>(null);
@@ -74,7 +74,7 @@ export function Programa() {
   const [ondeAberto, setOndeAberto] = useState(false);
   const perfil = useMemo(() => perfilDe(estado), [estado]);
   const inventario = inventarioPrincipal(estado);
-  const opcoes = useMemo(() => (perfil && inventario && !estado.treinoProprio ? opcoesDeAjuste(perfil, inventario) : []), [perfil, inventario, estado.treinoProprio]);
+  const opcoes = useMemo(() => (perfil && inventario && !estado.treinoProprio ? opcoesDeAjuste(perfil, inventarioReal(localPrincipal(estado))) : []), [perfil, inventario, estado]);
   const gerado = useMemo(() => resultadoDoEstado(estado), [estado]);
   const atualizado = gerado?.status === 'ok' ? gerado.programa : null;
 
@@ -105,10 +105,10 @@ export function Programa() {
   // programa de antes fica em Ajustes, em "Voltar a como estava" (storage/copias.ts).
   const desfazerGeracao = () => {
     if (!antesDeGerar || estado.sessaoAtual) return;
-    atualizar(() => antesDeGerar);
+    atualizar(antesDeGerar.voltar);
     setAntesDeGerar(null);
-    setDiaSel(0);
-    setAviso('Programa de antes de volta.');
+    if (!antesDeGerar.falta) setDiaSel(0);
+    setAviso(antesDeGerar.falta ? 'Ajuste desfeito.' : 'Programa de antes de volta.');
   };
 
   const escolher = (o: Opcao, rotinaDe: (e: Estado) => NonNullable<Estado['rotina']>) => {
@@ -119,7 +119,7 @@ export function Programa() {
       setAviso('Programa mantido.');
       return;
     }
-    setAntesDeGerar(estado);
+    setAntesDeGerar({ voltar: () => estado });
     atualizar((s) =>
       regerar({
         ...s,
@@ -213,7 +213,7 @@ export function Programa() {
       acao: {
         rotulo: 'Atualizar',
         fazer: () => {
-          setAntesDeGerar(estado);
+          setAntesDeGerar({ voltar: () => estado });
           atualizar(regerar);
           const base = estado.locais?.find((l) => l.inventario === inventario);
           setAviso(base && base.id !== localDoPrograma(estado)?.id ? `Programa atualizado. Local: ${base.nome}.` : 'Programa atualizado com as regras novas.');
@@ -422,8 +422,8 @@ export function Programa() {
               maquinas={maquinas}
               nomeDoLocal={(id) => ((estado.locais?.length ?? 0) > 1 ? estado.locais?.find((l) => l.id === id)?.nome : undefined)}
               aoFechar={() => setDepois(true)}
-              aoSalvar={(eram) => {
-                atualizar((s) => responderMaquinas(s, eram, agoraIso()));
+              aoSalvar={(responder) => {
+                atualizar((s) => responder(s, agoraIso()));
                 setAviso('Pronto. Nas máquinas, o app agora usa quilos.');
               }}
             />
@@ -497,9 +497,9 @@ export function Programa() {
                 exId={falta}
                 localId={localHoje}
                 aoFechar={() => setFalta(null)}
-                aoAjustar={(antes) => {
+                aoAjustar={(voltar) => {
                   setFalta(null);
-                  setAntesDeGerar(antes);
+                  setAntesDeGerar({ voltar, falta: true });
                   setAviso('Treinos ajustados.');
                 }}
               />
