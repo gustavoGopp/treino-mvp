@@ -47,7 +47,10 @@ async function jsDaTela(page: Page, abrir: () => Promise<unknown>) {
 // 31/12/2026 (entrega de segurança): as regras novas levaram o pacote inicial a 163,9 kB, acima do limite. Em vez de subir o
 // limite, o cartão de texto dos exercícios sem animação, que nenhum dos 171 usa hoje, foi para um arquivo à parte
 // (features/programa/SemAnimacao.tsx): 159,3 kB o inicial, 238,4 o total, 275,4 o programa e 256,5 o guia.
-test('a boas-vindas espera só o pacote inicial, de menos de 163 kB comprimidos; o motor do Boneco chega depois, e o total fica abaixo de 242 kB', async ({ page }) => {
+// 01/01/2027 (a pessoa em 3D): estes testes medem o aparelho sem placa de vídeo, que continua com o desenho do motor e
+// paga só a escolha entre os dois. Medido: 242,1 kB o total e 262,1 o guia; o pacote inicial, 161,5. Os limites sobem de
+// 242 para 243 e de 260 para 264. O peso do 3D em si é medido em boneco-3d.spec.ts.
+test('a boas-vindas espera só o pacote inicial, de menos de 163 kB comprimidos; o motor do Boneco chega depois, e o total fica abaixo de 243 kB', async ({ page }) => {
   const { kB, arquivos } = await jsDaTela(page, () => page.goto('/'));
   const inicial = arquivos.filter((f) => /^assets\/index-/.test(f));
   expect(inicial, 'o pacote inicial é um arquivo só').toHaveLength(1);
@@ -55,7 +58,7 @@ test('a boas-vindas espera só o pacote inicial, de menos de 163 kB comprimidos;
   // o motor não entra no pacote inicial, e as outras telas e os textos do guia não vêm junto
   expect(readFileSync('dist/index.html', 'utf8')).not.toMatch(/boneco|ponte|movimento/);
   expect(arquivos.some((f) => /\/(Guia|Treino|Inventario|Dados|Programa)-/.test('/' + f)), arquivos.join(', ')).toBe(false);
-  expect(kB, `JS da boas-vindas: ${arquivos.join(', ')}`).toBeLessThan(242);
+  expect(kB, `JS da boas-vindas: ${arquivos.join(', ')}`).toBeLessThan(243);
 });
 
 test('no celular mais baixo (320 × 568) a boas-vindas não mostra o Boneco e não baixa o motor', async ({ page }) => {
@@ -91,9 +94,9 @@ test('quem volta: o programa baixa o pacote inicial e o motor das miniaturas, me
 
 // Pacote D4 (23/11/2026): o guia baixava o texto dos 171 exercícios ao abrir um (191 arquivos, 457,0 kB comprimidos,
 // medido no começo do pacote). Agora baixa o pacote inicial, a tela, o motor, o exercício aberto e o texto dele:
-// 253,7 kB em 21 arquivos, medido no agachamento goblet. Os limites (260 kB e 30 arquivos) deixam folga para um
+// 253,7 kB em 21 arquivos, medido no agachamento goblet (262,1 em 01/01/2027, com a escolha do 3D). Os limites (264 kB e 30 arquivos) deixam folga para um
 // exercício com mais peças, e nenhuma para a volta dos textos de todos.
-test('o guia baixa só o texto do exercício aberto: menos de 260 kB comprimidos, em até 30 arquivos', async ({ page }) => {
+test('o guia baixa só o texto do exercício aberto: menos de 264 kB comprimidos, em até 30 arquivos', async ({ page }) => {
   const { kB, arquivos } = await jsDaTela(page, () => page.goto('/guia/goblet'));
   await expect(page.getByRole('heading', { name: 'Agachamento goblet com calcanhar elevado' })).toBeVisible();
   // dos arquivos de texto (os que trazem "onde sentir"), só o do exercício aberto. O "schema" cita o campo para conferir o
@@ -102,5 +105,5 @@ test('o guia baixa só o texto do exercício aberto: menos de 260 kB comprimidos
   expect(textos, textos.join(', ')).toHaveLength(1);
   expect(textos[0]).toMatch(/^assets\/goblet-/);
   expect(arquivos.length, arquivos.join(', ')).toBeLessThanOrEqual(30);
-  expect(kB, `JS do guia: ${arquivos.join(', ')}`).toBeLessThan(260);
+  expect(kB, `JS do guia: ${arquivos.join(', ')}`).toBeLessThan(264);
 });
