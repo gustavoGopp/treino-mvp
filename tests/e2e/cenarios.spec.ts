@@ -116,6 +116,9 @@ const GRUPOS: Record<string, (page: Page) => Promise<void>> = {
     await expect(page.getByRole('heading', { name: /^Seu nível:/ })).toBeVisible();
     await criterios(page); // o nível, com o mais leve
     await page.getByRole('button', { name: 'Continuar' }).click();
+    await expect(page.getByRole('heading', { name: 'Você já tem um treino?' })).toBeVisible();
+    await criterios(page); // quem já treina pode trazer o treino que faz
+    await page.getByRole('button', { name: 'Não, monte um para mim' }).click();
     await rotina(page, '3', '50');
     for (const pergunta of [/Priorizar/, /Quantos minutos/, /Quantos dias/]) {
       await page.goBack();
