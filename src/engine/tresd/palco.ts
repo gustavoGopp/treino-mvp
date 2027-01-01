@@ -134,7 +134,8 @@ export class Palco {
     for (const n of ['pointerup', 'pointercancel']) this.tela.addEventListener(n, () => (this.dedo = null));
     this.ro = new ResizeObserver(() => (this.sujo = true));
     this.ro.observe(this.tela);
-    this.io = new IntersectionObserver(([e]) => (this.visivel = !!e?.isIntersecting));
+    // quando o celular engasga, "saiu" e "voltou" chegam juntos ao mudar de tela: vale o último, senão a pessoa fica parada
+    this.io = new IntersectionObserver((es) => (this.visivel = !!es.at(-1)?.isIntersecting));
     this.io.observe(this.tela);
   }
 

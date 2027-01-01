@@ -122,6 +122,25 @@ test('se o sistema tira a placa de vídeo com o palco fora da tela, o 3D volta n
   expect(await pintados(page, '.palco-repouso')).toBeGreaterThan(100);
 });
 
+// No GitHub, com a máquina lenta, "saiu da tela" e "voltou" chegavam juntos quando o palco mudava de lugar, e a pessoa ficava
+// parada para sempre (01/01/2027, PR 19). Aqui todo aviso do palco vem com um "saiu" antes.
+test('quando "saiu da tela" e "voltou" chegam juntos, a pessoa em 3D segue em movimento', async ({ page }) => {
+  await page.addInitScript(() => {
+    const Original = window.IntersectionObserver;
+    window.IntersectionObserver = class extends Original {
+      constructor(f: IntersectionObserverCallback, o?: IntersectionObserverInit) {
+        super((es, io) => f(es.flatMap((e) => (e.target.tagName === 'CANVAS' ? [{ ...e, target: e.target, isIntersecting: false }, e] : [e])), io), o);
+      }
+    };
+  });
+  await ligar3d(page);
+  await page.goto('/guia/goblet');
+  await expect(page.locator('.stage .palco3d[data-pronto]')).toBeVisible();
+  await page.getByRole('button', { name: 'Trajetória', exact: true }).click();
+  const graus = async () => parseInt((await page.locator('.angulo3d text').textContent()) || '0', 10);
+  await expect.poll(graus).toBeGreaterThan(60);
+});
+
 test('quem prefere o Boneco escolhe em "Ajustes", e pode voltar ao 3D', async ({ page }) => {
   await ligar3d(page);
   await ana(page);
