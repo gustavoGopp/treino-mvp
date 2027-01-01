@@ -424,7 +424,10 @@ export const esquecerPalco = () => (unico = undefined);
  * worker; o que foi baixado antes de ele assumir a página (a abertura, na 1ª visita) não passou por ele, e é pedido de novo.
  */
 export async function adiantar(ids: string[]) {
-  if (!navigator.serviceWorker?.controller) return;
+  const sw = navigator.serviceWorker;
+  if (!sw) return;
+  // na 1ª visita, quem começa o treino depressa chega aqui antes de ele assumir a página
+  if (!sw.controller) await new Promise((ok) => sw.addEventListener('controllerchange', ok, { once: true }));
   for (const url of [URL_GENTE, URL_MUSCULOS, ...ids.map((id) => DADOS[`./dados/${id}.bin`])])
     if (url && !(await caches.match(url))) await fetch(url).then((r) => r.arrayBuffer());
 }
