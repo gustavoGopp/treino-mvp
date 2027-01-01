@@ -83,7 +83,7 @@ function RotinaNoCadastro() {
       </Etapa>
     );
   return (
-    <Etapa id="rotina" n={3} titulo="Quantos dias por semana?" voltar={estado.nivel?.respostas.tempoContinuo === 'nunca' ? '/comecar/nivel?passo=nivel' : '/trazer?de=cadastro'}>
+    <Etapa id="rotina" n={3} titulo="Quantos dias por semana?" voltar={estado.nivel?.respostas.tempoContinuo === 'nunca' && !proprio ? '/comecar/nivel?passo=nivel' : '/trazer?de=cadastro'}>
       <Dias dias={dias} aoMudar={setDias} aoSeguir={() => abrir('minutos')} />
     </Etapa>
   );

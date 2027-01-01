@@ -24,8 +24,10 @@ export function Restricoes() {
   const meusItens = ITEM_IDS.filter((id) => inventario && id in inventario);
   const possiveis = useMemo(() => {
     const caps = capacidades(inventario ?? {});
-    return BIBLIOTECA.filter((e) => e.requer.some((g) => g.every((c) => caps.has(c)))).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
-  }, [inventario]);
+    // o treino que a pessoa trouxe pode ter um exercício que o equipamento cadastrado não diz
+    const dela = new Set(estado.treinoProprio?.dias.flatMap((d) => d.exercicios.map((x) => x.exId)));
+    return BIBLIOTECA.filter((e) => dela.has(e.id) || e.requer.some((g) => g.every((c) => caps.has(c)))).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  }, [inventario, estado.treinoProprio]);
 
   const pendente = primeiroPassoPendente(estado);
   if (pendente) return <Navigate to={pendente.rota} replace />;

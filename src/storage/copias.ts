@@ -24,12 +24,13 @@ export const receita = (e: Pick<Estado, 'programa'>) => JSON.stringify(e.program
 
 /**
  * O que a gravação de `depois` por cima de `antes` tiraria da pessoa: treinos terminados ('troca') ou o programa
- * ('programa'); null se nada se perde. Reabrir o último treino não conta: ele passa a ser o treino aberto.
+ * ou o treino que ela trouxe ('programa'); null se nada se perde. Reabrir o último treino não conta: ele passa a ser o treino aberto.
  */
 export function oQueSePerde(antes: Estado, depois: Estado): 'troca' | 'programa' | null {
   if (antes.historico !== depois.historico) {
     const ficam = new Set([...depois.historico.map((s) => s.id), depois.sessaoAtual?.id]);
     if (antes.historico.some((s) => !ficam.has(s.id))) return 'troca';
   }
+  if (antes.treinoProprio && !depois.treinoProprio) return 'programa';
   return antes.programa && antes.programa !== depois.programa && receita(antes) !== receita(depois) ? 'programa' : null;
 }

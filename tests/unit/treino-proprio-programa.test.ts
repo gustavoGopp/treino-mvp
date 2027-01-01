@@ -4,9 +4,12 @@ import { avaliarProprio, oQueSobra, semForaDeHoje } from '../../src/domain/trein
 import { montarProprio, MEU_TREINO, type DiaProprio } from '../../src/domain/treino-proprio/programa';
 import { comProgramaNovo, mesmoConteudo, resultadoDoEstado } from '../../src/features/app/estado';
 import { semanaDoEstado } from '../../src/features/acompanhamento/acoes';
+import { comCopiaDeAntes } from '../../src/features/dados/voltar';
+import { treinosDaSemana } from '../../src/features/trazer/dias';
+import { oQueSePerde } from '../../src/storage/copias';
 import { LOCAL } from '../../src/features/app/local';
 import { comProgramaDeAntes } from '../../src/features/dados/voltar';
-import { comTreinoProprio, contarDoTexto, gravarRascunho, lerRascunho, novoDiaId, rascunhoDoEstado, semTreinoProprio, treinoDoRascunho } from '../../src/features/trazer/rascunho';
+import { comTreinoProprio, contarDoTexto, gravarRascunho, lerRascunho, novoDiaId, rascunhoDe, rascunhoDoEstado, baseDe, semTreinoProprio, treinoDoRascunho } from '../../src/features/trazer/rascunho';
 import { trocarSempre } from '../../src/features/treino/acoes';
 import { exportarJson, importarJson } from '../../src/storage/arquivo';
 import { programaDe, VERSAO_ESTADO, type Estado } from '../../src/storage/esquema';
@@ -55,6 +58,32 @@ describe('montarProprio', () => {
     expect(p.avisos[0]!.texto).toContain('no joelho (7 hoje)');
     expect(semForaDeHoje([A, B], joelho, ana.inventario).map((d) => d.id)).toEqual(['meu-1']);
     expect(montarProprio([B], joelho, ana.inventario)).toMatchObject({ status: 'sem-exercicio', aviso: { regraId: 'seguranca.dor.programa' } });
+  });
+
+  it('dor de 0 a 5 deixa o exercício, com o lembrete de parar se passar de 5', () => {
+    const p = montar([A], { ...perfil, triagem: { ...perfil.triagem, dores: [{ articulacao: 'ombro' as const, nota: 4 }] } });
+    const textos = p.dias[0]!.exercicios[0]!.porque.filter((q) => q.regraId === 'seguranca.dor.programa').map((q) => q.texto);
+    expect(textos).toEqual([expect.stringContaining('se doer acima de 5')]);
+    expect(textos[0]).not.toContain('equivalente'); // ninguém procurou outro: o treino é dela
+  });
+
+  it('o iniciante que parou 2 semanas volta com a reserva a mais na 1ª sessão', () => {
+    expect(montar([A], { ...perfil, nivel: 'iniciante', semanasParado: 2 }).fases.map((f) => f.regraId)).toEqual(['readaptacao.gatilho']);
+    expect(montar([A], { ...perfil, nivel: 'iniciante' }).fases).toEqual([]);
+  });
+
+  it('o aparelho evitado tira o exercício que depende dele; o que o equipamento nunca teve fica', () => {
+    const r = montarProprio([A, B], { ...perfil, evitarEquipamentos: ['leg_press'] }, { ...ana.inventario, leg_press: {} });
+    expect(r).toMatchObject({ status: 'ok', programa: { avisos: [{ texto: expect.stringContaining('leg press') }] } });
+    if (r.status === 'ok') expect(r.programa.dias.map((d) => d.nome)).not.toContain('Inferior');
+    expect(montarProprio([B], perfil, { halteres: undefined } as never)).toMatchObject({ status: 'ok' });
+  });
+
+  it('"ficar mais forte" muda só o exercício em que ela não disse as repetições', () => {
+    const [a, b] = montar([A, B], { ...perfil, nivel: 'intermediario', objetivo: 'forca' }).dias;
+    expect(a!.exercicios[0]!.reps).toEqual([8, 10]);
+    expect(b!.exercicios[0]!.reps).toEqual([5, 8]);
+    expect(montar([B], { ...perfil, nivel: 'iniciante', objetivo: 'forca' }).dias[0]!.exercicios[0]!.reps).not.toEqual([5, 8]);
   });
 
   it('o que a pessoa pediu para evitar sai com aviso; a triagem que bloqueia continua bloqueando', () => {
@@ -119,6 +148,47 @@ describe('o treino da pessoa nos dados guardados (versão 12)', () => {
     if (r.ok) expect(r.estado.treinoProprio).toMatchObject({ dias: [{ exercicios: A.exercicios }], foraDaConta: ['pullover', 'nao-existe'] });
   });
 
+  it('repetição zero não deixa os dados ilegíveis', () => {
+    for (const texto of ['supino reto com barra 4x0', 'supino reto com barra 3x10-0', 'supino reto com barra 12/10/8/0']) {
+      const t = treinoDoRascunho(contarDoTexto(texto));
+      expect(t.dias[0]!.exercicios[0]!.reps?.[0] ?? 1).toBeGreaterThan(0);
+      expect(migrar(JSON.parse(JSON.stringify(comTreinoProprio(base, t.dias, [], dia(0)))))).toMatchObject({ ok: true });
+    }
+    expect(treinoDoRascunho({ texto: '', lido: '', dias: [{ ...B, exercicios: [{ exId: 'leg-press', dito: '', series: 3, supos: false, reps: [0, 10] }] }] }).dias[0]!.exercicios[0]).toEqual({ exId: 'leg-press', series: 3 });
+  });
+
+  it('tirar o treino que ela trouxe guarda cópia, mesmo com o programa igual', () => {
+    expect(oQueSePerde(proprio, semTreinoProprio(proprio))).toBe('programa');
+    expect(oQueSePerde(proprio, proprio)).toBeNull();
+  });
+
+  it('voltar a um programa de 1 ou 7 treinos sem a origem dele deixa os dados legíveis', () => {
+    for (const vezes of [1, 7]) {
+      const solto = { ...semTreinoProprio(comProgramaNovo(comTreinoProprio(base, [{ ...A, vezes }], [], dia(0)), dia(0))) };
+      const volta = comProgramaDeAntes(base, solto);
+      expect(volta.programa!.programa.dias).toHaveLength(vezes);
+      expect(migrar(JSON.parse(JSON.stringify(volta)))).toMatchObject({ ok: true });
+    }
+  });
+
+  it('voltar a cópia inteira traz o treino dela', () => {
+    expect(comCopiaDeAntes(base, { em: dia(1), motivo: 'troca', estado: proprio } as never, dia(2)).treinoProprio).toEqual(proprio.treinoProprio);
+  });
+
+  it('1 ou 7 treinos por semana contam como são, fora dos 2 a 6 da rotina', () => {
+    expect(treinosDaSemana(comTreinoProprio(base, [{ ...A, vezes: 7 }], [], dia(0)))).toBe(7);
+    expect(treinosDaSemana(base)).toBe(base.rotina!.diasSemana);
+  });
+
+  it('a troca "sempre" só no "Superior 2" vira um treino à parte, e o "Superior 1" fica', () => {
+    const r = rascunhoDoEstado(trocarSempre(proprio, 'meu-1.2', 'supino-barra', 'supino-reto', dia(1)))!;
+    expect(r.dias.map((d) => [d.id, d.nome, d.vezes, d.exercicios[0]!.exId])).toEqual([
+      ['meu-1', 'Superior', 1, 'supino-barra'],
+      ['meu-3', 'Superior 2', 1, 'supino-reto'],
+      ['meu-2', 'Inferior', 1, 'leg-press'],
+    ]);
+  });
+
   it('a troca "sempre" entra no treino quando a pessoa vai mudá-lo, e sai da lista de trocas', () => {
     const outro = programaDe(proprio)!.dias[1]!.exercicios[0]!.alternativas[0]!;
     const comTroca = trocarSempre(proprio, 'meu-2.1', 'leg-press', outro, dia(1));
@@ -145,6 +215,19 @@ describe('o rascunho', () => {
     expect(t.dias[0]!.exercicios).toEqual([{ exId: 'supino-barra', series: 6, reps: [10, 10] }]);
     expect(t.foraDaConta).toEqual(['pullover']);
     expect(novoDiaId(r.dias)).toBe('meu-3');
+  });
+
+  it('o rascunho de antes de uma mudança no treino guardado não vale mais; o texto sem conferir fica', () => {
+    const proprio = comProgramaNovo(comTreinoProprio(estadoDe(ana), [A, B], [], dia(0)), dia(0));
+    const meu = { ...rascunhoDoEstado(proprio)!, base: baseDe(proprio) };
+    gravarRascunho({ ...meu, dias: meu.dias.slice(0, 1) });
+    expect(rascunhoDe(proprio).dias).toHaveLength(1);
+    const trocado = trocarSempre(proprio, 'meu-2.1', 'leg-press', 'hack', dia(1));
+    expect(rascunhoDe(trocado).dias.map((d) => d.exercicios[0]!.exId)).toEqual(['supino-barra', 'hack']);
+    gravarRascunho({ ...meu, texto: 'agachamento 3x10' });
+    expect(rascunhoDe(trocado)).toMatchObject({ texto: 'agachamento 3x10', lido: '' });
+    delete guardado[LOCAL.trazer];
+    expect(rascunhoDe(estadoDe(ana)).dias).toEqual([]);
   });
 
   it('volta do aparelho como estava; um id que saiu da biblioteca volta como não reconhecido, e lixo é ignorado', () => {

@@ -1,9 +1,10 @@
 import { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { POR_ID } from '../../domain/biblioteca';
+import { avaliarTriagem } from '../../domain/triagem';
 import { primeiroPassoPendente } from '../../storage/esquema';
 import { corDo } from '../app/cor';
-import { agoraIso, useApp } from '../app/estado';
+import { agoraIso, comProgramaNovo, useApp } from '../app/estado';
 import { Icone } from '../app/icones';
 import { Cena } from '../onboarding/Cena';
 import { Continuar, Etapa, Linhas, useSubtela } from '../onboarding/Etapa';
@@ -11,7 +12,7 @@ import { MiniaturaAoChegar } from '../programa/MiniaturaDe';
 import { treinosPorSemana } from './dias';
 import { EscolherExercicio } from './EscolherExercicio';
 import { Moldura, useNoCadastro } from './Moldura';
-import { comTreinoProprio, contarDoTexto, esquecerRascunho, gravarRascunho, lerRascunho, novoDiaId, rascunhoDoEstado, semTreinoProprio, treinoDoRascunho, VAZIO, type DiaContado, type Rascunho } from './rascunho';
+import { baseDe, comTreinoProprio, contarDoTexto, esquecerRascunho, gravarRascunho, novoDiaId, rascunhoDe, semTreinoProprio, treinoDoRascunho, type DiaContado, type Rascunho } from './rascunho';
 
 // "Trazer o meu treino" (desenho aprovado pelo Gustavo em 01/01/2027; docs/revisoes/trazer-o-meu-treino): a pessoa conta o
 // treino que já faz, escrevendo, colando ou falando pelo teclado, confere o que o app entendeu e vê como ele está.
@@ -22,14 +23,15 @@ const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um :
 type Exercicio = DiaContado['exercicios'][number];
 
 export function Trazer() {
-  const { estado, atualizar } = useApp();
+  const { estado, atualizar, substituir } = useApp();
   const navigate = useNavigate();
   const [tela, abrir] = useSubtela();
   const noCadastro = useNoCadastro();
-  const [r, setR] = useState<Rascunho>(() => lerRascunho() ?? rascunhoDoEstado(estado) ?? VAZIO);
+  const [r, setR] = useState<Rascunho>(() => rascunhoDe(estado));
   /** O exercício sendo escolhido: a posição no dia, ou o fim dele. */
   const [alvo, setAlvo] = useState<{ dia: string; i?: number } | null>(null);
   const de = noCadastro ? '&de=cadastro' : '';
+  const [erro, setErro] = useState('');
   const mudar = (novo: Rascunho) => {
     gravarRascunho(novo);
     setR(novo);
@@ -40,10 +42,13 @@ export function Trazer() {
 
   const pendente = primeiroPassoPendente(estado);
   if (!noCadastro && pendente) return <Navigate to={pendente.rota} replace />;
+  // com a saúde pausando o programa, não há treino para avaliar: a tela do programa diz o porquê e o que fazer
+  if (estado.triagem && avaliarTriagem(estado.triagem).bloqueado) return <Navigate to="/programa" replace />;
   const treino = treinoDoRascunho(r);
 
   if (tela === 'resultado') {
     if (!treino.dias.length) return <Navigate to={`/trazer?passo=contar${de}`} replace />;
+    if (treinosPorSemana(treino.dias) > 7) return <Navigate to={`/trazer?passo=conferir${de}`} replace />;
     return (
       <Suspense fallback={<div className="wrap app" aria-busy="true" />}>
         <Resultado treino={treino} />
@@ -64,7 +69,7 @@ export function Trazer() {
             abrir('conferir');
           }}
           aoSeguir={() => {
-            if (r.texto !== r.lido || !r.dias.length) mudar(contarDoTexto(r.texto));
+            if (r.texto !== r.lido || !r.dias.length) mudar({ ...contarDoTexto(r.texto), ...(r.base ? { base: r.base } : {}) });
             abrir('conferir');
           }}
         />
@@ -128,13 +133,23 @@ export function Trazer() {
           </button>
         )}
         {!treino.dias.length && <p className="ajuda">Falta pelo menos um exercício.</p>}
+        {total > 7 && (
+          <p className="ajuda" role="status">
+            São {total} treinos por semana, e o app vai até 7. Diminua as vezes ou tire um treino.
+          </p>
+        )}
         <Continuar
-          desligado={!treino.dias.length}
+          desligado={!treino.dias.length || total > 7}
           aoTocar={() => {
             // o que a pessoa não respondeu fica com o exercício mais comum, que é o que a linha mostra
-            mudar({ ...r, dias: r.dias.map((d) => ({ ...d, exercicios: d.exercicios.map(({ duvida: _, ...e }) => (void _, e)) })) });
-            if (!noCadastro) return abrir('resultado');
-            atualizar((s) => comTreinoProprio(s, treino.dias, treino.foraDaConta, agoraIso()));
+            const certo = { ...r, dias: r.dias.map((d) => ({ ...d, exercicios: d.exercicios.map(({ duvida: _, ...e }) => (void _, e)) })) };
+            if (!noCadastro) {
+              mudar(certo);
+              return abrir('resultado');
+            }
+            const novo = comTreinoProprio(estado, treino.dias, treino.foraDaConta, agoraIso());
+            atualizar(() => novo);
+            mudar({ ...certo, base: baseDe(novo) });
             navigate('/comecar/rotina?passo=minutos');
           }}
         >
@@ -178,11 +193,22 @@ export function Trazer() {
         valor={undefined}
         aoEscolher={(v) => {
           if (v === 'sim') return abrir('contar');
-          esquecerRascunho();
-          if (estado.treinoProprio) atualizar(semTreinoProprio);
-          navigate('/comecar/rotina');
+          void (async () => {
+            if (estado.treinoProprio) {
+              if (estado.sessaoAtual) return setErro('Termine o treino em andamento para trocar o programa.');
+              // o treino dela sai junto com a entrada do novo, e a cópia de antes leva os dois
+              if (!(await substituir(comProgramaNovo(semTreinoProprio(estado), agoraIso(), true), 'programa'))) return setErro('Não consegui guardar uma cópia do seu treino, e por isso nada mudou. Libere espaço no aparelho e tente de novo.');
+            }
+            esquecerRascunho();
+            navigate('/comecar/rotina');
+          })();
         }}
       />
+      {erro && (
+        <div className="caixa-erro" role="alert">
+          {erro}
+        </div>
+      )}
     </Etapa>
   );
 }

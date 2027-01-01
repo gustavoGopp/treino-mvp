@@ -14,6 +14,8 @@ export type Rascunho = {
   dias: DiaContado[];
   /** O que já estava fora da conta num treino guardado. */
   fora?: string[];
+  /** O treino guardado quando o rascunho foi feito: se ele mudou depois (troca "sempre", voltar, importar), vale o guardado. */
+  base?: string;
 };
 export const VAZIO: Rascunho = { texto: '', lido: '', dias: [] };
 
@@ -30,15 +32,40 @@ export function lerRascunho(): Rascunho | null {
 export const gravarRascunho = (r: Rascunho) => gravarLocal(LOCAL.trazer, JSON.stringify(r));
 export const esquecerRascunho = () => apagarLocal(LOCAL.trazer);
 
-/** O treino guardado, pronto para mudar; a troca "sempre" que a pessoa fez num exercício já vem no lugar dele. */
+/**
+ * O treino guardado, pronto para mudar; a troca "sempre" que a pessoa fez num exercício já vem no lugar dele. Se ela trocou
+ * só numa das vezes da semana ("Superior 2"), essa vez vira um treino à parte.
+ */
 export function rascunhoDoEstado(e: Estado): Rascunho | null {
   if (!e.treinoProprio) return null;
-  const troca = (diaId: string, exId: string) => e.trocasSempre?.find((t) => !t.ate && t.sai === exId && t.diaId.startsWith(`${diaId}.`))?.entra ?? exId;
+  const troca = (diaId: string, exId: string) => e.trocasSempre?.find((t) => !t.ate && t.sai === exId && t.diaId === diaId)?.entra ?? exId;
+  const dias = [...e.treinoProprio.dias] as DiaContado[];
+  const prontos = e.treinoProprio.dias.flatMap((d) => {
+    const iguais: DiaContado[] = [];
+    for (let n = 1; n <= d.vezes; n++) {
+      const exercicios = d.exercicios.map((x) => ({ ...x, exId: troca(`${d.id}.${n}`, x.exId), dito: '', supos: false }));
+      const igual = iguais.find((x) => x.exercicios.every((y, i) => y.exId === exercicios[i]!.exId));
+      if (igual) igual.vezes++;
+      else {
+        iguais.push({ id: n === 1 ? d.id : novoDiaId(dias), nome: n === 1 ? d.nome : `${d.nome.slice(0, 57)} ${n}`, vezes: 1, exercicios });
+        if (n > 1) dias.push(iguais.at(-1)!);
+      }
+    }
+    return iguais;
+  });
   return {
     ...VAZIO,
-    dias: e.treinoProprio.dias.map((d) => ({ ...d, exercicios: d.exercicios.map((x) => ({ ...x, exId: troca(d.id, x.exId), dito: '', supos: false })) })),
+    dias: prontos,
     ...(e.treinoProprio.foraDaConta ? { fora: e.treinoProprio.foraDaConta } : {}),
   };
+}
+
+export const baseDe = (e: Estado) => JSON.stringify(rascunhoDoEstado(e)?.dias ?? []);
+/** O rascunho, se ainda é do treino guardado; senão, o guardado, com o texto que ela escreveu e ainda não conferiu. */
+export function rascunhoDe(e: Estado): Rascunho {
+  const r = lerRascunho();
+  const base = baseDe(e);
+  return r && (r.base ?? '[]') === base ? r : { ...VAZIO, ...rascunhoDoEstado(e), base, texto: r && r.texto !== r.lido ? r.texto : '' };
 }
 
 /** O próximo id livre ("meu-3"). */
@@ -61,7 +88,7 @@ export function treinoDoRascunho(r: Rascunho): { dias: DiaProprio[]; foraDaConta
       if (!exId) continue;
       const igual = exercicios.find((x) => x.exId === exId);
       if (igual) igual.series = Math.min(12, igual.series + series);
-      else exercicios.push({ exId, series: Math.min(12, Math.max(1, series)), ...(reps ? { reps } : {}) });
+      else exercicios.push({ exId, series: Math.min(12, Math.max(1, series)), ...(reps && reps[0] > 0 ? { reps } : {}) });
     }
     return exercicios.length ? [{ id: d.id, nome: d.nome.trim().slice(0, 60) || 'Treino', vezes: Math.min(7, d.vezes), exercicios }] : [];
   });

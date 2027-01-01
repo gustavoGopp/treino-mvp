@@ -40,7 +40,7 @@ function rotinaDoPrograma(c: Estado): Estado['rotina'] {
   // o treino que a pessoa trouxe não sai da rotina, e pode ter 1 ou 7 dias
   if (c.treinoProprio) return c.rotina;
   const { divisao, ...resto } = c.rotina;
-  const base = { ...resto, diasSemana: p.dias.length as typeof resto.diasSemana };
+  const base = { ...resto, diasSemana: Math.min(6, Math.max(2, p.dias.length)) as typeof resto.diasSemana };
   const candidatas = [...(divisao ? [{ ...base, divisao }] : []), base, { ...base, divisao: p.divisaoId }];
   const inventario = localDoPrograma(c)?.inventario;
   return (

@@ -215,6 +215,7 @@ export function RotinaEmAjustes() {
               valor={objetivo}
               aoMudar={setObjetivo}
             />
+            {proprio && objetivo === 'forca' && <p className="ajuda">No treino que você trouxe, as repetições que você disse continuam as suas.</p>}
           </div>
           <div className="acao-fixa">
             <button type="submit" className="btn">

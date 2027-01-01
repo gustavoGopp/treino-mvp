@@ -326,6 +326,10 @@ describe('sempre', () => {
   it('guarda o que a pessoa escreveu, com acento e maiúscula', () => {
     expect(lerTreino('Tríceps Francês na corda 3x10')[0]!.exercicios[0]!.dito).toBe('Tríceps Francês na corda');
   });
+  it('"cada treino 3x na semana" numa linha só não vira exercício; zero não vira repetição', () => {
+    expect(lerTreino('Cada treino 3x na semana\nTreino A\nsupino 4x10\nTreino B\nleg press 4x0').map((d) => [d.nome, d.vezes, d.exercicios.length])).toEqual([['Treino A', 3, 1], ['Treino B', 3, 1]]);
+    expect(lerTreino('leg press 4x0')[0]!.exercicios[0]!.reps).toBeUndefined();
+  });
   it('um texto muito longo não trava', () => {
     const t = 'supino reto 4x10 depois crucifixo três de doze\n'.repeat(400);
     expect(lerTreino(t)[0]!.exercicios).toHaveLength(800);

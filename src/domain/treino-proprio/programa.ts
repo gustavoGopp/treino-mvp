@@ -1,9 +1,11 @@
 import { POR_ID } from '../biblioteca';
 import {
   colchaoDe,
+  comObjetivoForca,
   contextoDeSelecao,
   fases,
   hashDasEntradas,
+  lembretesDeDor,
   metasDoPerfil,
   minutos,
   prescrever,
@@ -40,9 +42,16 @@ export const semanaDe = (dias: DiaProprio[]): DiaProprio[] =>
     dias.filter((d) => d.vezes >= n).map((d) => ({ ...d, id: `${d.id}.${n}`, nome: d.vezes > 1 ? `${d.nome} ${n}` : d.nome })),
   );
 
-/** Só saem os que carregam uma região com dor acima de 5 (seguranca.dor.programa) e os que a pessoa pediu para evitar. */
-export const foraDeHoje = (exId: string, perfil: Perfil, ctx: Pick<ContextoDeSelecao, 'regioesExcluidas'>): 'dor' | 'evitado' | undefined =>
-  POR_ID[exId]!.articulacoes.some((a) => ctx.regioesExcluidas.includes(a)) ? 'dor' : perfil.evitarExercicios.includes(exId) ? 'evitado' : undefined;
+/**
+ * Só saem os que carregam uma região com dor acima de 5 (seguranca.dor.programa) e os que a pessoa pediu para evitar: o
+ * exercício, ou o aparelho sem o qual ele não sai. O que o equipamento cadastrado nunca permitiu fica: se ela o faz, tem onde.
+ */
+export function foraDeHoje(exId: string, perfil: Perfil, ctx: Pick<ContextoDeSelecao, 'regioesExcluidas' | 'caps' | 'capsOriginais'>): 'dor' | 'evitado' | undefined {
+  const e = POR_ID[exId]!;
+  const da = (caps: ContextoDeSelecao['caps']) => e.requer.some((g) => g.every((c) => caps.has(c)));
+  if (e.articulacoes.some((a) => ctx.regioesExcluidas.includes(a))) return 'dor';
+  return perfil.evitarExercicios.includes(exId) || (da(ctx.capsOriginais) && !da(ctx.caps)) ? 'evitado' : undefined;
+}
 
 /** "3 de 10" é chegar a 10: a faixa começa 2 antes, para a carga poder subir (progressao.subir). "8 a 12" fica como está. */
 const faixaDita = ([a, b]: [number, number]): [number, number] => [a === b ? Math.max(1, b - 2) : a, b];
@@ -54,7 +63,8 @@ export function montarProprio(dias: DiaProprio[], perfil: Perfil, inventario: In
   const colchao = colchaoDe(perfil);
   const fora = { dor: new Set<string>(), evitado: new Set<string>() };
   const prontos = semanaDe(dias).flatMap((d): DiaPrograma[] => {
-    const exercicios = d.exercicios.flatMap(({ exId, series, reps }) => {
+    const ditas = new Set(d.exercicios.filter((x) => x.reps).map((x) => x.exId));
+    const daPessoa = d.exercicios.flatMap(({ exId, series, reps }) => {
       const e = POR_ID[exId]!;
       const motivo = foraDeHoje(exId, perfil, ctx);
       if (motivo) {
@@ -62,11 +72,13 @@ export function montarProprio(dias: DiaProprio[], perfil: Perfil, inventario: In
         return [];
       }
       const f = funcoesDoExercicio(exId)[0] ?? FUNCOES[0]!;
-      const x = prescrever(e, f, Math.max(0, f.niveis.findIndex((n) => n.includes(exId))), series, ctx);
+      const x = prescrever(e, f, Math.max(0, f.niveis.findIndex((n) => n.includes(exId))), series, ctx, lembretesDeDor(e, triagem, true));
       // os motivos da escolha são do gerador; aqui quem escolheu foi a pessoa
       const porque = [{ regraId: r('avaliador.gravidade'), texto: 'Está no treino que você trouxe.' }, ...x.porque.filter((q) => !/^(selecao|equipamento)\./.test(q.regraId))];
       return [{ ...x, ...(reps ? { reps: faixaDita(reps) } : {}), porque }];
     });
+    // o objetivo "ficar mais forte" vale onde ela não disse as repetições; o iniciante segue como na hipertrofia
+    const exercicios = perfil.objetivo === 'forca' && perfil.nivel !== 'iniciante' ? comObjetivoForca(daPessoa, (x) => ditas.has(x.exId)) : daPessoa;
     return exercicios.length ? [{ id: d.id, nome: d.nome, exercicios, minutosEstimados: minutos(exercicios, colchao) }] : [];
   });
   const avisos = [
@@ -91,7 +103,7 @@ export function montarProprio(dias: DiaProprio[], perfil: Perfil, inventario: In
       volumeSemanal: volumePorMusculo(prontos.flatMap((d) => d.exercicios.map((x) => ({ ex: POR_ID[x.exId]!, series: x.series })))),
       metas: metasDoPerfil(perfil.nivel, perfil.prioridades),
       // quem já faz este treino não passa pela fase de aprendizado; a volta de uma pausa continua valendo
-      fases: fases(perfil).filter((f) => f.regraId !== 'iniciante.fase-aprendizado'),
+      fases: fases(perfil.nivel === 'iniciante' ? { ...perfil, nivel: 'intermediario' } : perfil),
       avisos,
       porque: [{ regraId: r('avaliador.gravidade'), texto: 'Os exercícios e as séries são os do treino que você trouxe. A reserva, o descanso e a hora de subir a carga são os do app.' }],
       regioesExcluidas: ctx.regioesExcluidas,

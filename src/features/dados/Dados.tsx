@@ -228,9 +228,12 @@ export function Dados() {
               <Bloco para="/comecar/rotina?de=dados&foco=minutos" valor={`${r.minutosSessao} min`} titulo="por treino" desenho={<DesenhoMinutos minutos={r.minutosSessao} />} />
               <Bloco para="/comecar/rotina?de=dados&foco=objetivo" valor={OBJETIVO[r.objetivo ?? 'hipertrofia']} titulo="Objetivo" desenho={<DesenhoAlvo />} />
               {locais.length > 0 && <Bloco para="/locais" valor={locais.map((l) => l.nome).join(', ')} titulo="Meus locais" desenho={<Icone nome="map-pin" />} />}
-              {estado.programa && (
-                <Bloco para="/comecar/rotina?de=dados&foco=divisao" valor={proprio ? 'Músculos em foco' : 'Divisão e foco'} titulo={[...(proprio ? (r.prioridades.length ? [] : ['Nenhum']) : [estado.programa.programa.divisao]), ...r.prioridades.map((g) => NOME_GRUPO[g])].join(', ')} largo />
-              )}
+              {estado.programa &&
+                (proprio ? (
+                  <Bloco para="/comecar/rotina?de=dados&foco=divisao" valor="Músculos em foco" titulo={r.prioridades.map((g) => NOME_GRUPO[g]).join(', ') || 'Nenhum'} largo />
+                ) : (
+                  <Bloco para="/comecar/rotina?de=dados&foco=divisao" valor="Divisão e foco" titulo={[estado.programa.programa.divisao, ...r.prioridades.map((g) => NOME_GRUPO[g])].join(', ')} largo />
+                ))}
               {estado.programa &&
                 (proprio ? (
                   <Bloco para="/trazer?passo=resultado" valor="O treino que você trouxe" titulo="Ver como está e mudar" largo />

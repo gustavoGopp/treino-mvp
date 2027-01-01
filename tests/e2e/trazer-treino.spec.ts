@@ -109,6 +109,39 @@ test('por Ajustes: escolhe da lista, usa como está, e o treino novo do app volt
   await expect(page.getByRole('link', { name: /Já tenho um treino/ })).toBeVisible();
 });
 
+test('refazendo o cadastro, "Não, monte um para mim" tira o treino trazido, e ele volta pelas cópias', async ({ page }) => {
+  await ana(page);
+  await page.goto('/trazer?passo=contar');
+  await page.getByRole('textbox', { name: 'O seu treino' }).fill('agachamento goblet 4x10\nflexão de braço 3x10');
+  await page.getByRole('button', { name: 'Conferir' }).click();
+  await page.getByRole('button', { name: 'Está certo' }).click();
+  await page.getByRole('button', { name: /^Usar/ }).click();
+  await expect(page.getByRole('heading', { name: 'Treino A' })).toBeVisible();
+  await page.goto('/trazer?de=cadastro');
+  await page.getByRole('button', { name: 'Não, monte um para mim' }).click();
+  await titulo(page, 'Quantos dias por semana?');
+  await page.goto('/dados');
+  await expect(page.getByRole('link', { name: /Já tenho um treino/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Voltar a como estava' }).click();
+  await folhaPronta(page);
+  await page.getByRole('dialog').getByRole('button', { name: 'Voltar a este programa' }).first().click();
+  await expect(page.getByRole('status')).toHaveText('Programa de antes de volta.');
+  await page.goto('/dados');
+  await expect(page.getByRole('link', { name: /O treino que você trouxe/ })).toBeVisible();
+});
+
+test('mais de 7 treinos por semana: pede para diminuir antes de seguir', async ({ page }) => {
+  await ana(page);
+  await page.goto('/trazer?passo=contar');
+  await page.getByRole('textbox', { name: 'O seu treino' }).fill('Cada treino 3x na semana\nTreino A\nsupino 4x10\nTreino B\nremada baixa 4x10\nTreino C\nleg press 4x10');
+  await page.getByRole('button', { name: 'Conferir' }).click();
+  await expect(page.getByText(/São 9 treinos por semana/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Está certo' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Menos vezes: Treino A' }).click();
+  await page.getByRole('button', { name: 'Menos vezes: Treino B' }).click();
+  await expect(page.getByRole('button', { name: 'Está certo' })).toBeEnabled();
+});
+
 test('"nunca treinei" não passa pela pergunta do treino', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Começar', exact: true }).click();

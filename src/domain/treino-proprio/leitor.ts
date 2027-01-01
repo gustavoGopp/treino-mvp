@@ -52,7 +52,7 @@ const SERIES = new RegExp(
 const PIRAMIDE = new RegExp(`(?<![\\d,.])\\d{1,2}(?:${_}[/-]${_}\\d{1,2}){2,}(?!\\d)`, 'g');
 
 // o que se diz antes do primeiro exercício e não é nome de nada
-const CONVERSA = /(?<![a-z])(?:hoje|faco|fazer|treino|treinar|sempre|primeiro|comeco|com|mais|umas|depois|entao|que)(?![a-z])/g;
+const CONVERSA = /(?<![a-z])(?:hoje|faco|fazer|treino|treinar|sempre|primeiro|comeco|com|mais|umas|depois|entao|que|cada|treinos|dia|dias)(?![a-z])/g;
 
 /** Sem acento e em minúsculas, com o mesmo tamanho: a posição de cada letra é a do texto original. */
 export const semAcento = (s: string): string =>
@@ -65,7 +65,11 @@ const FAMILIAS = FAMILIAS_DE_NOME.map((familia, ordem) => ({ ordem, familia, re:
 const pistaEm = (p: string, t: string) => palavraInteira(p).test(t);
 const unicos = <T,>(xs: T[]) => [...new Set(xs)];
 const numeros = (s: string) => (s.match(/\d+/g) ?? []).map(Number);
-const faixa = (r: number[]): [number, number] | undefined => (r.length ? [Math.min(...r), Math.max(...r)] : undefined);
+/** A menor e a maior repetição; zero não é repetição ("4x0" fica sem, e vale a faixa do app). */
+const faixa = (r: number[]): [number, number] | undefined => {
+  const ditas = r.filter((n) => n > 0);
+  return ditas.length ? [Math.min(...ditas), Math.max(...ditas)] : undefined;
+};
 
 /** A palavra conhecida a uma letra de distância (trocada, a mais, a menos ou invertida). */
 function parecida(w: string): string {
@@ -147,7 +151,7 @@ function acharExercicios(t: string, dias: Marca[]): Marca[] {
 }
 
 function acharSeries(t: string, original: string, dias: Marca[]): Serie[] {
-  const series: Serie[] = [...t.matchAll(PIRAMIDE)].map((m) => ({ i: m.index, f: m.index + m[0].length, n: numeros(m[0]).length, reps: faixa(numeros(m[0])) }));
+  const series: Serie[] = [...t.matchAll(PIRAMIDE)].map((m) => ({ i: m.index, f: m.index + m[0].length, n: numeros(m[0]).filter(Boolean).length, reps: faixa(numeros(m[0])) }));
   for (const m of t.matchAll(SERIES)) {
     const trecho = { i: m.index, f: m.index + m[0].length };
     if (dias.some((d) => cruza(d, trecho))) continue;
@@ -178,6 +182,8 @@ function acharSoltos(t: string, original: string, marcas: Marca[], series: Serie
     if (series.some((s) => s.i >= trecho.i && s.f <= trecho.f && !/[a-z]{4,}/.test(t.slice(trecho.i, s.i) + t.slice(s.f, trecho.f).replace(/repeticoes|reps/, '')))) continue;
     const nome = original.slice(trecho.i, trecho.f).replace(/^[\s\-*•\d.)|]+/, '').split(/\s*(?:\d|[-:(|]\s*\d)/)[0]!.trim();
     if (marcas.some((m) => cruza(m, trecho)) || semAcento(nome).replace(/[^a-z]/g, '').length < 4 || /^\s*(exercicio|series|reps|obs|descanso|aquecimento)/.test(linha)) continue;
+    // "Cada treino 3x na semana" fala do treino, não é nome de exercício
+    if (!/[a-z]{3,}/.test(linha.replace(CONVERSA, ''))) continue;
     const certa = linha.replace(/[a-z]{5,}/g, parecida);
     const lido = certa === linha ? undefined : lerTreino(certa)[0]?.exercicios[0];
     const s = series.find((x) => x.i >= trecho.i && x.f <= trecho.f);
