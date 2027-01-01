@@ -5,7 +5,8 @@ import { diaNoLocal, possivelNoLocal } from '../../src/domain/locais';
 import type { SerieRegistrada } from '../../src/domain/progressao';
 import { historicoDoExercicio, sugestaoDoExercicio } from '../../src/domain/sessao';
 import type { Inventario } from '../../src/domain/taxonomia/equipamentos';
-import { diaDoTreino, iniciarSessao, opcoesDaCarga, podeVoltarAoTreino, registrarSerie, terminarSessao, voltarAoTreino } from '../../src/features/treino/acoes';
+import { diaDoTreino, iniciarSessao, opcoesDaCarga } from '../../src/features/treino/acoes';
+import { podeVoltarAoTreino, registrarSerie, terminarSessao, voltarAoTreino } from '../../src/features/treino/durante';
 import { estadoSchema, estadoVazio, porQueNaoApagarLocal, semLocal, VERSAO_ESTADO, type Estado } from '../../src/storage/esquema';
 import { bruno, brunoAcademiaDoBairro, carla, LOCAIS_DO_BRUNO, PERSONAS } from '../personas';
 

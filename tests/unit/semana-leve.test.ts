@@ -3,7 +3,8 @@ import { dorQueSeRepete, dorRepetida, semanaLeveDeHoje } from '../../src/domain/
 import { hojeNoPrograma, opcoesDeHoje, sugestaoDoExercicio, type Sessao } from '../../src/domain/sessao';
 import type { Estado } from '../../src/storage/esquema';
 import { aceitarSemanaLeve, encerrarSemanaLeve, marcarHojeFoi, recusarSemanaLeve, semanaLeveDoEstado } from '../../src/features/acompanhamento/acoes';
-import { anotarDor, iniciarSessao, interromperExercicio, registrarSerie, terminarSessao } from '../../src/features/treino/acoes';
+import { iniciarSessao } from '../../src/features/treino/acoes';
+import { anotarDor, interromperExercicio, registrarSerie, terminarSessao } from '../../src/features/treino/durante';
 import { bruno } from '../personas';
 import { dia, estadoDe, POR_ID, programaDe, serieTipica, treinar } from './apoio-treino';
 

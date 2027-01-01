@@ -3,7 +3,8 @@ import { comCuidadosDaPressao, reservaDaPressao } from '../../src/domain/gerador
 import { seriesDeVolume, type Programa } from '../../src/domain/gerador';
 import { cargaDepoisDaDor, type OpcoesCarga } from '../../src/domain/progressao';
 import { avaliarTriagem } from '../../src/domain/triagem';
-import { desfazerNota, gravarSintoma, hojeDoEstado, iniciarSessao, interromperExercicio, juntarNota, MINUTOS_PARA_CORRIGIR_A_NOTA, registrarSerie } from '../../src/features/treino/acoes';
+import { hojeDoEstado, iniciarSessao } from '../../src/features/treino/acoes';
+import { desfazerNota, gravarSintoma, interromperExercicio, juntarNota, MINUTOS_PARA_CORRIGIR_A_NOTA, registrarSerie } from '../../src/features/treino/durante';
 import { programaDe as programaDoEstado, type Estado } from '../../src/storage/esquema';
 import { PERSONAS } from '../personas';
 import { dia, estadoDe, serieTipica } from './apoio-treino';

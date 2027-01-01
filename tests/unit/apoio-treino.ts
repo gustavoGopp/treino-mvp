@@ -3,7 +3,8 @@ import { gerarPrograma, type Perfil, type Programa } from '../../src/domain/gera
 import type { Carga, SerieRegistrada } from '../../src/domain/progressao';
 import type { Inventario } from '../../src/domain/taxonomia/equipamentos';
 import { VERSAO_ESTADO, type Estado } from '../../src/storage/esquema';
-import { diaDoTreino, iniciarSessao, registrarSerie, terminarSessao } from '../../src/features/treino/acoes';
+import { diaDoTreino, iniciarSessao } from '../../src/features/treino/acoes';
+import { registrarSerie, terminarSessao } from '../../src/features/treino/durante';
 import type { Persona } from '../personas';
 
 // Apoio dos testes do acompanhamento (R2): uma persona fictícia com o cadastro feito e treinos de verdade, pelas

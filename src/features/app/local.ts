@@ -24,6 +24,10 @@ export const LOCAL = {
    */
   treinoAberto: 'treino-mvp:exercicio-aberto',
   descanso: 'treino-mvp:descanso',
+  /** O que a pessoa mudou no treino de hoje antes de começar (01/01/2027): trocas, ordem e o que não vai fazer. */
+  ajustesDeHoje: 'treino-mvp:ajustes-de-hoje',
+  /** As cores da tela: 'light', 'dark' ou nada (as do celular). */
+  tema: 'treino-mvp:tema',
 } as const;
 
 export type ChaveLocal = (typeof LOCAL)[keyof typeof LOCAL];

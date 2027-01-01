@@ -9,7 +9,7 @@ import { localDaSessao, localPorId } from '../../storage/esquema';
 import { useApp } from '../app/estado';
 import { Folha } from '../app/Folha';
 import { NavInferior, Titulo, Topo } from '../app/ui';
-import { apagarSerie, corrigirSerie, type OndeSerie } from '../treino/acoes';
+import { apagarSerie, corrigirSerie, type OndeSerie } from '../treino/durante';
 import { CorrigirSerie } from '../treino/CorrigirSerie';
 
 // Evolução de um exercício (acompanhamento.evolucao): a melhor série de cada treino, com "subiu a carga" e "recorde".
