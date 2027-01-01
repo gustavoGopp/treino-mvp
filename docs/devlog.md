@@ -2851,3 +2851,15 @@ A nota de dor, as quedas do drop set e a marca de "acertando o peso" ficam na s�
 **Decisões.** O cuidado da pressão alta vale na leitura do programa, sem mudar o que está guardado. As regras novas são consenso, e nenhum profissional de saúde revisou os textos.
 
 **Rascunho de post.** "Meu app de treino pedia para anotar a dor e, na série seguinte, sugeria a mesma carga. Agora ele já abre com menos peso. Regra de segurança que mora só num aviso não é regra."
+
+## O treino não tropeça (01/01/2027)
+
+**De onde veio.** A avaliação de fluidez mediu 14 tropeços durante o treino, e o histórico mostrava máquinas anotadas em quilo num campo que pedia o número da placa. O Gustavo aprovou as cinco mudanças nos dados guardados (`revisoes/nao-tropeca`).
+
+**O que mudou para quem usa.** As máquinas passam a ser em quilo, de 5 em 5. "Quantas ainda conseguiria?" pode ficar em branco. Dá para trocar um exercício para sempre. O treino acaba na última série, e não no toque em "Terminar". Se o app fecha no meio, voltam a série preenchida, o exercício aberto e o relógio. O "voltar" do celular fecha a folha em vez de sair do treino.
+
+![As telas novas no celular](revisoes/nao-tropeca/feito-celular.png)
+
+**Decisões.** Nenhum treino antigo muda sem a pessoa dizer quais números eram quilo. O passo de 5 kg é escolha do projeto, sem estudo. A versão nova do app entra só fora do treino, e espera a tela assentar: pedida na hora, a troca falhava em 1 de cada 5 testes.
+
+**Rascunho de post.** "O campo pedia o número da placa. A pessoa anotava quilo. Com dor, o app baixava de 45 para 44 e achava que tinha ajudado. O defeito não estava na conta, estava na pergunta."
