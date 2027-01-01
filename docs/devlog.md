@@ -2954,3 +2954,10 @@ A nota de dor, as quedas do drop set e a marca de "acertando o peso" ficam na s�
 **Decisões.** As imagens são folhas de quadros prontas, sem carregar o motor 3D antes da primeira pergunta. Nenhuma regra de treino, pergunta de saúde ou formato de dado mudou.
 
 **Rascunho de post.** "Refiz a primeira tela do meu app três vezes. Na que ficou, saíram três frases, e ninguém deve sentir falta delas."
+
+## A pessoa em 3D que congelava (01/01/2027)
+
+A conferência do GitHub do PR 19 deu quatro falhas, numa máquina mais lenta que o normal.
+
+- **Três eram um defeito de verdade, da entrega do 3D.** Ao fechar "Como fazer", o palco muda de lugar. Se o aparelho engasga, "saiu da tela" e "voltou" chegam juntos, e o app lia só o primeiro: a pessoa ficava parada, só com a imagem. Visto aqui em 1 de 14 tentativas com o computador freado. Agora vale o último aviso, também nos dois lugares do desenho antigo, e há um teste que força o caso.
+- **A quarta é o cartão da semana.** A imagem ficou por mais de 5 s sem sair. Não consegui repetir (32 tentativas, 12 delas com a máquina sobrecarregada). O único passo que podia esperar era o `toBlob`, que o navegador deixa para quando está ocioso. Agora a imagem sai na hora do toque. A causa é provável, não provada.
