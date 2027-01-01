@@ -2,21 +2,22 @@ import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { POR_ID } from '../../domain/biblioteca';
 import { ehAvisoDeMeta, type DiaPrograma, type ExercicioPrescrito } from '../../domain/gerador';
-import { mensagemDeVolta, recepcaoCurta, type MensagemDeVolta } from '../../domain/acompanhamento/volta';
+import { mensagemDeVolta, recepcaoCurta } from '../../domain/acompanhamento/volta';
 import { opcoesDeAjuste, type Opcao } from '../../domain/gerador/opcoes';
-import { diaEMes as dataCurta, faixaPorExtenso, reservaPorExtenso, seriesPorExtenso, tempoNoRelogio as tempo } from '../../domain/numero';
+import { diaEMes as dataCurta, numeroBr, seriesPorExtenso } from '../../domain/numero';
 import { avaliarTriagem, CUIDADOS_PRESSAO, efeitoDaDor } from '../../domain/triagem';
 import { EFEITO_DA_DOR, NOME_ARTICULACAO } from '../onboarding/articulacoes';
-import { proximoDia, treinoFeito } from '../../domain/sessao';
-import { linkDoGuia } from '../guia/link';
+import type { ExercicioNoLocal } from '../../domain/locais';
+import { paradaAnterior, proximoDia, sugestaoDoExercicio, treinoFeito, ultimaSerie } from '../../domain/sessao';
+import { comAjustes, parNaLista, SEM_AJUSTES, vagaDe, type AjustesDeHoje } from '../../domain/sessao/ajustes';
+import { corDo, useCorDaTela, useCorDoTopo, type Cor } from '../app/cor';
+import { esquecerAjustes, gravarAjustes, lerAjustes } from './ajustesDeHoje';
 import { inventarioPrincipal, localDoPrograma, localDoTreino, perfilDe, primeiroPassoPendente, programaDe, type Estado } from '../../storage/esquema';
 import { kitTipicoDe } from '../../domain/taxonomia/atalhos';
-import { alternarPreferencia, confirmarAvaliacaoDoAlerta, maquinasAPerguntar, responderMaquinas, trocaEmVigor, voltarAoDoPrograma, diaDoTreino, hojeDoEstado, iniciarSessao } from '../treino/acoes';
+import { alternarPreferencia, confirmarAvaliacaoDoAlerta, maquinasAPerguntar, opcoesDaCarga, responderMaquinas, trocaEmVigor, trocarSempre, voltarAoDoPrograma, diaDoTreino, hojeDoEstado, iniciarSessao } from '../treino/acoes';
 import { alertaPendente } from '../../domain/sessao';
-import { Preferencias } from './Prefiro';
 import { agoraIso, comProgramaNovo, fusoDoAparelho, mesmoConteudo, resultadoDoEstado, useApp } from '../app/estado';
 import { AvisoInstalar, AvisoSalvar, LembreteCopia } from '../app/avisos';
-import { Icone } from '../app/icones';
 import { Marcar, NavInferior, Titulo, Topo } from '../app/ui';
 import { Folha } from '../app/Folha';
 import { Miniatura } from './Miniatura';
@@ -24,10 +25,11 @@ import { FaixaSemana } from '../acompanhamento/Semana';
 import { SemanaLeve } from '../acompanhamento/SemanaLeve';
 import { aceitarMargemTempo, recusarMargemTempo, semanaDoEstado, semanaLeveDoEstado, tempoDoEstado } from '../acompanhamento/acoes';
 
-// A nota de montagem só baixa quando uma folha de exercício a pede: fora do pacote da tela do programa (limite de peso).
+// A folha do exercício (a troca, o como fazer, a montagem segura) só baixa quando a pessoa a abre: fora do pacote da tela do programa (limite de peso).
 const QuadroSemAnimacao = lazy(() => import('./SemAnimacao').then((m) => ({ default: m.QuadroSemAnimacao })));
-const GuiaSemAnimacao = lazy(() => import('./SemAnimacao').then((m) => ({ default: m.GuiaSemAnimacao })));
-const NotaDoExercicio = lazy(() => import('../guia/NotaDoGuia').then((m) => ({ default: m.NotaDoExercicio })));
+const Volta = lazy(() => import('./PartesDoPrograma').then((m) => ({ default: m.Volta })));
+const Ajustes = lazy(() => import('./PartesDoPrograma').then((m) => ({ default: m.Ajustes })));
+const FolhaDoExercicio = lazy(() => import('./FolhaDoExercicio').then((m) => ({ default: m.FolhaDoExercicio })));
 // A pergunta aparece uma vez na vida, e só a quem já anotou placa: fica fora do pacote inicial.
 const MaquinasEmQuilo = lazy(() => import('./MaquinasEmQuilo').then((m) => ({ default: m.MaquinasEmQuilo })));
 
@@ -44,6 +46,8 @@ export function Programa() {
   // o cadastro de antes de gerar o programa de novo, para o "Desfazer" (ver `desfazerGeracao`)
   const [antesDeGerar, setAntesDeGerar] = useState<Estado | null>(null);
   const navigate = useNavigate();
+  /** O exercício com a folha aberta, pela vaga do programa. */
+  const [aberto, setAberto] = useState<string | null>(null);
   const [diaSel, setDiaSel] = useState(() => {
     const p = estado.programa?.programa;
     return p ? Math.max(0, p.dias.findIndex((d) => d.id === proximoDia(p, estado.historico).id)) : 0;
@@ -151,7 +155,28 @@ export function Programa() {
   const locais = estado.locais ?? [];
   // O dia no local escolhido (local.treino-do-dia): as trocas e o motivo, antes de começar.
   const noLocal = locais.length > 1 ? diaDoTreino(estado, { id: agora, inicio: agora, diaId: diaDoPrograma.id, ...(localHoje ? { localId: localHoje } : {}), ...(hoje.semanaLeve ? { semanaLeve: true } : {}) }, fuso) : null;
-  const dia = noLocal && !noLocal.noLocalDoPrograma ? noLocal.dia : diaDoPrograma;
+  const semAjustes = noLocal && !noLocal.noLocalDoPrograma ? noLocal.dia : diaDoPrograma;
+  // O que a pessoa mudou só para hoje, antes de começar: a lista já aparece assim, e o treino começa assim.
+  const ajustes = lerAjustes(agora, fuso, semAjustes.id, localHoje);
+  const ajustado = ajustes.primeiro.length + ajustes.fora.length + Object.keys(ajustes.trocas).length > 0;
+  const dia = ajustado ? { ...semAjustes, exercicios: comAjustes(semAjustes.exercicios, ajustes) } : semAjustes;
+  const ajustar = (a: AjustesDeHoje, mensagem: string) => {
+    gravarAjustes(agora, fuso, dia.id, localHoje, a);
+    setAviso(mensagem);
+  };
+  const seriesDe = (d: DiaPrograma) => d.exercicios.reduce((t, x) => t + x.series, 0);
+  const minutos = Math.round((semAjustes.minutosEstimados * seriesDe(dia)) / Math.max(1, seriesDe(semAjustes)));
+  const cor = corDo(dia.exercicios[0]?.exId);
+  const opcoesDoPeso = opcoesDaCarga(estado, { id: agora, inicio: agora, diaId: dia.id, ...(localHoje ? { localId: localHoje } : {}), ...(hoje.semanaLeve ? { semanaLeve: true } : {}) }, fuso);
+  const inventarioDeHoje = locais.find((l) => l.id === localHoje)?.inventario ?? inventario;
+  /** O peso à direita do nome: o mesmo com que a 1ª série abre (a parada por segurança só desce a carga). */
+  const pesoDe = (x: ExercicioPrescrito) => {
+    if (!inventarioDeHoje || paradaAnterior(estado.historico, x.exId)) return undefined;
+    const g = sugestaoDoExercicio(estado.historico, x, inventarioDeHoje, opcoesDoPeso);
+    const c = g.proxima ?? g.maisLeve ?? ultimaSerie(estado.historico, x.exId, opcoesDoPeso.local)?.carga;
+    const kg = c?.tipo === 'anilha' ? 2 * c.kgPorLado : c && 'kg' in c ? c.kg : undefined;
+    return kg === undefined ? undefined : `${numeroBr(Math.round(kg * 100) / 100)} kg`;
+  };
   const nomeLocal = locais.find((l) => l.id === localHoje)?.nome;
   const preferir = (funcao: string, id: string) => {
     atualizar((s) => alternarPreferencia(s, funcao, id));
@@ -161,7 +186,6 @@ export function Programa() {
   const volta = mensagemDeVolta(hoje);
   // Uma coisa de cada vez: na volta de uma pausa, a proposta do tempo espera o próximo treino.
   const tempoProposto = volta ? null : tempoDoEstado(estado, fuso);
-  const feitos = new Set(estado.historico.flatMap((s) => s.exercicios.filter((e) => e.series.length).map((e) => e.exId)));
   const resumoSemana = estado.historico.some(treinoFeito) ? semanaDoEstado(estado, agora, fuso) : null;
   const prefixoAbas = prefixoComum(diasDaSemana.map((d) => d.nome));
 
@@ -278,7 +302,11 @@ export function Programa() {
         id: 'ajustes',
         linha: abaixo ? 'Músculos abaixo da meta.' : 'Treino passa do tempo.',
         rotuloVer: 'Ajustar',
-        bloco: <Ajustes opcoes={opcoes} escolher={escolher} />,
+        bloco: (
+          <Suspense fallback={null}>
+            <Ajustes opcoes={opcoes} escolher={escolher} />
+          </Suspense>
+        ),
       });
   }
   const [primeiro, ...outros] = fila;
@@ -286,8 +314,15 @@ export function Programa() {
   // seguranca.alerta.cardiovascular: depois de um sinal de alerta do coração, o treino só volta com a confirmação da avaliação
   const bloqueadoPorAlerta = !estado.sessaoAtual && alertaPendente(estado.historico, estado.respostas?.alertaAvaliadoEm);
   const iniciar = () => {
-    atualizar((s) => iniciarSessao(s, agoraIso(), dia.id, localHoje, fusoDoAparelho()));
+    atualizar((s) => iniciarSessao(s, agoraIso(), dia.id, localHoje, fusoDoAparelho(), ajustes));
+    esquecerAjustes();
     navigate('/treino');
+  };
+  const doAberto = aberto === null ? undefined : dia.exercicios.find((x) => vagaDe(x) === aberto);
+  /** "Trocar sempre" em vigor nesta vaga. Num programa novo que já traz a alternativa, não há troca nenhuma a desfazer. */
+  const trocado = (exId: string) => {
+    const t = trocaEmVigor(estado, dia.id, exId);
+    return t && !salvo.dias.find((d) => d.id === dia.id)?.exercicios.some((y) => y.exId === exId) ? { de: t.sai, desfazer: () => atualizar((s) => voltarAoDoPrograma(s, dia.id, exId, agoraIso())) } : undefined;
   };
   const mostrarVolta = volta && !estado.sessaoAtual;
   // Lote M5: quem volta depois de alguns dias (menos de 14) é recebido, no tom da volta de pausa; nada muda no treino.
@@ -308,8 +343,102 @@ export function Programa() {
     <div className="wrap app com-nav">
       <Topo />
       <main className="conteudo treino">
-        <AvisoSalvar />
         <Titulo soLeitor>Seu treino</Titulo>
+        <PintarTela cor={cor} />
+        {/* o alto: o treino do dia, na cor do primeiro músculo dele, e os dias do programa */}
+        <div className="cabeca-do-dia" data-cor={cor}>
+          <section className="cartao-hoje" aria-labelledby="hoje-t">
+            {mostrarVolta ? (
+              <Suspense fallback={<h2 id="hoje-t">{volta.titulo}</h2>}>
+                <Volta
+                  m={volta}
+                  porQueLeve={comecoLeve}
+                  dia={diaDoPrograma}
+                  normal={programaDe(estado)!.dias.find((d) => d.id === diaDoPrograma.id) ?? diaDoPrograma}
+                  respondida={respondeuDepoisDoUltimoTreino(estado.respostas?.voltaLongaEm, estado.historico)}
+                  refazer={() => {
+                    atualizar((s) => ({ ...s, respostas: { ...s.respostas, voltaLongaEm: agoraIso() } }));
+                    navigate('/comecar/nivel?de=programa');
+                  }}
+                  agoraNao={() => {
+                    atualizar((s) => ({ ...s, respostas: { ...s.respostas, voltaLongaEm: agoraIso() } }));
+                    setAviso('Tudo bem: o programa segue, com a mesma volta leve.');
+                  }}
+                />
+              </Suspense>
+            ) : (
+              <>
+                <h2 id="hoje-t">{dia.nome}</h2>
+                <p className="num">
+                  {dia.exercicios.length} exercícios, cerca de {minutos} min
+                </p>
+                {comecoLeve && <p className="ajuda comeco-leve">{comecoLeve}</p>}
+                {recepcao && <p className="ajuda recepcao">{recepcao}</p>}
+              </>
+            )}
+            {!estado.sessaoAtual && locais.length > 1 && (
+              <fieldset className="campo onde-hoje">
+                <legend>Onde vou treinar hoje?</legend>
+                <div className="opcoes">
+                  {locais.map((l) => (
+                    <button key={l.id} type="button" className="btn sec pequeno" aria-pressed={l.id === localHoje} onClick={() => setLocalHoje(l.id)}>
+                      {l.nome}
+                    </button>
+                  ))}
+                </div>
+                {noLocal && !noLocal.noLocalDoPrograma && (
+                  <div className="box">
+                    <p>
+                      <b>Em {nomeLocal}:</b>{' '}
+                      {noLocal.trocas.length ? 'o treino muda.' : 'o treino é o mesmo.'}
+                    </p>
+                    {noLocal.trocas.length > 0 && (
+                      <details className="dobra">
+                        <summary>{noLocal.trocas.length === 1 ? '1 troca' : `${noLocal.trocas.length} trocas`}</summary>
+                        <ul className="trocas-local" aria-label={`Trocas em ${nomeLocal}`}>
+                          {noLocal.trocas.map((t) => (
+                            <li key={t.vaga}>{t.motivo.charAt(0).toUpperCase() + t.motivo.slice(1)}.</li>
+                          ))}
+                        </ul>
+                        <p className="ajuda">Séries, reserva e descanso continuam os mesmos. Num aparelho novo, a 1ª série acerta a carga.</p>
+                      </details>
+                    )}
+                  </div>
+                )}
+                <Link className="link-sec" to="/locais">
+                  Meus locais
+                </Link>
+              </fieldset>
+            )}
+          </section>
+          <div className="abas" role="tablist" aria-label="Dias de treino">
+            {diasDaSemana.map((d, i) => (
+              <button
+                key={d.id}
+                type="button"
+                role="tab"
+                id={`aba-${d.id}`}
+                aria-selected={d === diaDoPrograma}
+                aria-controls={d === diaDoPrograma ? `painel-${d.id}` : undefined}
+                tabIndex={d === diaDoPrograma ? 0 : -1}
+                onClick={() => setDiaSel(i)}
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+                    const n = (i + (e.key === 'ArrowRight' ? 1 : diasDaSemana.length - 1)) % diasDaSemana.length;
+                    setDiaSel(n);
+                    document.getElementById(`aba-${diasDaSemana[n]!.id}`)?.focus();
+                  }
+                }}
+              >
+                <b>
+                  {prefixoAbas && <span className="sr">{prefixoAbas}</span>}
+                  {d.nome.slice(prefixoAbas.length)}
+                </b>
+              </button>
+            ))}
+          </div>
+        </div>
+        <AvisoSalvar />
         {bloqueadoPorAlerta && (
           <section className="caixa-erro pilha" aria-labelledby="bloqueio-alerta">
             <h2 id="bloqueio-alerta">Treino pausado por segurança</h2>
@@ -322,103 +451,6 @@ export function Programa() {
             </button>
           </section>
         )}
-
-        <div className="abas" role="tablist" aria-label="Dias de treino">
-          {diasDaSemana.map((d, i) => (
-            <button
-              key={d.id}
-              type="button"
-              role="tab"
-              id={`aba-${d.id}`}
-              aria-selected={d === diaDoPrograma}
-              aria-controls={d === diaDoPrograma ? `painel-${d.id}` : undefined}
-              tabIndex={d === diaDoPrograma ? 0 : -1}
-              onClick={() => setDiaSel(i)}
-              onKeyDown={(e) => {
-                if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-                  const n = (i + (e.key === 'ArrowRight' ? 1 : diasDaSemana.length - 1)) % diasDaSemana.length;
-                  setDiaSel(n);
-                  document.getElementById(`aba-${diasDaSemana[n]!.id}`)?.focus();
-                }
-              }}
-            >
-              <b>
-                {prefixoAbas && <span className="sr">{prefixoAbas}</span>}
-                {d.nome.slice(prefixoAbas.length)}
-              </b>
-            </button>
-          ))}
-        </div>
-
-        <section className="cartao-hoje" aria-labelledby="hoje-t">
-          {mostrarVolta ? (
-            <Volta
-              m={volta}
-              porQueLeve={comecoLeve}
-              dia={diaDoPrograma}
-              normal={programaDe(estado)!.dias.find((d) => d.id === diaDoPrograma.id) ?? diaDoPrograma}
-              respondida={respondeuDepoisDoUltimoTreino(estado.respostas?.voltaLongaEm, estado.historico)}
-              refazer={() => {
-                atualizar((s) => ({ ...s, respostas: { ...s.respostas, voltaLongaEm: agoraIso() } }));
-                navigate('/comecar/nivel?de=programa');
-              }}
-              agoraNao={() => {
-                atualizar((s) => ({ ...s, respostas: { ...s.respostas, voltaLongaEm: agoraIso() } }));
-                setAviso('Tudo bem: o programa segue, com a mesma volta leve.');
-              }}
-            />
-          ) : (
-            <>
-              <h2 id="hoje-t">{dia.nome}</h2>
-              <div className="numeros num">
-                <div>
-                  <b>{dia.exercicios.length}</b>
-                  <span className="rotulo">exercícios</span>
-                </div>
-                <div>
-                  <b>~{dia.minutosEstimados}</b>
-                  <span className="rotulo">minutos</span>
-                </div>
-              </div>
-              {comecoLeve && <p className="ajuda comeco-leve">{comecoLeve}</p>}
-              {recepcao && <p className="ajuda recepcao">{recepcao}</p>}
-            </>
-          )}
-          {!estado.sessaoAtual && locais.length > 1 && (
-            <fieldset className="campo onde-hoje">
-              <legend>Onde vou treinar hoje?</legend>
-              <div className="opcoes">
-                {locais.map((l) => (
-                  <button key={l.id} type="button" className="btn sec pequeno" aria-pressed={l.id === localHoje} onClick={() => setLocalHoje(l.id)}>
-                    {l.nome}
-                  </button>
-                ))}
-              </div>
-              {noLocal && !noLocal.noLocalDoPrograma && (
-                <div className="box">
-                  <p>
-                    <b>Em {nomeLocal}:</b>{' '}
-                    {noLocal.trocas.length ? 'o treino muda.' : 'o treino é o mesmo.'}
-                  </p>
-                  {noLocal.trocas.length > 0 && (
-                    <details className="dobra">
-                      <summary>{noLocal.trocas.length === 1 ? '1 troca' : `${noLocal.trocas.length} trocas`}</summary>
-                      <ul className="trocas-local" aria-label={`Trocas em ${nomeLocal}`}>
-                        {noLocal.trocas.map((t) => (
-                          <li key={t.vaga}>{t.motivo.charAt(0).toUpperCase() + t.motivo.slice(1)}.</li>
-                        ))}
-                      </ul>
-                      <p className="ajuda">Séries, reserva e descanso continuam os mesmos. Num aparelho novo, a 1ª série acerta a carga.</p>
-                    </details>
-                  )}
-                </div>
-              )}
-              <Link className="link-sec" to="/locais">
-                Meus locais
-              </Link>
-            </fieldset>
-          )}
-        </section>
 
         {resumoSemana && <FaixaSemana r={resumoSemana} />}
         {!estado.sessaoAtual && <SemanaLeve partes={['dor']} />}
@@ -480,23 +512,50 @@ export function Programa() {
         <section className="painel-dia" role="tabpanel" id={`painel-${dia.id}`} aria-labelledby={`aba-${dia.id}`}>
           <ol className="cartoes-ex">
             {dia.exercicios.map((x) => (
-              <LinhaExercicio
-                key={x.exId}
-                x={x}
-                dia={dia.exercicios}
-                diaId={dia.id}
-                preferidos={estado.preferidos}
-                aoPreferir={preferir}
-                comHistorico={feitos.has(x.exId)}
-                {...(() => {
-                  const t = trocaEmVigor(estado, dia.id, x.exId);
-                  // num programa novo que já traz a alternativa, não há troca nenhuma a desfazer
-                  const doPrograma = salvo.dias.find((d) => d.id === dia.id)?.exercicios.some((y) => y.exId === x.exId);
-                  return t && !doPrograma ? { trocado: { de: t.sai, desfazer: () => atualizar((s) => voltarAoDoPrograma(s, dia.id, x.exId, agoraIso())) } } : {};
-                })()}
-              />
+              <LinhaExercicio key={x.exId} x={x} dia={dia.exercicios} peso={pesoDe(x)} aoAbrir={() => setAberto(vagaDe(x))} />
             ))}
           </ol>
+          {ajustado && !estado.sessaoAtual && (
+            <div className="aviso-linha">
+              <p>{ajustes.fora.length ? `Hoje, sem ${ajustes.fora.map((id) => POR_ID[id]?.nome.toLowerCase()).join(' nem ')}.` : 'Treino mudado só para hoje.'}</p>
+              <button type="button" className="btn sec pequeno" onClick={() => ajustar(SEM_AJUSTES, 'O treino voltou ao do programa.')}>
+                Voltar ao do programa
+              </button>
+            </div>
+          )}
+          {doAberto && (
+            <Suspense fallback={null}>
+              <FolhaDoExercicio
+                key={aberto}
+                x={doAberto}
+                dia={dia.exercicios}
+                diaId={dia.id}
+                estado={estado}
+                aoPreferir={preferir}
+                aoFechar={() => setAberto(null)}
+                trocado={trocado(doAberto.exId)}
+                {...(estado.sessaoAtual
+                  ? {}
+                  : {
+                      hoje: {
+                        ajustes,
+                        aoMudar: (a: AjustesDeHoje, mensagem: string) => {
+                          ajustar(a, mensagem);
+                          setAberto(null);
+                        },
+                        aoTrocarSempre: (alt: string) => {
+                          const vaga = vagaDe(doAberto);
+                          atualizar((e) => trocarSempre(e, dia.id, vaga, alt, agoraIso()));
+                          const { [vaga]: _, ...trocas } = ajustes.trocas;
+                          void _;
+                          ajustar({ ...ajustes, trocas, primeiro: ajustes.primeiro.map((v) => (v === vaga ? alt : v)) }, `${POR_ID[alt]?.nome} entrou em todos os treinos.`);
+                          setAberto(null);
+                        },
+                      },
+                    })}
+              />
+            </Suspense>
+          )}
         </section>
 
         {/* o convite para instalar (iPhone) vem depois dos exercícios: na 1ª tela, o treino de hoje */}
@@ -531,6 +590,12 @@ export function Programa() {
   );
 }
 
+function PintarTela({ cor }: { cor: Cor }) {
+  useCorDaTela(cor);
+  useCorDoTopo('.cabeca-do-dia', cor);
+  return null;
+}
+
 type AvisoDaFila = { id: string; linha: ReactNode; bloco: ReactNode; acao?: { rotulo: string; fazer: () => void }; /** o que o botão da linha diz quando abre a folha ("Ver", se nada for dito) */ rotuloVer?: string };
 
 /** O começo comum dos nomes dos dias ("Corpo todo "), que sai das abas para elas caberem a 320 px; o leitor de tela lê o nome inteiro. */
@@ -549,242 +614,34 @@ const respondeuDepoisDoUltimoTreino = (em: string | undefined, historico: Estado
 };
 
 /**
- * A volta de uma pausa (readaptacao.durante-uso) é o próprio cartão de hoje (lote 4; agente 1, 4.4): o dia, as séries e a
- * reserva de hoje; a mensagem inteira, com o selo, fica no "por quê?".
+ * Uma linha da lista do dia: a imagem, na cor do músculo, o nome, "4 séries de 8 a 12" e o peso de hoje. Um toque abre a
+ * folha do exercício (FolhaDoExercicio.tsx), que só baixa nessa hora.
  */
-function Volta({
-  m,
-  porQueLeve,
-  dia,
-  normal,
-  respondida,
-  refazer,
-  agoraNao,
-}: {
-  m: MensagemDeVolta;
-  /** A linha da semana leve da volta, com o motivo; ausente na pausa de 14 a 20 dias. */
-  porQueLeve: string | null;
-  dia: DiaPrograma;
-  normal: DiaPrograma;
-  respondida: boolean;
-  refazer: () => void;
-  agoraNao: () => void;
-}) {
-  const series = dia.exercicios.reduce((t, x) => t + x.series, 0);
-  const total = normal.exercicios.reduce((t, x) => t + x.series, 0);
-  const rirs = dia.exercicios.map((x) => x.rir);
-  const rir: [number, number] = [Math.min(...rirs.map((x) => x[0])), Math.max(...rirs.map((x) => x[1]))];
-  return (
-    <>
-      <h2 id="hoje-t">{m.titulo}</h2>
-      <p className="apoio num">
-        <b>{dia.nome}</b> · {dia.exercicios.length} exercícios · ~{dia.minutosEstimados} min
-      </p>
-      <dl className="volta-numeros">
-        <div>
-          <dt>Séries no {dia.nome}</dt>
-          <dd>
-            <span className="barra-volta" aria-hidden="true">
-              <i style={{ width: `${Math.round((series / Math.max(1, total)) * 100)}%` }} />
-            </span>
-            {series} de {total}
-          </dd>
-        </div>
-        <div>
-          <dt>Reserva</dt>
-          <dd>{faixaPorExtenso(rir)} repetições</dd>
-        </div>
-      </dl>
-      {porQueLeve && <p className="ajuda comeco-leve">{porQueLeve}</p>}
-      {m.refazerNivel && !respondida && (
-        <div className="opcoes linha">
-          <button type="button" className="btn sec pequeno" onClick={refazer}>
-            Refazer o nível
-          </button>
-          <button type="button" className="btn sec pequeno" onClick={agoraNao}>
-            Agora não
-          </button>
-        </div>
-      )}
-    </>
-  );
-}
-
-function Ajustes({ opcoes, escolher }: { opcoes: Opcao[]; escolher: (o: Opcao) => void }) {
-  return (
-    <section className="box ajustes" aria-labelledby="ajustes">
-      <h2 id="ajustes">Ajustes possíveis</h2>
-      <p className="ajuda">
-        Tocar numa opção gera o programa de novo.
-      </p>
-      <ul className="opcoes-ajuste">
-        {opcoes.map((o) => (
-          <li key={o.id + o.titulo}>
-            <button type="button" className="opcao-ajuste com-seta" onClick={() => escolher(o)}>
-              <b>{o.titulo}</b>
-              <span>{o.texto}</span>
-              <Icone nome="chevron-right" />
-            </button>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-/**
- * Uma linha da lista do dia: a imagem, o nome e "4 × 8–12" (lote 4; menos texto, seção 15). Um toque abre a folha do
- * exercício, com o resto que antes ficava em "Detalhes": reserva e descanso, o guia, a montagem segura, o porquê com os
- * selos, as alternativas, a preferência e a evolução.
- */
-function LinhaExercicio({
-  x,
-  dia,
-  diaId,
-  preferidos,
-  aoPreferir,
-  comHistorico,
-  trocado,
-}: {
-  /** "Trocar sempre": o exercício do programa que este substitui, e como voltar a ele. */
-  trocado?: { de: string; desfazer: () => void };
-  comHistorico: boolean;
-  x: ExercicioPrescrito & { noLugarDe?: string };
-  dia: ExercicioPrescrito[];
-  diaId: string;
-  preferidos?: Record<string, string>;
-  aoPreferir: (funcao: string, id: string) => void;
-}) {
-  const [aberta, setAberta] = useState(false);
-  // a resposta do "Prefiro" aparece dentro da folha (a mensagem da página fica atrás do véu)
-  const [preferiu, setPreferiu] = useState(false);
-  const ex = POR_ID[x.exId];
+function LinhaExercicio({ x, dia, peso, aoAbrir }: { x: ExercicioNoLocal; dia: ExercicioNoLocal[]; /** A carga de hoje, quando o app já sabe. */ peso: string | undefined; aoAbrir: () => void }) {
   const n = dia.indexOf(x);
   // tempo.superserie: só é dupla quando os dois estão um depois do outro (num programa antigo podiam estar longe)
-  const par = x.supersetCom ? [dia[n + 1], dia[n - 1]].find((y) => y?.exId === x.supersetCom) : undefined;
-  const abreDupla = !!par && dia[n + 1] === par;
-  const prescricao = (
-    <>
-      {seriesPorExtenso(x.series, x.reps)}
-      {x.unilateral && <small> cada lado</small>}
-    </>
-  );
-  const desenho = x.animacaoId ? (
-    <Miniatura animacaoId={x.animacaoId} />
-  ) : (
-    <Suspense fallback={<div className="miniatura" aria-hidden="true" />}>
-      <QuadroSemAnimacao exId={x.exId} />
-    </Suspense>
-  );
+  const par = parNaLista(dia, n);
+  const abreDupla = par > n;
   return (
-    <li className={par ? `cartao-ex em-dupla${abreDupla ? ' abre' : ''}` : 'cartao-ex'}>
-      {abreDupla && <p className="rotulo-dupla">Dupla · faça os dois e descanse</p>}
-      <button type="button" className="cartao-ex-corpo" aria-haspopup="dialog" onClick={() => setAberta(true)}>
-        {desenho}
+    <li className={par >= 0 ? `cartao-ex em-dupla${abreDupla ? ' abre' : ''}` : 'cartao-ex'} data-cor={corDo(x.exId)}>
+      {abreDupla && <p className="rotulo-dupla">Dupla: faça os dois e descanse</p>}
+      <button type="button" className="cartao-ex-corpo" aria-haspopup="dialog" onClick={aoAbrir}>
+        {x.animacaoId ? (
+          <Miniatura animacaoId={x.animacaoId} />
+        ) : (
+          <Suspense fallback={<div className="miniatura" aria-hidden="true" />}>
+            <QuadroSemAnimacao exId={x.exId} />
+          </Suspense>
+        )}
         <span className="ex-texto">
           <b className="ex-nome">{x.nome}</b>
-          <span className="series">{prescricao}</span>
+          <span className="series">
+            {seriesPorExtenso(x.series, x.reps)}
+            {x.unilateral && <small> cada lado</small>}
+          </span>
         </span>
-        <span className="seta" aria-hidden="true">
-          <Icone nome="chevron-right" />
-        </span>
+        {peso && <span className="kg">{peso}</span>}
       </button>
-      {aberta && (
-        <Folha titulo={x.nome} aoFechar={() => setAberta(false)}>
-          <div className="ex-folha-topo">
-            {desenho}
-            <div>
-              <p className="series">{prescricao}</p>
-              <p className="sub-rx">
-                <span className="nw">{reservaPorExtenso(x.rir)}</span> <span className="nw">· descanso {tempo(x.descansoSeg)}</span>
-                {par && <span className="nw"> · em dupla</span>}
-                {x.dropSet && <span className="nw"> · última série em drop set</span>}
-              </p>
-            </div>
-          </div>
-          {x.animacaoId && (
-            <Link className="btn sec" to={linkDoGuia(x.animacaoId, { de: 'programa', diaId, exId: x.exId, vaga: x.noLugarDe })}>
-              Ver como fazer
-            </Link>
-          )}
-          {par && <p>Dupla com {par.nome.toLowerCase()}: faça um, faça o outro e só então descanse.</p>}
-          {!x.animacaoId && (
-            <Suspense fallback={null}>
-              <GuiaSemAnimacao exId={x.exId} ex={ex} />
-            </Suspense>
-          )}
-          {/* a montagem segura dos exercícios com travas ou ancoragem fica à vista também aqui (seguranca.montagem) */}
-          {x.animacaoId && ex?.tags.includes('montagem') && (
-            <Suspense fallback={null}>
-              <NotaDoExercicio animacaoId={x.animacaoId} />
-            </Suspense>
-          )}
-          {trocado && (
-            <p className="ajuda">
-              Você trocou {POR_ID[trocado.de]?.nome.toLowerCase()} por este em todos os treinos.{' '}
-              <button type="button" className="link-botao" onClick={trocado.desfazer}>
-                Voltar ao de antes
-              </button>
-            </p>
-          )}
-          {/* o que se faz na folha (trocar, preferir, ver a evolução) vem antes do que se lê (o porquê) */}
-          {x.alternativas.length > 0 && (
-            <details className="box dobra">
-              <summary>Alternativas ({x.alternativas.length})</summary>
-              <Alternativas ids={x.alternativas} diaId={diaId} vaga={x.noLugarDe ?? x.exId} />
-              <Preferencias
-                funcao={x.funcao}
-                atual={x.exId}
-                alternativas={x.alternativas}
-                preferidos={preferidos}
-                aoPreferir={(f, id) => {
-                  aoPreferir(f, id);
-                  setPreferiu(true);
-                }}
-              />
-            </details>
-          )}
-          <p role="status" className="status">
-            {preferiu ? 'Preferência salva. Ela entra quando você atualizar o programa e nas trocas de local.' : ''}
-          </p>
-          {comHistorico && (
-            <Link className="btn ter" to={`/evolucao/${x.exId}?de=programa`}>
-              Ver a evolução deste exercício
-            </Link>
-          )}
-        </Folha>
-      )}
     </li>
-  );
-}
-
-/** Alternativas da mesma função. Sessão de textos (16/11/2026): ficam a um toque, dentro de "Alternativas (N)", todas de uma vez (antes, decisão de 01/11/2026: as 3 melhores à mostra e o resto em "ver mais"). */
-function Alternativas({ ids, diaId, vaga }: { ids: string[]; diaId: string; vaga: string }) {
-  // cada alternativa numa linha de toque inteira (48 px), com a seta quando leva ao guia dela
-  const lista = (xs: string[]) => (
-    <ul className="lista-alternativas">
-      {xs.map((id) => {
-        const alt = POR_ID[id];
-        if (!alt) return null;
-        return (
-          <li key={id}>
-            {alt.animacaoId ? (
-              <Link to={linkDoGuia(alt.animacaoId, { de: 'programa', diaId, exId: alt.id, vaga })}>
-                {alt.nome}
-                <Icone nome="chevron-right" />
-              </Link>
-            ) : (
-              <span>{alt.nome}</span>
-            )}
-          </li>
-        );
-      })}
-    </ul>
-  );
-  return (
-    <div className="alternativas">
-      <p className="rotulo">Se o equipamento estiver ocupado</p>
-      {lista(ids)}
-    </div>
   );
 }

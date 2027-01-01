@@ -1,0 +1,91 @@
+import type { MensagemDeVolta } from '../../domain/acompanhamento/volta';
+import type { DiaPrograma } from '../../domain/gerador';
+import type { Opcao } from '../../domain/gerador/opcoes';
+import { faixaPorExtenso } from '../../domain/numero';
+import { Icone } from '../app/icones';
+
+// Partes da tela do programa que aparecem de vez em quando: só baixam quando são precisas (o limite de peso da 1ª tela).
+
+/**
+ * A volta de uma pausa (readaptacao.durante-uso) é o próprio cartão de hoje (lote 4; agente 1, 4.4): o dia, as séries e a
+ * reserva de hoje; a mensagem inteira, com o selo, fica no "por quê?".
+ */
+export function Volta({
+  m,
+  porQueLeve,
+  dia,
+  normal,
+  respondida,
+  refazer,
+  agoraNao,
+}: {
+  m: MensagemDeVolta;
+  /** A linha da semana leve da volta, com o motivo; ausente na pausa de 14 a 20 dias. */
+  porQueLeve: string | null;
+  dia: DiaPrograma;
+  normal: DiaPrograma;
+  respondida: boolean;
+  refazer: () => void;
+  agoraNao: () => void;
+}) {
+  const series = dia.exercicios.reduce((t, x) => t + x.series, 0);
+  const total = normal.exercicios.reduce((t, x) => t + x.series, 0);
+  const rirs = dia.exercicios.map((x) => x.rir);
+  const rir: [number, number] = [Math.min(...rirs.map((x) => x[0])), Math.max(...rirs.map((x) => x[1]))];
+  return (
+    <>
+      <h2 id="hoje-t">{m.titulo}</h2>
+      <p className="apoio num">
+        <b>{dia.nome}</b> · {dia.exercicios.length} exercícios · ~{dia.minutosEstimados} min
+      </p>
+      <dl className="volta-numeros">
+        <div>
+          <dt>Séries no {dia.nome}</dt>
+          <dd>
+            <span className="barra-volta" aria-hidden="true">
+              <i style={{ width: `${Math.round((series / Math.max(1, total)) * 100)}%` }} />
+            </span>
+            {series} de {total}
+          </dd>
+        </div>
+        <div>
+          <dt>Reserva</dt>
+          <dd>{faixaPorExtenso(rir)} repetições</dd>
+        </div>
+      </dl>
+      {porQueLeve && <p className="ajuda comeco-leve">{porQueLeve}</p>}
+      {m.refazerNivel && !respondida && (
+        <div className="opcoes linha">
+          <button type="button" className="btn sec pequeno" onClick={refazer}>
+            Refazer o nível
+          </button>
+          <button type="button" className="btn sec pequeno" onClick={agoraNao}>
+            Agora não
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function Ajustes({ opcoes, escolher }: { opcoes: Opcao[]; escolher: (o: Opcao) => void }) {
+  return (
+    <section className="box ajustes" aria-labelledby="ajustes">
+      <h2 id="ajustes">Ajustes possíveis</h2>
+      <p className="ajuda">
+        Tocar numa opção gera o programa de novo.
+      </p>
+      <ul className="opcoes-ajuste">
+        {opcoes.map((o) => (
+          <li key={o.id + o.titulo}>
+            <button type="button" className="opcao-ajuste com-seta" onClick={() => escolher(o)}>
+              <b>{o.titulo}</b>
+              <span>{o.texto}</span>
+              <Icone nome="chevron-right" />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

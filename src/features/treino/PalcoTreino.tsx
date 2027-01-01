@@ -8,7 +8,8 @@ import { Icone } from '../app/icones';
 import { largarCiclo, pedirAoBoneco, pedirCiclo, type Ficha, type QuadroGuia } from '../programa/desenhoFora';
 
 // O guia dentro do treino (frontend novo, 12/11/2026; docs/revisoes/frontend-novo/proposta.md, seção 10): o Boneco
-// animado é a peça central da tela da série, com os 4 modos e a legenda de cada um logo abaixo. O desenho é o do motor,
+// animado é a peça central da tela da série; os 4 modos, a legenda, a velocidade e o ângulo ficam no ampliado. Este é o
+// único lugar do desenho no treino: trocar o boneco é trocar este componente (e Miniatura.tsx), com as mesmas props. O desenho é o do motor,
 // sem mudança: os quadros chegam do Worker do Boneco, como na tela do guia (Guia.tsx), que continua existindo para o
 // texto completo (montagem, checklist, todos os erros, vistas e câmera lenta).
 
@@ -218,7 +219,7 @@ export function PalcoTreino({
     </>
   );
   return (
-    <section className={`palco-treino${ampliado ? ' palco-ampliado' : ''}`} aria-label={ampliado ? 'Guia de execução, ampliado' : 'Guia de execução'} aria-busy={!desenhou}>
+    <section className={`palco-treino${ampliado ? ' palco-ampliado' : ' palco-repouso'}`} aria-label={ampliado ? 'Guia de execução, ampliado' : 'Guia de execução'} aria-busy={!desenhou}>
       {ampliado ? (
         <div className="palco-btn palco-grande">
           {desenho}
@@ -227,9 +228,12 @@ export function PalcoTreino({
           </button>
         </div>
       ) : (
-        <button type="button" className="palco-btn" aria-label="Ampliar o guia" aria-haspopup="dialog" onClick={aoAmpliar}>
+        <button type="button" className="palco-btn" aria-label="Como fazer: ampliar o guia" aria-haspopup="dialog" onClick={aoAmpliar}>
           {desenho}
-          <Icone nome="maximize-2" className="toca" />
+          <span className="toca">
+            <Icone nome="play" />
+            <span>Como fazer</span>
+          </span>
         </button>
       )}
       {/* a nota (montagem segura ou segurança) vem logo abaixo do desenho: é lida antes do "Entendi" */}
@@ -248,27 +252,31 @@ export function PalcoTreino({
           </div>
         </div>
       )}
-      <div className="modos-treino" role="group" aria-label="O que o guia mostra">
-        {MODOS.map(([m, rotulo]) => (
-          <button key={m} type="button" aria-pressed={modo === m} onClick={() => trocarModo(m)}>
-            {rotulo}
-          </button>
-        ))}
-      </div>
-      <p className="legenda-do-modo">
-        {txt && modo === 'tec' && txt.cues.join(' ')}
-        {txt && modo === 'err' && (
-          <>
-            <b>{txt.errors[0]!.title}.</b> {txt.errors[0]!.desc}
-          </>
-        )}
-        {txt && modo === 'mus' && (
-          <>
-            <b>Onde sentir:</b> {txt.feel}
-          </>
-        )}
-        {modo === 'traj' && 'Trajetória da carga/mão (a seta mostra a fase concêntrica).'}
-      </p>
+      {ampliado && (
+        <>
+          <div className="modos-treino" role="group" aria-label="O que o guia mostra">
+            {MODOS.map(([m, rotulo]) => (
+              <button key={m} type="button" aria-pressed={modo === m} onClick={() => trocarModo(m)}>
+                {rotulo}
+              </button>
+            ))}
+          </div>
+          <p className="legenda-do-modo">
+            {txt && modo === 'tec' && txt.cues.join(' ')}
+            {txt && modo === 'err' && (
+              <>
+                <b>{txt.errors[0]!.title}.</b> {txt.errors[0]!.desc}
+              </>
+            )}
+            {txt && modo === 'mus' && (
+              <>
+                <b>Onde sentir:</b> {txt.feel}
+              </>
+            )}
+            {modo === 'traj' && 'Trajetória da carga/mão (a seta mostra a fase concêntrica).'}
+          </p>
+        </>
+      )}
     </section>
   );
 }
