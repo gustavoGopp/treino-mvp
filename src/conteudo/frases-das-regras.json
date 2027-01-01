@@ -223,6 +223,10 @@
     "titulo": "Quando um exercício para de evoluir",
     "frase": "Estagnar é passar vários treinos seguidos no mesmo exercício e na mesma carga sem ganhar repetição: 4 treinos para o iniciante, 8 para o intermediário e 16 para o avançado. O aviso aparece uma vez e só volta depois de outros tantos treinos parados. A saída, nesta ordem: 1) faixa de repetições mais larga; 2) carga 10% menor; 3) semana leve, se 2 ou mais estagnarem; 4) variação equivalente. Na fase de aprendizado do iniciante não há esse aviso."
   },
+  "progressao.sinal-de-musculo": {
+    "titulo": "Peso subindo é um bom sinal",
+    "frase": "Num estudo com 39 homens que não treinavam, em 15 semanas de treino de perna, o músculo e a força da coxa subiram juntos em cada pessoa. Por isso o app lê o peso subindo como sinal de que o treino funciona. É um sinal, não uma prova: não se sabe se vale igual para mulheres, para a parte de cima do corpo nem para quem treina há anos."
+  },
   "readaptacao.gatilho": {
     "titulo": "Volta de pausa informada no cadastro",
     "frase": "Vale para a pausa que você informa no cadastro; a pausa percebida durante o uso tem regra própria. Menos de 2 semanas sem treinar: retoma normal, com a mesma carga. De 2 a menos de 3 semanas: 1 repetição de reserva a mais na 1ª vez que você fizer cada dia do programa. 3 semanas ou mais: volta gradual, pelas regras das semanas 1, 2 e 3 da volta de pausa. A volta gradual existe para evitar dano e dor."
