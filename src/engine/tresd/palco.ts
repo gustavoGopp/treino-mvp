@@ -106,7 +106,7 @@ export class Palco {
     this.re.shadowMap.enabled = true;
     this.re.shadowMap.type = THREE.PCFSoftShadowMap;
     this.re.setClearAlpha(0);
-    this.re.setPixelRatio(Math.min(devicePixelRatio, 2));
+    this.re.setPixelRatio(this.pontos());
     this.cena3.add(this.corpo.grupo, this.linhas);
     this.piso = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), new THREE.ShadowMaterial({ opacity: 0.2 }));
     this.piso.rotation.x = -Math.PI / 2;
@@ -156,6 +156,7 @@ export class Palco {
       this.tracar(cena.mov);
     }
     this.cena = cena;
+    this.lentos = this.medidos = 0;
     this.giro.mao = false;
     this.giro.salta = true;
     this.ultimo = '';
@@ -210,15 +211,25 @@ export class Palco {
     this.desenhar(passo);
     this.medir(dt);
   };
-  /** Se o celular não dá conta, a imagem fica mais leve aos poucos: menos pontos na tela e, por fim, sem sombra. */
+  /** Quantos pontos por ponto de tela: os do celular (em geral 3) e, se ele não dá conta, menos, um degrau de cada vez. */
+  private pontos() {
+    return Math.min(devicePixelRatio, [3, 2, 1.5][this.nivel]!);
+  }
+  /**
+   * Se o celular não dá conta, a imagem fica mais leve aos poucos: primeiro menos pontos e sombra menor; por fim, sem sombra.
+   * Só conta a lentidão que dura (30 de 45 quadros): o engasgo de abrir a tela baixava a nitidez pelo resto do uso (01/01/2027).
+   */
   private medir(dt: number) {
-    if (this.nivel >= 2 || ++this.medidos < 10) return;
-    this.lentos = dt > 0.045 ? this.lentos + 1 : Math.max(0, this.lentos - 0.5);
-    if (this.lentos < 12) return;
+    if (this.nivel >= 2) return;
+    this.medidos++;
+    if (dt > 0.045) this.lentos++;
+    if (this.medidos < 45) return;
+    const pesado = this.lentos >= 30;
     this.lentos = 0;
     this.medidos = 0;
+    if (!pesado) return;
     this.nivel++;
-    this.re.setPixelRatio(Math.min(devicePixelRatio, this.nivel === 1 ? 1.4 : 1));
+    this.re.setPixelRatio(this.pontos());
     if (this.nivel === 1) {
       this.luz.shadow.mapSize.set(1024, 1024);
       // o mapa da sombra é refeito no tamanho novo

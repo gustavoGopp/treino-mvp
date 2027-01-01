@@ -76,6 +76,9 @@ test('a aba Erros do guia aponta onde está o erro também quando o texto e o mo
   await ligar3d(page);
   await page.goto('/guia/abdominal-declinado');
   await expect(page.locator('.stage .palco3d[data-pronto]')).toBeVisible();
+  // a pessoa nasce na resolução da tela do celular (até 3 pontos por ponto); antes, o teto era 2
+  const nitidez = await page.locator('.stage canvas').evaluate((c: HTMLCanvasElement) => c.width / c.clientWidth / window.devicePixelRatio);
+  expect(nitidez).toBeGreaterThan(0.98);
   await page.getByRole('button', { name: 'Erros', exact: true }).click();
   await expect(page.locator('.stage [data-etiqueta="erro"]')).toHaveText('aqui');
 });

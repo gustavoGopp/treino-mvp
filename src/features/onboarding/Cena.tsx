@@ -7,7 +7,7 @@ import { semMovimento } from '../app/palco';
 
 /** largura e altura de um quadro, quantos quadros e quantos por linha */
 const FOLHAS = {
-  hero: [660, 914, 24, 4],
+  hero: [780, 1080, 24, 4],
   remada: [620, 596, 20, 4],
   ombro: [440, 588, 20, 4],
   academia: [560, 478, 15, 4],
