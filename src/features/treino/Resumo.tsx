@@ -4,7 +4,7 @@ import { POR_ID } from '../../domain/biblioteca';
 import { noticiaDoTreino } from '../../domain/acompanhamento/noticia';
 import { compromissoDoTreino, proximaDataSugerida } from '../../domain/acompanhamento/agenda';
 import { cartaoDaSemana, semanasSeguidas, treinoNaSemanaEmPalavras } from '../../domain/acompanhamento/semana';
-import { proximoDia, resumoSessao, sugestaoDoExercicio, textoCarga } from '../../domain/sessao';
+import { paradaAnterior, proximoDia, resumoSessao, sugestaoDoExercicio, textoCarga } from '../../domain/sessao';
 import { aCarga, metaDoExercicio, paraCarga } from '../../domain/sessao/meta';
 import { localDaSessao, programaDe } from '../../storage/esquema';
 import { AvisoSalvar } from '../app/avisos';
@@ -131,8 +131,11 @@ export function Resumo() {
     navigate('/treino', { replace: true });
   };
 
-  // o que estava no treino e ficou sem nenhuma série (o que parou por segurança não conta como falta)
-  const faltou = s.exercicios.filter((e) => !e.series.length && !e.interrompido).map((e) => POR_ID[e.exId]?.nome.toLowerCase());
+  // o que estava no treino e ficou sem nenhuma série. Não conta como falta o que parou por segurança, hoje ou no treino
+  // anterior (o app manda pular), nem o que deu lugar a outro numa troca.
+  const antes = estado.historico.filter((h) => h.id !== s.id);
+  const saiuNaTroca = (k: number) => s.exercicios.some((t, j) => j > k && t.noLugarDe === (s.exercicios[k]!.noLugarDe ?? s.exercicios[k]!.exId));
+  const faltou = s.exercicios.filter((e, k) => !e.series.length && !e.interrompido && !saiuNaTroca(k) && !paradaAnterior(antes, e.exId)).map((e) => POR_ID[e.exId]?.nome.toLowerCase());
   // o placar do treino: os números de hoje são o maior elemento da tela
   const placar = (
     <div className={`numeros num${s.encerradaPorAlerta ? '' : ' placar'}`}>

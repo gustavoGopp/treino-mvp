@@ -21,7 +21,7 @@ import {
   type OpcoesSugestao,
   type Sessao,
 } from '../../domain/sessao';
-import { acabou, aposSerie, duplaDe, itensDoTreino, motivoSeparado, parDe, proximoIndice, rodadaDe, ultimaFeita, vezDe, type SoltosDaDupla } from '../../domain/sessao/dupla';
+import { acabou, aposSerie, duplaDe, itensDoTreino, motivoSeparado, parDe, proximoIndice, rodadaDe, superado, ultimaFeita, vezDe, type SoltosDaDupla } from '../../domain/sessao/dupla';
 import { paraOFim } from '../../domain/sessao/ajustes';
 import { metaDoExercicio, metaEmPalavras } from '../../domain/sessao/meta';
 import type { Inventario } from '../../domain/taxonomia/equipamentos';
@@ -209,6 +209,8 @@ export function Treino() {
   const { x, feito } = itens[i]!;
   daSerie.current = { exId: feito.exId, feitas: feito.series.length };
   const completo = acabou(itens[i]!);
+  // na ordem de hoje, e não na do programa: "Fazer primeiro" e "Aparelho ocupado" mudam quem aquece (tempo.aquecimento)
+  const listaDeHoje = { ...dia, exercicios: itens.map((t) => t.x) };
   // A dupla conduzida (tempo.superserie; docs/revisoes/dupla-conduzida): os dois exercícios da rodada, ou nenhum.
   const dupla = duplaDe(itens, i, { jaFez, soltos });
   const separado = motivoSeparado(itens, i, { jaFez, soltos });
@@ -419,7 +421,7 @@ export function Treino() {
   const pergunta = <PerguntaReserva perguntas={perguntas} comAjuda={!estado.historico.length} aoResponder={responder} />;
   // "Aparelho ocupado": o exercício (os dois, na dupla) vai para o fim da lista, se ainda há outro a fazer antes dele
   const aDeixar = dupla?.every((k) => !acabou(itens[k]!)) ? [...dupla] : [i];
-  const podeDeixar = !completo && itens.some((t, k) => k > Math.max(...aDeixar) && !acabou(t));
+  const podeDeixar = !completo && !superado(itens, i) && itens.some((t, k) => k > Math.max(...aDeixar) && !acabou(t) && !superado(itens, k));
   const deixarParaDepois = () => {
     const { onde } = paraOFim(sessao.exercicios, aDeixar);
     const nova = itens.map((_, k) => itens[onde.indexOf(k)]!);
@@ -427,7 +429,7 @@ export function Treino() {
     // o que aponta para o lugar na lista acompanha a mudança
     setNotasDeAgora((l) => Object.fromEntries(Object.entries(l).map(([k, v]) => [onde[Number(k)]!, v])));
     setAviso((a) => a && { ...a, alvos: a.alvos.map((k) => onde[k]!) });
-    const vem = nova.findIndex((t, k) => k >= Math.min(...aDeixar) && !acabou(t));
+    const vem = nova.findIndex((t, k) => k >= Math.min(...aDeixar) && !acabou(t) && !superado(nova, k));
     const par = duplaDe(nova, vem, { jaFez, soltos });
     fecharGuia();
     setSalva(null);
@@ -558,6 +560,8 @@ export function Treino() {
   // "Senti algo" continua ao alcance com qualquer folha aberta. Na pergunta, sem resposta: vale para os dois.
   const tocarSentiAlgo = () => {
     if (painel === 'qual' && dupla) sentiuEm(dupla);
+    // nenhuma outra folha fica por cima da orientação (a do peso e a das repetições se fecham no registro)
+    setCorrigindo(null);
     setPainel(painel === 'sentir' ? 'nenhum' : 'sentir');
   };
 
@@ -821,9 +825,9 @@ export function Treino() {
                   {!doeuHoje && <Sugestao x={x} estado={estado} inventario={inventario} opcoes={opcoesCargaHoje} naTela={rascunho?.carga} />}
                   {/* régua cara-humana, cortes aprovados pelo Gustavo em 22/11/2026: o lembrete do aquecimento aparece uma vez, no 1º exercício do treino, e
                       não em cada exercício que abre um grupo (tempo.aquecimento; a regra inteira está em "Entenda o treino") */}
-                  {i === 0 && precisaAquecer(dia, dia.exercicios.findIndex((y) => y === vaga)) && (
+                  {i === 0 && precisaAquecer(listaDeHoje, 0) && (
                     <p className="dica">
-                      Aqueça {outro && precisaAquecer(dia, dia.exercicios.findIndex((y) => y.exId === outro.vagaId)) ? 'os dois' : 'antes'}: 1–2 séries leves, sem contar.
+                      Aqueça {doOutroLado !== null && precisaAquecer(listaDeHoje, doOutroLado) ? 'os dois' : 'antes'}: 1–2 séries leves, sem contar.
                     </p>
                   )}
                   {/* tempo.superserie.primeira-vez: a lista do programa diz "dupla", e a tela conduz um de cada vez */}
@@ -846,6 +850,7 @@ export function Treino() {
                 dorDaVez={dorDaVez}
                 aoFazer={feita}
                 travado={!!dupla && recemSalva}
+                comFolha={painel !== 'nenhum'}
                 aoRascunho={aoRascunho}
                 guardada={preenchidas.find((p) => p.exId === feito.exId && p.feitas === feito.series.length)}
                 estado={estado}
@@ -858,7 +863,7 @@ export function Treino() {
             <>
               <p className="status-ok">Séries completas.</p>
               {/* sem descanso depois da última série do treino, a pergunta vem aqui */}
-              {!descanso.ativo && itens.every(acabou) && pergunta}
+              {!descanso.ativo && ultimo && pergunta}
               {dicaDaReserva(i)}
             </>
           )}
@@ -966,7 +971,12 @@ export function Treino() {
             serie={serieACorrigir}
             degraus={opcoesCarga(aCorrigir.exId, inventario).degraus?.length}
             aoGuardar={(nova) => {
-              atualizar((e) => corrigirSerie(e, { exIndex: corrigindo.k, n: corrigindo.n }, nova));
+              const onde = { exIndex: corrigindo.k, n: corrigindo.n };
+              // a série é salva antes da resposta: com a resposta dada aqui, a marca de acerto do peso é refeita
+              const { rir: _rir, ...serie } = serieACorrigir;
+              void _rir;
+              const acerto = ehAcerto(onde.exIndex, aCorrigir.series.slice(0, onde.n), { ...serie, ...nova });
+              atualizar((e) => responderReserva(corrigirSerie(e, onde, nova), onde, nova.rir, acerto));
               esquecerNotas([corrigindo.k]);
               setCorrigindo(null);
               // a próxima série é refeita a partir do valor corrigido

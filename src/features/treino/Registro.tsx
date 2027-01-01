@@ -14,7 +14,7 @@ import { FolhaDasReps, FolhaDoPeso, nomeDoDegrau, numeroDaCarga, type OpcoesDoPe
 // "Quantas ainda conseguiria?" vem depois, no descanso (Reserva.tsx; registro.treino-feito).
 
 /** A série preenchida e ainda não salva: fica no aparelho, para o app fechado no meio voltar igual. Sem dor. */
-export type SeriePreenchida = { exId: string; /** Quantas séries dele já estavam feitas. */ feitas: number; carga?: Carga; reps: number; /** A pessoa mudou o peso ou as repetições: a resposta do descanso não troca mais. */ mexida?: boolean };
+export type SeriePreenchida = { exId: string; /** Quantas séries dele já estavam feitas. */ feitas: number; carga?: Carga; reps: number; /** A pessoa mudou o peso: a resposta do descanso não o troca mais. */ mexida?: boolean };
 /** O que está preenchido para a série que vem: o descanso mostra e deixa mudar o peso sem sair dele. */
 export type Rascunho = { carga?: Carga; reps: number; mexida: boolean; mudarPeso: () => void };
 
@@ -53,6 +53,7 @@ export function RegistroSerie({
   opcoes,
   aoPesosOutros,
   travado,
+  comFolha,
   guardada,
 }: {
   /** A série que já estava preenchida quando o app fechou ou a pessoa saiu do exercício. */
@@ -61,6 +62,8 @@ export function RegistroSerie({
   numero: number;
   /** Por 1 s depois de salvar a série do outro da dupla: o botão fica no mesmo lugar, e um toque duplo registraria esta. */
   travado?: boolean;
+  /** O treino abriu outra folha ("Senti algo" fica ao alcance por cima desta): a do peso e a das repetições se fecham. */
+  comFolha: boolean;
   anteriores: SerieRegistrada[];
   /** A nota de dor desde a última série: de 3 a 5, a carga já vem menor. */
   dorDaVez: number;
@@ -122,6 +125,9 @@ export function RegistroSerie({
   /** A folha aberta: o peso ou as repetições da série, ou os de uma queda do drop set. */
   const [aberta, setAberta] = useState<{ de: 'peso' | 'reps'; queda?: number } | null>(null);
   const fechar = () => setAberta(null);
+  useEffect(() => {
+    if (comFolha) setAberta(null);
+  }, [comFolha]);
   // "Meus pesos são outros" (lote M1 da análise crítica): só onde a lista vem de halteres fixos, que podem ter vindo do
   // kit típico de um atalho. Halter de montar, kettlebell e caneleira saem do que a própria pessoa contou.
   const halterFixo = op.tipo === 'halter' && inventario.halteres_fixos && !inventario.anilhas_e_manoplas ? inventario.halteres_fixos : undefined;
@@ -187,7 +193,6 @@ export function RegistroSerie({
             valor={reps}
             aoMudar={(n) => {
               setReps(n);
-              setMexida(true);
             }}
             aoFechar={fechar}
           />

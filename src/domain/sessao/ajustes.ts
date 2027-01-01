@@ -34,10 +34,15 @@ export function comAjustes(doDia: ExercicioNoLocal[], a: AjustesDeHoje): Exercic
     lista = [...ks.map((k) => lista[k]!), ...lista.filter((_, k) => !ks.includes(k))];
   }
   const ficam = lista.filter((x) => !a.fora.includes(vagaDe(x)));
-  return (ficam.length ? ficam : lista).map((x) => {
+  const base = ficam.length ? ficam : lista;
+  const hoje = base.map((x) => {
     const alt = a.trocas[vagaDe(x)];
     return alt && x.alternativas.includes(alt) ? { ...prescricaoDaVaga(x, alt), alternativas: x.alternativas, noLugarDe: vagaDe(x) } : x;
   });
+  // um exercício não entra duas vezes: a troca que aponta para quem já está na lista (a de antes foi desfeita) não vale
+  const repetida = () => hoje.findIndex((x, k) => x !== base[k] && hoje.some((y, j) => j !== k && y.exId === x.exId));
+  for (let k = repetida(); k >= 0; k = repetida()) hoje[k] = base[k]!;
+  return hoje;
 }
 
 /** "Fazer primeiro" muda alguma coisa? (não, para quem já está na frente) */

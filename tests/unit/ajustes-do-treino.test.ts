@@ -57,6 +57,15 @@ describe('ajustes de hoje', () => {
     expect(comAjustes(soltos, { ...SEM_AJUSTES, trocas: { [x.exId]: 'nao-existe' } })).toEqual(soltos);
   });
 
+  it('um exercício não entra duas vezes: desfeita a troca que o tirou, a que o usava em outra vaga não vale', () => {
+    const [a, b] = soltos as [ExercicioNoLocal, ExercicioNoLocal];
+    const lista = [{ ...a, alternativas: ['x1'] }, { ...b, alternativas: [a.exId] }];
+    expect(ids(comAjustes(lista, { ...SEM_AJUSTES, trocas: { [a.exId]: 'agachamento-peso-corpo', [b.exId]: a.exId } }))).toEqual([a.exId, b.exId]);
+    const com = [{ ...a, alternativas: ['agachamento-peso-corpo'] }, lista[1]!];
+    expect(ids(comAjustes(com, { ...SEM_AJUSTES, trocas: { [a.exId]: 'agachamento-peso-corpo', [b.exId]: a.exId } }))).toEqual(['agachamento-peso-corpo', a.exId]);
+    expect(ids(comAjustes(com, { ...SEM_AJUSTES, trocas: { [b.exId]: a.exId } }))).toEqual([a.exId, b.exId]);
+  });
+
   it('o treino começa com os ajustes, e continua válido no esquema', () => {
     const [a, b] = ids(dia) as [string, string];
     const e = iniciarSessao(ana(), T0, undefined, undefined, 0, { ...SEM_AJUSTES, fora: [a] });

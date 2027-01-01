@@ -30,6 +30,23 @@ Os textos de saúde e segurança ("Senti algo", a parada anterior, os alertas) s
 - **O Boneco é o mesmo.** O desenho fica num componente só (`PalcoTreino`), para a versão 3D entrar depois sem refazer a tela.
 - **"Desfazer a última série" saiu do menu:** a série se desfaz por 5 segundos e, depois, se corrige ou se apaga tocando nela.
 
+## Revisão por quem não escreveu o código (01/01/2027)
+
+Oito achados, todos consertados e, menos onde está dito, com teste (`tests/e2e/lista-do-treino.spec.ts` e `tests/unit/ajustes-do-treino.test.ts`).
+
+| Achado | Conserto |
+|---|---|
+| Com a lista fora da ordem do programa, o lembrete de aquecer sumia | segue a ordem de hoje |
+| A folha do peso ficava aberta por cima da orientação de "Senti algo" | as folhas da série se fecham no toque |
+| Depois de uma troca no meio, a última série do treino não perguntava quantas sobraram | pergunta sempre que nada mais falta |
+| A resposta dada em "Corrigir" deixava a série marcada como acerto do peso | a marca é refeita |
+| O fim dizia "Faltou" de um exercício trocado, ou que o app mandou pular | só conta o que ficou mesmo sem fazer (o "mandou pular" sem teste próprio) |
+| Desfazer uma troca de hoje podia pôr o mesmo exercício duas vezes | a troca repetida não vale |
+| "Aparelho ocupado" podia abrir um exercício que já tinha saído | ele é pulado |
+| Mudar só as repetições impedia a resposta de acertar o peso | só o peso mudado à mão fica |
+
+Achados dos testes de tela na mesma rodada: voltar ao par pulado não refazia a dupla; com três séries feitas, "Fiz a série" saía da tela em 390 × 664; "Senti algo" quebrava a linha em 360 px na dupla.
+
 ## O que não foi testado
 
 - Nenhum celular de verdade: as telas foram conferidas no Chromium, em tamanho de celular.

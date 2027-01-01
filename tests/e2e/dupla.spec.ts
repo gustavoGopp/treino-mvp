@@ -1,7 +1,7 @@
 import { comHistorico, type SessaoFeita } from './apoio/historico';
 import { expect, test, type Page } from './base';
 import { criterios, semPassarDaMargem } from './criterios';
-import { abrirTrocar, ana, andarNaLista, botaoDaLista, escolherPeso, esperaPeso, fizASerie, folhaPronta, irAoExercicio, lerAntesDeTocar, listaDoTreino, proximoExercicio, seguirDoDescanso } from './jornada';
+import { abrirTrocar, ana, botaoDaLista, escolherPeso, esperaPeso, fizASerie, folhaPronta, irAoExercicio, lerAntesDeTocar, listaDoTreino, seguirDoDescanso } from './jornada';
 
 // A dupla conduzida (tempo.superserie; docs/revisoes/dupla-conduzida, aprovada pelo Gustavo em 31/12/2026) na tela. A Ana é
 // fictícia: na 4ª semana, o Corpo todo A abre com a dupla agachamento goblet (4 séries) e supino reto (2 séries), e segue
