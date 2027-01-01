@@ -21,11 +21,11 @@ import { agoraIso, comProgramaNovo, fusoDoAparelho, mesmoConteudo, resultadoDoEs
 import { Icone } from '../app/icones';
 import { AvisoInstalar, AvisoSalvar, LembreteCopia } from '../app/avisos';
 import { Marcar, NavInferior, Titulo, Topo } from '../app/ui';
-import { Folha } from '../app/Folha';
 import { Miniatura } from './Miniatura';
 import { FaixaSemana } from '../acompanhamento/FaixaSemana';
 import { SemanaLeve } from '../acompanhamento/SemanaLeve';
 import { aceitarMargemTempo, recusarMargemTempo, ritmoDoEstado, semanaDoEstado, semanaLeveDoEstado } from '../acompanhamento/acoes';
+import { treinosDaSemana } from '../trazer/dias';
 
 // A folha do exercício (a troca, o como fazer, a montagem segura) só baixa quando a pessoa a abre: fora do pacote da tela do programa (limite de peso).
 const QuadroSemAnimacao = lazy(() => import('./SemAnimacao').then((m) => ({ default: m.QuadroSemAnimacao })));
@@ -33,6 +33,7 @@ const Volta = lazy(() => import('./PartesDoPrograma').then((m) => ({ default: m.
 const PelaTriagem = lazy(() => import('./PartesDoPrograma').then((m) => ({ default: m.PelaTriagem })));
 const CuidadosPressao = lazy(() => import('./PartesDoPrograma').then((m) => ({ default: m.CuidadosPressao })));
 const TempoProposto = lazy(() => import('./PartesDoPrograma').then((m) => ({ default: m.TempoProposto })));
+const FolhaDosAvisos = lazy(() => import('./PartesDoPrograma').then((m) => ({ default: m.FolhaDosAvisos })));
 const OndeHoje = lazy(() => import('./PartesDoPrograma').then((m) => ({ default: m.OndeHoje })));
 const Ajustes = lazy(() => import('./PartesDoPrograma').then((m) => ({ default: m.Ajustes })));
 const FolhaDoExercicio = lazy(() => import('./FolhaDoExercicio').then((m) => ({ default: m.FolhaDoExercicio })));
@@ -125,7 +126,7 @@ export function Programa() {
     setAviso('Programa de antes de volta.');
   };
 
-  const escolher = (o: Opcao) => {
+  const escolher = (o: Opcao, rotinaDe: (e: Estado) => NonNullable<Estado['rotina']>) => {
     setVerAvisos(false);
     if (estado.sessaoAtual) return;
     if (o.id === 'manter') {
@@ -137,15 +138,7 @@ export function Programa() {
     atualizar((s) =>
       regerar({
         ...s,
-        rotina: {
-          diasSemana: o.perfil.diasSemana,
-          // A divisão escolhida só vale para o mesmo número de dias (divisao.recomendacao).
-          ...(o.perfil.divisao ? { divisao: o.perfil.divisao } : {}),
-          minutosSessao: o.perfil.minutosSessao,
-          prioridades: o.perfil.prioridades,
-          // O objetivo não muda com o ajuste (antes, sumia daqui e o programa voltava a "ganhar músculo" sem avisar).
-          ...(s.rotina?.objetivo ? { objetivo: s.rotina.objetivo } : {}),
-        },
+        rotina: rotinaDe(s),
         ajustes: undefined,
       }),
     );
@@ -306,7 +299,7 @@ export function Programa() {
   };
   const mostrarVolta = volta && !estado.sessaoAtual;
   // Lote M5: quem volta depois de alguns dias (menos de 14) é recebido, no tom da volta de pausa; nada muda no treino.
-  const recepcao = estado.sessaoAtual ? null : recepcaoCurta(hoje, estado.rotina?.diasSemana ?? salvo.dias.length);
+  const recepcao = estado.sessaoAtual ? null : recepcaoCurta(hoje, treinosDaSemana(estado) ?? salvo.dias.length);
   // Lote M3 da análise crítica (22/11/2026): a semana leve do começo se anuncia. O programa mostrava menos séries e
   // menos minutos que o pedido sem dizer por quê; a explicação inteira continua em "Entenda o treino".
   // (iniciante.fase-aprendizado, readaptacao.semana1 e readaptacao.semana2; a semana leve pedida tem a sua própria linha.)
@@ -337,15 +330,7 @@ export function Programa() {
                   dia={diaDoPrograma}
                   tempo={tempoDoDia(diaDoPrograma.minutosEstimados)}
                   normal={normalDoDia}
-                  respondida={respondeuDepoisDoUltimoTreino(estado.respostas?.voltaLongaEm, estado.historico)}
-                  refazer={() => {
-                    atualizar((s) => ({ ...s, respostas: { ...s.respostas, voltaLongaEm: agoraIso() } }));
-                    navigate('/comecar/nivel?de=programa');
-                  }}
-                  agoraNao={() => {
-                    atualizar((s) => ({ ...s, respostas: { ...s.respostas, voltaLongaEm: agoraIso() } }));
-                    setAviso('Tudo bem: o programa segue, com a mesma volta leve.');
-                  }}
+                  avisar={setAviso}
                 />
               </Suspense>
             ) : (
@@ -448,14 +433,9 @@ export function Programa() {
           </div>
         )}
         {verAvisos && naFolha.length > 0 && (
-          <Folha titulo={naFolha.length === 1 && naFolha[0]!.id === 'ajustes' ? 'Ajustes possíveis' : 'Avisos'} aoFechar={() => setVerAvisos(false)}>
-            {naFolha.map((a, i) => (
-              <div key={a.id} className={naFolha.length === 1 ? 'pilha so-um' : 'pilha'}>
-                {i === 1 && naFolha === fila && <h3 className="rotulo">{outros.length === 1 ? 'Mais 1 aviso' : `Mais ${outros.length} avisos`}</h3>}
-                {a.bloco}
-              </div>
-            ))}
-          </Folha>
+          <Suspense fallback={null}>
+            <FolhaDosAvisos avisos={naFolha} separar={naFolha === fila} aoFechar={() => setVerAvisos(false)} />
+          </Suspense>
         )}
 
         {maquinas.length > 0 && !depois && !verAvisos && (
@@ -569,7 +549,7 @@ function PintarTela({ cor }: { cor: Cor }) {
   return null;
 }
 
-type AvisoDaFila = { id: string; linha: ReactNode; bloco: ReactNode; acao?: { rotulo: string; fazer: () => void }; /** o que o botão da linha diz quando abre a folha ("Ver", se nada for dito) */ rotuloVer?: string };
+export type AvisoDaFila = { id: string; linha: ReactNode; bloco: ReactNode; acao?: { rotulo: string; fazer: () => void }; /** o que o botão da linha diz quando abre a folha ("Ver", se nada for dito) */ rotuloVer?: string };
 
 /** O começo comum dos nomes dos dias ("Corpo todo "), que sai das abas para elas caberem a 320 px; o leitor de tela lê o nome inteiro. */
 function prefixoComum(nomes: string[]): string {
@@ -579,12 +559,6 @@ function prefixoComum(nomes: string[]): string {
   while (partes.every((p) => p.length > k + 1 && p[k] === partes[0]![k])) k++;
   return k ? `${partes[0]!.slice(0, k).join(' ')} ` : '';
 }
-
-/** A pessoa já respondeu à proposta depois do último treino (a proposta não volta a cada abertura). */
-const respondeuDepoisDoUltimoTreino = (em: string | undefined, historico: Estado['historico']) => {
-  const fim = historico.filter(treinoFeito).at(-1)?.fim;
-  return !!em && (!fim || Date.parse(em) > Date.parse(fim));
-};
 
 /**
  * Uma linha da lista do dia: a imagem, na cor do músculo, o nome, "4 séries de 8 a 12" e o peso de hoje. Um toque abre a

@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import type { MensagemDeVolta } from '../../domain/acompanhamento/volta';
 import type { DiaPrograma } from '../../domain/gerador';
 import type { Opcao } from '../../domain/gerador/opcoes';
@@ -6,7 +6,11 @@ import { faixaPorExtenso } from '../../domain/numero';
 import { CUIDADOS_PRESSAO, efeitoDaDor } from '../../domain/triagem';
 import type { Estado } from '../../storage/esquema';
 import { EFEITO_DA_DOR, NOME_ARTICULACAO } from '../onboarding/articulacoes';
+import { treinoFeito } from '../../domain/sessao';
+import { agoraIso, useApp } from '../app/estado';
+import { Folha } from '../app/Folha';
 import { Icone } from '../app/icones';
+import type { AvisoDaFila } from './Programa';
 
 // Partes da tela do programa que aparecem de vez em quando: só baixam quando são precisas (o limite de peso da 1ª tela).
 
@@ -20,9 +24,7 @@ export function Volta({
   dia,
   tempo,
   normal,
-  respondida,
-  refazer,
-  agoraNao,
+  avisar,
 }: {
   m: MensagemDeVolta;
   /** A linha da semana leve da volta, com o motivo; ausente na pausa de 14 a 20 dias. */
@@ -31,10 +33,16 @@ export function Volta({
   /** Quanto o treino deve levar, por extenso (tempo.calibracao). */
   tempo: string;
   normal: DiaPrograma;
-  respondida: boolean;
-  refazer: () => void;
-  agoraNao: () => void;
+  /** A mensagem de baixo da tela. */
+  avisar: (texto: string) => void;
 }) {
+  const { estado, atualizar } = useApp();
+  const navigate = useNavigate();
+  // já respondeu à proposta depois do último treino: ela não volta a cada abertura
+  const em = estado.respostas?.voltaLongaEm;
+  const fim = estado.historico.filter(treinoFeito).at(-1)?.fim;
+  const respondida = !!em && (!fim || Date.parse(em) > Date.parse(fim));
+  const responder = () => atualizar((s) => ({ ...s, respostas: { ...s.respostas, voltaLongaEm: agoraIso() } }));
   const series = dia.exercicios.reduce((t, x) => t + x.series, 0);
   const total = normal.exercicios.reduce((t, x) => t + x.series, 0);
   const rirs = dia.exercicios.map((x) => x.rir);
@@ -63,10 +71,18 @@ export function Volta({
       {porQueLeve && <p className="ajuda comeco-leve">{porQueLeve}</p>}
       {m.refazerNivel && !respondida && (
         <div className="opcoes linha">
-          <button type="button" className="btn sec pequeno" onClick={refazer}>
+          <button type="button" className="btn sec pequeno" onClick={() => {
+              responder();
+              navigate('/comecar/nivel?de=programa');
+            }}
+          >
             Refazer o nível
           </button>
-          <button type="button" className="btn sec pequeno" onClick={agoraNao}>
+          <button type="button" className="btn sec pequeno" onClick={() => {
+              responder();
+              avisar('Tudo bem: o programa segue, com a mesma volta leve.');
+            }}
+          >
             Agora não
           </button>
         </div>
@@ -75,7 +91,36 @@ export function Volta({
   );
 }
 
-export function Ajustes({ opcoes, escolher }: { opcoes: Opcao[]; escolher: (o: Opcao) => void }) {
+type Rotina = NonNullable<Estado['rotina']>;
+/** A rotina com o ajuste escolhido. */
+const rotinaDe =
+  ({ perfil }: Opcao) =>
+  (s: Estado): Rotina => ({
+    diasSemana: perfil.diasSemana,
+    // A divisão escolhida só vale para o mesmo número de dias (divisao.recomendacao).
+    ...(perfil.divisao ? { divisao: perfil.divisao } : {}),
+    minutosSessao: perfil.minutosSessao,
+    prioridades: perfil.prioridades,
+    // O objetivo não muda com o ajuste (antes, sumia daqui e o programa voltava a "ganhar músculo" sem avisar).
+    ...(s.rotina?.objetivo ? { objetivo: s.rotina.objetivo } : {}),
+  });
+
+/** A folha dos avisos da fila; `separar` quando o primeiro é o da linha da tela, e os outros vêm depois dele. */
+export function FolhaDosAvisos({ avisos, separar, aoFechar }: { avisos: AvisoDaFila[]; separar: boolean; aoFechar: () => void }) {
+  const so = avisos.length === 1;
+  return (
+    <Folha titulo={so && avisos[0]!.id === 'ajustes' ? 'Ajustes possíveis' : 'Avisos'} aoFechar={aoFechar}>
+      {avisos.map((a, i) => (
+        <div key={a.id} className={so ? 'pilha so-um' : 'pilha'}>
+          {i === 1 && separar && <h3 className="rotulo">{avisos.length === 2 ? 'Mais 1 aviso' : `Mais ${avisos.length - 1} avisos`}</h3>}
+          {a.bloco}
+        </div>
+      ))}
+    </Folha>
+  );
+}
+
+export function Ajustes({ opcoes, escolher }: { opcoes: Opcao[]; escolher: (o: Opcao, rotinaDe: (e: Estado) => Rotina) => void }) {
   return (
     <section className="box ajustes" aria-labelledby="ajustes">
       <h2 id="ajustes">Ajustes possíveis</h2>
@@ -85,7 +130,7 @@ export function Ajustes({ opcoes, escolher }: { opcoes: Opcao[]; escolher: (o: O
       <ul className="opcoes-ajuste">
         {opcoes.map((o) => (
           <li key={o.id + o.titulo}>
-            <button type="button" className="opcao-ajuste com-seta" onClick={() => escolher(o)}>
+            <button type="button" className="opcao-ajuste com-seta" onClick={() => escolher(o, rotinaDe(o))}>
               <b>{o.titulo}</b>
               <span>{o.texto}</span>
               <Icone nome="chevron-right" />
