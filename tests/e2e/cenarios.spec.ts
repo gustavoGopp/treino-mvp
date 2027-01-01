@@ -1,6 +1,7 @@
 import { botaoEntendi, expect, test, tocarEmEntendi, type Page } from './base';
 import { criterios as osQuatro, semPassarDaMargem } from './criterios';
 import { pararNoSupino, supinoDoDiaSeguinte } from './apoio/parada';
+import { mudarDiasEAtualizar } from './apoio/copias';
 import { abrirExercicio, abrirGuiaCompleto, abrirTrocar, ana, detalhesDo, entenda, folhaPronta, listaDoTreino, marcarItem, pesoDaSerie, pesoSeFaltar, pronto, proximoExercicio, repsDaSerie, seguirDoDescanso, sobreOPrograma, terminarTreino, verAvisos, verOTreino, regioes, rotina, triagem, triagemNenhuma } from './jornada';
 
 // Redesign (06/11/2026), lote 1: os 4 critérios (toque de 44 px, contraste, texto cortado e foco coberto) em todas as
@@ -252,6 +253,12 @@ const GRUPOS: Record<string, (page: Page) => Promise<void>> = {
       await criterios(page);
       await page.keyboard.press('Escape');
     }
+    await mudarDiasEAtualizar(page);
+    await page.goto('/dados');
+    await page.getByRole('button', { name: 'Voltar a como estava' }).click();
+    await folhaPronta(page);
+    await criterios(page); // as cópias automáticas do aparelho
+    await page.keyboard.press('Escape');
     await page.goto('/comecar/restricoes');
     await page.locator('.linha-evitar').first().click();
     await page.locator('.chip-evitar').first().click();

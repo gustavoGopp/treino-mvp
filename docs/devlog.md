@@ -2969,3 +2969,15 @@ Três pedidos do Gustavo, feitos depois de ver o começo novo no ar.
 - **Logo.** A pessoa em 3D de costas, na barra, com as costas, os ombros e os braços acesos. Ele recusou os três primeiros (pessoa em formas chapadas, um T de peças e um halter) e escolheu este entre três da segunda rodada. É o mesmo corpo e o mesmo movimento do app, fotografado em 1.400 pontos. Os tamanhos saem de `scripts/icone/icones.py`; a foto e o programa que a tira ficam nos arquivos do projeto, em `logo/final/`.
 - **Onde vou treinar hoje.** Com dois lugares, a pergunta ocupava o alto da tela com título, botões, caixa de trocas e link. Agora é uma linha pequena, com o nome do lugar e quantas trocas ele pede ("Prédio, 2 trocas"). Um toque abre os lugares, as trocas e "Meus locais". Trocar de lugar passou de um para dois toques, em troca de o treino ficar à vista.
 - **Nitidez no celular.** A pessoa em 3D tinha um teto de 2 pontos por ponto de tela, e os celulares têm cerca de 3. Além disso, doze quadros lentos, comuns ao abrir a tela, baixavam a nitidez pelo resto do uso. Agora ela nasce na resolução da tela, e perde nitidez por degraus só se a lentidão durar (`src/engine/tresd/nitidez.ts`). Falta conferir num celular de verdade: mais pontos pedem mais da placa de vídeo. A revisão por quem não escreveu o código pegou que a primeira versão quase não aliviava os celulares fracos, e que uma folha nova na abertura sairia embaralhada para quem tinha a antiga guardada; a folha ficou a de antes.
+
+## Não perder o treino (01/01/2027)
+
+**De onde veio.** O Gustavo "perdeu, entre aspas" o treino dele numa atualização. Nos testes, atualizar não apagou nada: 500 cadastros fictícios de 100 versões antigas abriram iguais. Mas havia três jeitos de perder algo sem volta: "Atualizar" o programa, trazer uma cópia antiga, e o dado que o app não conseguia ler (`revisoes/nao-perder-treino`).
+
+**O que mudou para quem usa.** O app guarda sozinho, no próprio aparelho, como tudo estava antes de cada troca. Em Ajustes, "Voltar a como estava" traz de volta o programa de antes ou os dados inteiros. Se o app abrir vazio e houver treinos na reserva, a primeira tela avisa.
+
+![As telas no celular](revisoes/nao-perder-treino/telas-celular.png)
+
+**Decisões.** Nada sai do aparelho, e o formato dos dados não muda. Ao voltar, os treinos feitos depois ficam, e das respostas de saúde vale a mais cautelosa.
+
+**Rascunho de post.** "Um usuário perdeu o treino no meu app. O usuário era eu. Agora, antes de trocar qualquer coisa, o app guarda como estava."

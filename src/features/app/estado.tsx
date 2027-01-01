@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { gerarPrograma, type Programa, type Resultado } from '../../domain/gerador';
 import { estadoVazio, inventarioPrincipal, localPrincipal, perfilDe, type Estado } from '../../storage/esquema';
+import { guardarCopiaAntes, type Motivo } from '../../storage/copias';
 import { anotarPendente, apagar, carregar, guardarIlegivel, pedirPersistencia, salvar } from '../../storage/idb';
 
 // Estado do app: carregado do IndexedDB uma vez e salvo a cada mudança feita pela pessoa.
@@ -18,7 +19,11 @@ type Contexto = {
   /** null = ainda não pediu; true/false = resposta do navegador. */
   persistente: boolean | null;
   atualizar: (f: (e: Estado) => Estado) => void;
-  substituir: (e: Estado) => void;
+  /**
+   * Troca tudo por outro estado. Antes, o de agora vai para as cópias automáticas (storage/copias.ts); se ela não couber no
+   * aparelho, nada muda e a resposta é `false`. Resolve depois de gravar.
+   */
+  substituir: (e: Estado, motivo?: Motivo) => Promise<boolean>;
   limpar: () => Promise<void>;
 };
 
@@ -85,6 +90,7 @@ export function EstadoProvider({ children }: { children: ReactNode }) {
       () => setErroAoSalvar(true),
     );
     if (persistente === null) void pedirPersistencia().then(setPersistente);
+    return fila.current;
   }, [persistente]);
 
   const valor = useMemo<Contexto>(
@@ -95,9 +101,29 @@ export function EstadoProvider({ children }: { children: ReactNode }) {
       cargaFalhou,
       erroAoSalvar,
       persistente,
-      atualizar: (f) => gravar(f(atual.current)),
-      substituir: gravar,
+      atualizar: (f) => void gravar(f(atual.current)),
+      substituir: async (e, motivo = 'troca') => {
+        // Na fila, como as gravações: "Apagar tudo" espera por ela, e nada é gravado no meio.
+        const troca = fila.current.then(async () => {
+          for (let antes: Estado | undefined; antes !== atual.current; ) {
+            antes = atual.current; // se algo mudar enquanto a cópia é feita, ela é refeita
+            // um app ainda vazio não tem o que guardar
+            if (antes.programa || antes.historico.length) await guardarCopiaAntes(motivo, antes);
+          }
+          void gravar(e);
+        });
+        fila.current = troca.catch(() => undefined);
+        try {
+          await troca;
+        } catch {
+          return false;
+        }
+        await fila.current;
+        return true;
+      },
       limpar: async () => {
+        // uma gravação ou uma troca a caminho não pode trazer de volta o que foi apagado
+        for (let f; f !== fila.current; ) await (f = fila.current);
         await apagar();
         falhou.current = false;
         setCargaFalhou(false);

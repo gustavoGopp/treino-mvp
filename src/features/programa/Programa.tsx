@@ -43,7 +43,7 @@ const NOME_DO_KIT: Record<string, string> = { casa: 'casa', condominio: 'condom�
 
 
 export function Programa() {
-  const { estado, atualizar, substituir } = useApp();
+  const { estado, atualizar } = useApp();
   const [aviso, setAviso] = useState('');
   // o cadastro de antes de gerar o programa de novo, para o "Desfazer" (ver `desfazerGeracao`)
   const [antesDeGerar, setAntesDeGerar] = useState<Estado | null>(null);
@@ -111,11 +111,11 @@ export function Programa() {
   };
   // "Desfazer" depois de gerar o programa de novo (pacote D2; decisão do Gustavo de 22/11/2026, a saída B): o programa
   // muda na hora, sem pergunta, e a mensagem oferece a volta. O que volta é o cadastro inteiro de antes do toque (o
-  // programa, a rotina e o painel de ajustes). Vale enquanto a pessoa está nesta tela: fica na memória da tela, não nos
-  // dados guardados (guardar o programa anterior pediria uma versão nova do estado).
+  // programa, a rotina e o painel de ajustes). Vale enquanto a pessoa está nesta tela; depois, o
+  // programa de antes fica em Ajustes, em "Voltar a como estava" (storage/copias.ts).
   const desfazerGeracao = () => {
     if (!antesDeGerar || estado.sessaoAtual) return;
-    substituir(antesDeGerar);
+    atualizar(() => antesDeGerar);
     setAntesDeGerar(null);
     setDiaSel(0);
     setAviso('Programa de antes de volta.');
