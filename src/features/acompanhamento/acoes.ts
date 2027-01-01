@@ -3,7 +3,7 @@ import { semanaLeveDeHoje } from '../../domain/acompanhamento/semana-leve';
 import { calibracaoDoTempo } from '../../domain/acompanhamento/tempo';
 import { SEMANA_LEVE } from '../../domain/regras';
 import { diaLocal, semanaLeveAtiva, treinoFeito } from '../../domain/sessao';
-import { localDaSessao, localDoPrograma, localPorId, type Estado } from '../../storage/esquema';
+import { localDaSessao, localDoPrograma, localPorId, programaDe, type Estado } from '../../storage/esquema';
 import { comProgramaNovo } from '../app/estado';
 
 // Ações do acompanhamento (R2), estado → estado. Puras: quem chama passa a data de agora e o fuso do aparelho.
@@ -12,7 +12,7 @@ import { comProgramaNovo } from '../app/estado';
 /** "A sua semana" a partir do estado salvo (null antes do programa). */
 export function semanaDoEstado(e: Estado, agora: string, fusoMin = 0): ResumoDaSemana | null {
   if (!e.programa || !e.rotina) return null;
-  return resumoDaSemana(e.programa.programa, e.historico, agora, {
+  return resumoDaSemana(programaDe(e)!, e.historico, agora, {
     fusoMin,
     planejados: e.rotina.diasSemana,
     ...(e.semanaLeve ? { semanaLeve: e.semanaLeve } : {}),
@@ -39,7 +39,7 @@ export const manterDias = (e: Estado, agora: string): Estado => comResposta(e, '
 /** A semana leve de hoje (sugestão, carência e aviso de dor), a partir do estado salvo. */
 export function semanaLeveDoEstado(e: Estado, agora: string, fusoMin = 0) {
   if (!e.programa) return null;
-  const sug = semanaLeveDeHoje(e.programa.programa, e.historico, agora, {
+  const sug = semanaLeveDeHoje(programaDe(e)!, e.historico, agora, {
     fusoMin,
     inventario: (id) => (localPorId(e, id) ?? localDoPrograma(e))?.inventario ?? {},
     localDe: (s) => localDaSessao(e, s),
@@ -82,7 +82,7 @@ export function marcarHojeFoi(e: Estado, sessaoId: string, valor: 'leve' | 'norm
 /** A proposta de ajuste do tempo estimado (tempo.calibracao), escondida depois de um "Não" até o próximo treino. */
 export function tempoDoEstado(e: Estado, fusoMin = 0) {
   if (!e.programa) return null;
-  const c = calibracaoDoTempo(e.programa.programa, e.historico, { fusoMin, ...(e.margemTempo !== undefined ? { margemAtual: e.margemTempo } : {}) });
+  const c = calibracaoDoTempo(programaDe(e)!, e.historico, { fusoMin, ...(e.margemTempo !== undefined ? { margemAtual: e.margemTempo } : {}) });
   const ultimoFim = e.historico.filter(treinoFeito).at(-1)?.fim;
   const recusada = !!e.respostas?.tempoEm && (!ultimoFim || Date.parse(e.respostas.tempoEm) > Date.parse(ultimoFim));
   return c && !recusada ? c : null;

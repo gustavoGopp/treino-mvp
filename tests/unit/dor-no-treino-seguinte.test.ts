@@ -121,7 +121,7 @@ describe('achados da revisão independente (28/12/2026)', () => {
     const h = [treino(0, { exId: puxada.exId, series: series(placa(20), 10), interrompido: true })];
     const bloco = { inicio: dia(200), reducao: 0.2, calibrar: true };
     expect(sugestaoDoExercicio(h, puxada, inv, { bloco }).maisLeve).toEqual(placa(16));
-    expect(sugestaoDoExercicio(h, puxada, inv).maisLeve).toEqual(placa(19));
+    expect(sugestaoDoExercicio(h, puxada, inv).maisLeve).toEqual(placa(17)); // 20 − 15%; até 31/12/2026, era 1 placa a menos (19)
   });
 
   it('depois de uma parada, a calibração não sobe a carga, e o texto não fala em volta de pausa', () => {

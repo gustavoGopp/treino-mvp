@@ -9,8 +9,8 @@ import { carregarFrasesDasRegras, type FraseDaRegra } from '../../conteudo/frase
 import { carregarRegras } from '../../domain/regras/carregar';
 import { RIR, VOLUME, type Regra } from '../../domain/regras';
 import { sugestaoDoExercicio, textoCarga } from '../../domain/sessao';
-import { avaliarTriagem, CUIDADOS_PRESSAO } from '../../domain/triagem';
-import { inventarioPrincipal, perfilDe, primeiroPassoPendente } from '../../storage/esquema';
+import { ALERTA_DEPOIS_DO_TREINO, avaliarTriagem, CUIDADOS_PRESSAO } from '../../domain/triagem';
+import { inventarioPrincipal, perfilDe, primeiroPassoPendente, programaDe } from '../../storage/esquema';
 import { semanaDoEstado, semanaLeveDoEstado } from '../acompanhamento/acoes';
 import { agoraIso, fusoDoAparelho, useApp } from '../app/estado';
 import { Explicacoes, NavInferior, Selo, SeloFolha, Titulo, Topo } from '../app/ui';
@@ -117,7 +117,7 @@ export function Entenda() {
   if (!carregado) return null;
   const pendente = primeiroPassoPendente(estado);
   if (pendente && estado.programa) return <Navigate to={pendente.rota} replace />;
-  const programa = estado.programa?.programa;
+  const programa = programaDe(estado);
   const inventario = inventarioPrincipal(estado);
   const agora = agoraIso();
   const fuso = fusoDoAparelho();
@@ -327,7 +327,7 @@ export function Entenda() {
               </Frase>
               <Frase regra="seguranca.triagem.pressao">
                 Quem tem pressão alta controlada, sem restrição do médico, treina com cuidados. Qualquer outra resposta sobre a pressão pede a
-                avaliação antes.
+                avaliação antes. Com a pressão alta, toda série pede 2 a 3 repetições sobrando, ou mais, e não há drop set.
                 {perfil && avaliarTriagem(perfil.triagem).cuidadosPressao && (
                   <ul className="lista" aria-label="Os seus cuidados com a pressão">
                     {CUIDADOS_PRESSAO.map((c) => (
@@ -395,6 +395,9 @@ export function Entenda() {
             <p>
               <b>Pare o exercício</b> e procure avaliação (fisioterapeuta ou médico do esporte) se aparecer dor articular forte ou em pontada,
               formigamento, perda de força incomum ou sensação de lesão. Nesses casos, não continue achando que é normal.
+            </p>
+            <p>
+              {ALERTA_DEPOIS_DO_TREINO} <Selo id="seguranca.alerta.depois-do-treino" />
             </p>
             <p>
               As animações usam um modelo simplificado com medidas aproximadas e não substituem uma avaliação presencial. A sensação muscular sozinha

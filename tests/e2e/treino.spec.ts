@@ -179,7 +179,7 @@ test('dor no peito encerra o treino e orienta ligar para o SAMU', async ({ page 
   await ana(page);
   await comecar(page);
   await page.getByRole('button', { name: 'Senti algo' }).click();
-  await page.getByRole('button', { name: 'Dor, pressão ou aperto no peito' }).click();
+  await page.getByRole('button', { name: 'Tontura, dor no peito, falta de ar ou coração irregular' }).click();
   await expect(page.getByRole('heading', { name: 'Treino encerrado por segurança' })).toBeVisible();
   await expect(page.getByRole('alert')).toContainText('192');
 });
@@ -190,7 +190,7 @@ test('depois da dor no peito, o início só deixa treinar de novo com a confirma
   await ana(page);
   await comecar(page);
   await page.getByRole('button', { name: 'Senti algo' }).click();
-  await page.getByRole('button', { name: 'Dor, pressão ou aperto no peito' }).click();
+  await page.getByRole('button', { name: 'Tontura, dor no peito, falta de ar ou coração irregular' }).click();
   await page.getByRole('link', { name: 'Voltar ao início' }).click();
 
   const bloqueio = page.getByRole('region', { name: 'Treino pausado por segurança' });

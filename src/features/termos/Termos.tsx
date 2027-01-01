@@ -11,7 +11,7 @@ import { Explicacoes, Selo, Titulo, Topo } from '../app/ui';
 // diz por escrito (anthropic-retencao, anthropic-servidores, anthropic-termos). Nada aqui promete além disso.
 
 /** Versão dos termos; muda quando o texto mudar. */
-export const TERMOS_VERSAO = '1, de 07/11/2026';
+export const TERMOS_VERSAO = '2, de 31/12/2026';
 
 export function Termos() {
   const { estado } = useApp();
@@ -82,7 +82,7 @@ export function Termos() {
             O navegador pode apagar os dados de um site: o Safari do iPhone, depois de 7 dias de uso do Safari sem abrir o app (quando o
             app não está instalado na tela de início); qualquer navegador, se faltar espaço. Por isso, exporte uma cópia de vez em quando
             em “Meus dados”. <Selo id="dados.copia" /> O arquivo exportado tem os seus dados de saúde: guarde com cuidado e só mande a
-            alguém se quiser.
+            alguém se quiser. A cópia só sai do aparelho quando você a manda, para onde você escolher. Quem mantém o app não a recebe.
           </p>
         </section>
 

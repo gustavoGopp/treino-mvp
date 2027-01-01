@@ -6,7 +6,7 @@ import { compromissoDoTreino, proximaDataSugerida } from '../../domain/acompanha
 import { cartaoDaSemana, semanasSeguidas, treinoNaSemanaEmPalavras } from '../../domain/acompanhamento/semana';
 import { proximoDia, resumoSessao, sugestaoDoExercicio, textoCarga } from '../../domain/sessao';
 import { aCarga, metaDoExercicio, paraCarga } from '../../domain/sessao/meta';
-import { localDaSessao } from '../../storage/esquema';
+import { localDaSessao, programaDe } from '../../storage/esquema';
 import { AvisoSalvar } from '../app/avisos';
 import { agoraIso, fusoDoAparelho, useApp } from '../app/estado';
 import { apagarUltimoTreino, hojeDoTreino, inventarioDoTreino, opcoesDaCarga, podeVoltarDoAlerta, voltarDoAlerta } from './acoes';
@@ -83,7 +83,7 @@ export function Resumo() {
   const [aviso, setAviso] = useState('');
   const [quando, setQuando] = useState<string | null>(null);
   const s = estado.historico.at(-1);
-  const programa = estado.programa?.programa;
+  const programa = programaDe(estado);
   if (!s || !programa) return <Navigate to="/programa" replace />;
   const fuso = fusoDoAparelho();
   const hoje = hojeDoTreino(estado, s, fuso)!;

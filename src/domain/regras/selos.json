@@ -148,6 +148,7 @@
  "seguranca.triagem.pressao": "consenso",
  "seguranca.alerta.cardiovascular": "consenso",
  "seguranca.alerta.musculoesqueletico": "consenso",
+ "seguranca.alerta.depois-do-treino": "consenso",
  "seguranca.dor.escala": "consenso",
  "seguranca.dor.dupla": "consenso",
  "seguranca.dor.programa": "consenso",

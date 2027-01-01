@@ -116,8 +116,9 @@ export function proximoDia(programa: Programa, historico: Sessao[]): DiaPrograma
  * Semana do programa (readaptacao.durante-uso; decisão 3 do T6): as semanas com treino desde o início do bloco, e não
  * as semanas do calendário. O bloco recomeça na volta de uma pausa de 21 dias ou mais (ver ./bloco.ts).
  */
-export function semanaDoPrograma(historico: Sessao[], hojeIso: string, fusoMin = 0): number {
-  return semanaNoBloco(blocoAtual(historico, hojeIso, fusoMin), hojeIso, fusoMin);
+export function semanaDoPrograma(historico: Sessao[], hojeIso: string, fusoMin = 0, programa?: Programa): number {
+  const bloco = blocoAtual(historico, hojeIso, fusoMin);
+  return semanaNoBloco(bloco, hojeIso, fusoMin, programa);
 }
 
 /** O dia com séries e RIR da semana (fases de readaptação e aprendizado). */
@@ -271,7 +272,16 @@ export function historicoDoExercicio(historico: Sessao[], exId: string, local?: 
   const reservaMaior = filtro.semanasDeReserva === undefined ? undefined : treinosDeReservaMaior(historico, exId, filtro.semanasDeReserva, filtro.voltaDoCadastro);
   return historico
     .filter((s) => noLocal(s) && noFiltro(s))
-    .flatMap((s) => s.exercicios.filter((e) => e.exId === exId && e.series.length > 0).map((e) => ({ series: e.series, ...(reservaMaior?.has(s) ? { reservaMaior: true as const } : {}) })));
+    .flatMap((s) => {
+      const pedida = filtro.reservaDaVolta?.[s.semana - 1] ?? 0;
+      return s.exercicios
+        .filter((e) => e.exId === exId && e.series.length > 0)
+        .map((e) => ({
+          series: e.series,
+          ...(reservaMaior?.has(s) ? { reservaMaior: true as const } : {}),
+          ...(e.series.some((x) => x.rir < pedida) ? { passouDaReserva: true as const } : {}),
+        }));
+    });
 }
 
 /** Neste treino, o exercício doeu 3 ou mais ou parou por segurança (seguranca.dor.escala). */
@@ -344,6 +354,8 @@ export type FiltroHistorico = {
   semanasDeReserva?: number;
   /** Quem disse no cadastro que vinha de 2 semanas paradas: o número de dias do programa (readaptacao.gatilho). */
   voltaDoCadastro?: number;
+  /** A menor reserva pedida em cada semana da volta de uma pausa: quem parou com menos não conta para subir. */
+  reservaDaVolta?: number[];
 };
 
 /** Última série registrada de um exercício, para pré-preencher a próxima (decisão 3). */
@@ -370,6 +382,10 @@ export type OpcoesSugestao = {
   semanasDeReserva?: number;
   /** Quem disse no cadastro que vinha de 2 semanas paradas: o número de dias do programa (readaptacao.gatilho). */
   voltaDoCadastro?: number;
+  /** Hoje é uma das semanas da volta de uma pausa que pedem mais reserva (readaptacao.semana1 e semana2). */
+  voltaDePausa?: boolean;
+  /** A menor reserva pedida em cada semana da volta de uma pausa. */
+  reservaDaVolta?: number[];
   /** A última semana que pede mais reserva: a seguinte não conta a sobra desta, e a tela não promete a carga nova. */
   semPromessa?: boolean;
   /** Volta de uma pausa: a tela mostra a carga, sem meta de repetições. */
@@ -390,6 +406,8 @@ export const opcoesDeHoje = (hoje: Hoje, diaId?: string): OpcoesSugestao => {
     ...(hoje.nivel ? { nivel: hoje.nivel } : {}),
     ...(hoje.semanasDeReserva ? { semanasDeReserva: hoje.semanasDeReserva } : {}),
     ...(hoje.voltaDoCadastro ? { voltaDoCadastro: hoje.voltaDoCadastro } : {}),
+    ...(hoje.reservaDaVolta ? { reservaDaVolta: hoje.reservaDaVolta } : {}),
+    ...(hoje.reservaDaVolta && hoje.semana <= hoje.reservaDaVolta.length ? { voltaDePausa: true } : {}),
     ...(hoje.semana === hoje.semanasDeReserva ? { semPromessa: true } : {}),
     // só as semanas da volta que pedem mais reserva; a fase "3+" também é da readaptação, e não acaba (revisão, 28/12/2026)
     ...((hoje.fase?.rir && hoje.fase.regraId.startsWith('readaptacao.')) || (diaId ? hoje.rirMais1.includes(diaId) : hoje.rirMais1.length > 0) ? { semMeta: true } : {}),
@@ -485,7 +503,7 @@ export function sugestaoSemParada(
   if (fora) return { sug: fora };
   const { op, alvo, hist } = leitura(historico, x, inventario, opcoes);
   const bloco = opcoes.bloco;
-  const marca = { semLeve: true, semanasDeReserva: opcoes.semanasDeReserva ?? 0, ...(opcoes.voltaDoCadastro ? { voltaDoCadastro: opcoes.voltaDoCadastro } : {}) };
+  const marca = { semLeve: true, semanasDeReserva: opcoes.semanasDeReserva ?? 0, ...(opcoes.voltaDoCadastro ? { voltaDoCadastro: opcoes.voltaDoCadastro } : {}), ...(opcoes.reservaDaVolta ? { reservaDaVolta: opcoes.reservaDaVolta } : {}) };
   const h = semCalibracao(hist(bloco ? { desde: bloco.inicio, ...marca } : marca));
   const trabalho = h.length ? h : semCalibracao(hist({ ...marca, semLeve: false, ...(bloco ? { desde: bloco.inicio } : {}) }));
   const sug = sugerirProgressao(trabalho, alvo, op, janelaDeEstagnacao(opcoes.nivel));
@@ -536,7 +554,7 @@ function foraDaDuplaProgressao(
     if (!s) return { acao: 'calibrar', motivo: textoPrimeiraVez(historico, x.exId, opcoes.local), regraId: r('progressao.calibracao') };
     const fim = fimDaCalibracao(acertosDe(h), alvo);
     if (fim) return { acao: 'manter', proxima: noInventario(fim.proxima, op).carga, motivo: fim.motivo, regraId: fim.regraId };
-    const c = calibrar(s, alvo, op, { soDesce: opcoes.soDesce });
+    const c = calibrar(s, alvo, op, { soDesce: opcoes.soDesce, voltaDePausa: !!opcoes.voltaDePausa });
     const prox = noInventario(c.proxima, op).carga;
     return { acao: 'calibrar', proxima: prox, motivo: `Ainda acertando o peso: comece por ${textoCarga(prox, x.exId)} e ajuste na 1ª série.`, regraId: r('progressao.calibracao') };
   }
@@ -553,7 +571,7 @@ function foraDaDuplaProgressao(
         const fim = fimDaCalibracao(acertosDe(noBloco), alvo);
         if (fim) return { acao: 'manter', proxima: noInventario(fim.proxima, op).carga, motivo: fim.motivo, regraId: fim.regraId };
         if (s) {
-          const c = calibrar(s, alvo, op, { soDesce: opcoes.soDesce });
+          const c = calibrar(s, alvo, op, { soDesce: opcoes.soDesce, voltaDePausa: !!opcoes.voltaDePausa });
           const prox = noInventario(c.proxima, op).carga;
           return { acao: 'calibrar', proxima: prox, motivo: `Ainda acertando o peso: comece por ${textoCarga(prox, x.exId)} e ajuste na 1ª série.`, regraId: r('progressao.calibracao') };
         }
@@ -632,7 +650,7 @@ export function avaliarSerieDeCalibracao(
 ): ResultadoCalibracao {
   // a carga da própria série sempre conta como peso que a pessoa tem (o "Outro peso…" de 26/11/2026)
   const op = opcoesCarga(x.exId, inventario, { ...usados, daSessao: [...(usados.daSessao ?? []), s.carga] });
-  const c = calibrar(s, { reps: x.reps, rir: x.rir }, op, { soDesce: opcoes.soDesce });
+  const c = calibrar(s, { reps: x.reps, rir: x.rir }, op, { soDesce: opcoes.soDesce, voltaDePausa: !!opcoes.voltaDePausa });
   return { ...c, proxima: noInventario(c.proxima, op).carga };
 }
 

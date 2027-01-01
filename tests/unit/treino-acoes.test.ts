@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { gerarPrograma } from '../../src/domain/gerador';
-import { gravarSintoma, anotarDor, apagarUltimoTreino, comDor, corrigirSerie, descartarSessao, desfazerSerie, iniciarSessao, interromperExercicio, registrarSerie, semSerie, terminarSessao, trocarExercicio } from '../../src/features/treino/acoes';
+import { alternativasDeHoje, gravarSintoma, anotarDor, apagarUltimoTreino, comDor, corrigirSerie, descartarSessao, desfazerSerie, iniciarSessao, interromperExercicio, registrarSerie, semSerie, terminarSessao, trocarExercicio } from '../../src/features/treino/acoes';
 import { sugestaoDoExercicio } from '../../src/domain/sessao';
 import { estadoSchema, VERSAO_ESTADO, type Estado } from '../../src/storage/esquema';
 import { PERSONAS } from '../personas';
@@ -49,6 +49,15 @@ describe('ações do treino', () => {
     expect(estadoSchema.parse(e)).toEqual(e);
     const tres = { ...comQuedas, quedas: [...comQuedas.quedas, comQuedas.quedas[0]!] };
     expect(estadoSchema.safeParse(registrarSerie(e, 0, tres)).success).toBe(false);
+  });
+  it('a troca não oferece o que foi encerrado hoje por segurança; a dor até 5 não tira ninguém da lista', () => {
+    const e = iniciarSessao(estadoAna(), T0);
+    const [a, b, c] = e.sessaoAtual!.exercicios.map((x) => x.exId) as [string, string, string];
+    const lista = [a, b, c, 'agachamento-peso-corpo'];
+    expect(alternativasDeHoje(e.sessaoAtual!, lista)).toEqual(lista);
+    expect(alternativasDeHoje(interromperExercicio(e, 0).sessaoAtual!, lista)).toEqual([b, c, 'agachamento-peso-corpo']);
+    expect(alternativasDeHoje(anotarDor(e, 1, 5).estado.sessaoAtual!, lista)).toEqual(lista);
+    expect(alternativasDeHoje(anotarDor(e, 1, 6).estado.sessaoAtual!, lista)).toEqual([a, c, 'agachamento-peso-corpo']);
   });
   it('troca pela alternativa: no lugar quando não houve série; depois, quando já houve', () => {
     let e = iniciarSessao(estadoAna(), T0);

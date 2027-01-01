@@ -772,4 +772,10 @@ O que foi feito está no devlog e em `revisoes/melhorias/d3-conferencia/README.m
 ## Pontas da cópia segura (31/12/2026)
 
 - **Do lado do Gustavo:** mandar uma cópia e trazê-la de volta num iPhone e num Android de verdade (os testes usam um compartilhar de mentira).
-- **Do lado do Gustavo:** o sim para a frase nova dos termos: "A cópia só sai do aparelho quando você a manda, para onde você escolher. Quem mantém o app não a recebe."
+
+## Da entrega de segurança (31/12/2026)
+
+- **Do lado do Gustavo:** estender o "Pare antes na próxima" a quem tem pressão alta. Hoje, 12 repetições com 0 sobrando, com meta de 2 a 3, dão "Carga certa" e contam para subir.
+- No contrapeso, a redução por dor é de uma placa (45 → 46, cerca de 2%), e a regra pede 10 a 20%.
+- **Quilo anotado onde o app espera placa.** Nas máquinas de torre, o app guarda o número da placa (`tipo: 'placa'`), e há quem anote o quilo. A conta anda de uma em uma: com "45", a dor de 3 a 5 baixa para 44 (cerca de 2%, e a regra pede 10 a 20%) e o topo da faixa sobe para 46. A volta de pausa não sofre, porque usa porcentagem. Falta decidir como guardar o quilo nessas máquinas; muda o formato dos dados e pede o sim do Gustavo.
+- Com a letra do sistema a 200% em 360 px, "Carga" e "Repetições" se encostam e a página passa 9 px da tela. Já existia; o cabeçalho e "Senti algo" cabem.

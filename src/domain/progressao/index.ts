@@ -30,7 +30,15 @@ export type SerieRegistrada = {
  * `reservaMaior`: o treino pediu mais reserva (volta de pausa, semanas iniciais) ou veio logo depois de uma dor de 3 ou
  * mais. Nele, sobrar além da meta não conta como topo da faixa (progressao.subir, regra de 28/12/2026).
  */
-export type SessaoExercicio = { series: SerieRegistrada[]; reservaMaior?: true };
+export type SessaoExercicio = {
+  series: SerieRegistrada[];
+  reservaMaior?: true;
+  /**
+   * Na volta de uma pausa, alguma série parou com menos sobrando do que a semana pedia (readaptacao.semana1; 31/12/2026):
+   * o treino não conta para subir a carga.
+   */
+  passouDaReserva?: true;
+};
 export type Alvo = { reps: [number, number]; rir: [number, number] };
 
 export type Acao = 'subir' | 'manter' | 'reduzir' | 'voltar' | 'estagnado' | 'ajustar' | 'interromper' | 'calibrar';
@@ -202,6 +210,9 @@ function cargaReduzida(c: Carga, fator: number, o: OpcoesCarga): Carga | undefin
     const k = Math.min(c.kgPorLado - passo, Math.floor((c.kgPorLado * (1 - fator)) / passo + 1e-9) * passo);
     return k < 0 ? (c.kgPorLado > 0 ? { tipo: 'anilha', kgPorLado: 0 } : undefined) : { tipo: 'anilha', kgPorLado: arred(k) };
   }
+  // seguranca.dor.escala (31/12/2026): com o número da placa alto, uma placa a menos é quase nada (45 → 44 = 2%); a dor
+  // pede 10 a 20%. Nos números baixos, uma placa já é isso ou mais.
+  if (c.tipo === 'placa' && fator >= REDUCAO.dor) return { tipo: 'placa', placa: Math.max(1, Math.min(c.placa - 1, Math.round(c.placa * (1 - fator)))) };
   if (c.tipo !== 'kg') return proximaCarga(c, -1, o);
   const lista = o.lista ?? [];
   const alvo = c.kg * (1 - fator);
@@ -251,7 +262,7 @@ export function repsParaOPesoNovo(de: Carga, para: Carga, a: Alvo): number | und
 const validas = (s: SessaoExercicio) => s.series.filter((x) => x.amplitudeCompleta !== false);
 /** As repetições e o RIR de todas as séries chegaram ao topo da faixa (sem olhar a carga de cada série). */
 const repsNoTopo = (s: SessaoExercicio, a: Alvo) => {
-  if (!s.series.length || !s.series.every((x) => x.amplitudeCompleta !== false && x.rir <= a.rir[1])) return false;
+  if (s.passouDaReserva || !s.series.length || !s.series.every((x) => x.amplitudeCompleta !== false && x.rir <= a.rir[1])) return false;
   // progressao.criterio-degrau: no peso do corpo e no elástico, a 1ª série no topo e as outras a até 2 repetições dele.
   if (s.series[0]!.carga.tipo === 'degrau') return s.series[0]!.reps >= a.reps[1] && s.series.every((x) => x.reps >= a.reps[1] - PROGRESSAO.folgaDegrau);
   return s.series.every((x) => x.reps >= a.reps[1]);
@@ -287,6 +298,13 @@ export function sugestaoPorDor(dor: number, carga: Carga | undefined, o: OpcoesC
   }
   return undefined;
 }
+
+/**
+ * A carga que já vem preenchida na próxima série depois de uma dor de 3 a 5 no mesmo treino (seguranca.dor.escala;
+ * 31/12/2026). Sem carga menor aqui, ou fora dessa faixa, nada: devolve undefined.
+ */
+export const cargaDepoisDaDor = (dor: number, carga: Carga | undefined, o: OpcoesCarga): Carga | undefined =>
+  carga && dor >= DOR.ajustarDe && dor <= DOR.ajustarAte ? reduzir(carga, REDUCAO.dor, o) : undefined;
 
 /**
  * O exercício foi encerrado na última vez, por dor acima de 5 ou por um sinal de alerta (formigamento, pontada, estalo;
@@ -381,7 +399,7 @@ export function sugerirProgressao(feito: SessaoExercicio[], alvo: Alvo, o: Opcoe
 
   // Carga leve demais: 1ª série passou do topo por 2+ repetições no RIR alvo → 2 incrementos, se o salto total ficar
   // em até ~10% (só dá para medir em kg); senão, 1 incremento (progressao.carga-leve, progressao.salto-grande).
-  if (primeira && primeira.reps >= alvo.reps[1] + 2 && primeira.rir <= alvo.rir[1]) {
+  if (primeira && !ultima.passouDaReserva && primeira.reps >= alvo.reps[1] + 2 && primeira.rir <= alvo.rir[1]) {
     const um = proximaCarga(carga, 1, o);
     // Na lista de halteres, pedir 2 degraus com um só acima devolve esse um: só são "dois" se forem cargas diferentes.
     const segundo = proximaCarga(carga, 2, o);

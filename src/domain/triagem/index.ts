@@ -166,6 +166,9 @@ export function avaliarTriagem(t: Triagem): ResultadoTriagem {
   };
 }
 
+/** O que pede atendimento depois do treino (seguranca.alerta.depois-do-treino). TEXTO DE SEGURANÇA, aprovado pelo Gustavo em 31/12/2026. */
+export const ALERTA_DEPOIS_DO_TREINO = 'Depois do treino: urina escura, ou dor muscular muito forte com inchaço, pede atendimento médico logo.';
+
 export type AcaoDor = { acao: 'seguir' | 'ajustar' | 'encerrar-exercicio'; mensagem: string; regraId: string };
 
 /**
@@ -192,7 +195,8 @@ export function avaliarDor(nota: number, aguda = false, haCargaMenor = true): Ac
   return { acao: 'seguir', mensagem: 'Pode seguir.', regraId };
 }
 
-export type Sinal = 'peito' | 'falta-de-ar' | 'tontura' | 'palpitacao' | 'cauda-equina' | 'dor-articular-aguda' | 'estalo-com-dor' | 'dor-irradiada' | 'formigamento' | 'perda-de-forca';
+/** `coracao`: tontura, dor no peito, falta de ar ou coração irregular, num botão só desde 31/12/2026 (a orientação sempre foi a mesma). */
+export type Sinal = 'coracao' | 'cauda-equina' | 'dor-articular-aguda' | 'estalo-com-dor' | 'dor-irradiada' | 'formigamento' | 'perda-de-forca';
 
 /** Sinais de alerta durante o treino (seguranca.alerta.*). */
 export function avaliarSinal(s: Sinal): { acao: 'encerrar-sessao' | 'encerrar-exercicio'; mensagem: string; regraId: string } {
@@ -204,7 +208,7 @@ export function avaliarSinal(s: Sinal): { acao: 'encerrar-sessao' | 'encerrar-ex
       mensagem: 'Pare o treino. Esse sinal pede atendimento urgente: procure um pronto-socorro agora.',
       regraId: r('seguranca.alerta.musculoesqueletico'),
     };
-  if (s === 'peito' || s === 'falta-de-ar' || s === 'tontura' || s === 'palpitacao')
+  if (s === 'coracao')
     return {
       acao: 'encerrar-sessao',
       mensagem: 'Pare o treino agora e descanse. Se o sintoma não passar em poucos minutos, ligue para o SAMU (192).',

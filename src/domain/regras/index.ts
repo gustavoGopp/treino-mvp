@@ -56,6 +56,7 @@ export const RIR = {
   registroMax: 4,
   // rir.carga-baixa: com o meio da faixa em 15 repetições ou mais, a reserva vai no máximo a 2 (fora da fase de aprendizado).
   cargaBaixa: { repsMeio: 15, rirMax: 2 },
+  pressaoMin: 2, // seguranca.triagem.pressao: com pressão alta, pelo menos 2 sobrando em toda série
 };
 
 export const DESCANSO = {
@@ -110,6 +111,8 @@ export const READAPTACAO = {
   semanasProtocolo: 3,
   semana1: { fatorSeries: 0.55, rir: [3, 4] as [number, number], reducaoCarga: [0.1, 0.2] as [number, number] },
   semana2: { fatorSeries: 0.75, rir: [2, 3] as [number, number] },
+  // readaptacao.durante-uso: cada uma das 2 semanas da volta dura 7 dias e uma vez cada treino, ou 14 dias
+  passoDaVolta: { diasMin: 7, diasMax: 14, semanas: 2 },
   // readaptacao.durante-uso: dias sem treinar (do fim da última sessão terminada até hoje) e a carga da volta.
   duranteUso: {
     normalAte: 13,

@@ -153,7 +153,7 @@ test('sinal de alerta tocado sem querer: a orientação aparece, "Toquei sem que
   await page.getByRole('region', { name: 'Descanso' }).getByRole('button', { name: 'Pular' }).click();
   await page.getByRole('button', { name: 'Senti algo' }).click();
   await folhaPronta(page);
-  await page.getByRole('dialog', { name: 'O que você sentiu?' }).getByRole('button', { name: 'Tontura ou quase desmaio' }).click();
+  await page.getByRole('dialog', { name: 'O que você sentiu?' }).getByRole('button', { name: 'Tontura, dor no peito, falta de ar ou coração irregular' }).click();
   // encerrou com um toque, e a orientação de segurança vem primeiro, inteira
   await expect(page.getByRole('heading', { name: 'Treino encerrado por segurança' })).toBeVisible();
   await expect(page.getByRole('alert')).toContainText('Pare o treino agora e descanse.');
@@ -174,7 +174,7 @@ test('sem o "Toquei sem querer", o treino encerrado por alerta continua bloquean
   await expect(page.getByRole('region', { name: /^Série 1/ })).toBeVisible();
   await page.getByRole('button', { name: 'Senti algo' }).click();
   await folhaPronta(page);
-  await page.getByRole('dialog', { name: 'O que você sentiu?' }).getByRole('button', { name: 'Dor, pressão ou aperto no peito' }).click();
+  await page.getByRole('dialog', { name: 'O que você sentiu?' }).getByRole('button', { name: 'Tontura, dor no peito, falta de ar ou coração irregular' }).click();
   await expect(page.getByRole('heading', { name: 'Treino encerrado por segurança' })).toBeVisible();
   await page.goto('/programa');
   await expect(page.getByRole('heading', { name: 'Treino pausado por segurança' })).toBeVisible();

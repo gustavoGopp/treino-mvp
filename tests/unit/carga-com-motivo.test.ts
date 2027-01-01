@@ -229,7 +229,8 @@ describe('achados da revisão independente (28/12/2026)', () => {
     const h = [doDia(0, 'x'), doDia(28, 'x'), doDia(35, 'x')];
     expect(semMeta(programa, h.slice(0, 2), dia(29))).toBe(true);
     expect(semMeta(programa, h, dia(36))).toBe(true);
-    expect(semMeta(programa, h, dia(42))).toBe(false);
+    // desde 31/12/2026, cada semana da volta dura 14 dias quando falta fazer algum treino do programa
+    expect(semMeta(programa, h, dia(42))).toBe(true);
     expect(semMeta(programa, [...h, doDia(42, 'x'), doDia(49, 'x')], dia(56))).toBe(false);
   });
   it('G1: depois de 14 a 20 dias, só o dia ainda não refeito fica sem meta', () => {

@@ -158,21 +158,21 @@ test('o lembrete do início manda a cópia; quem desiste continua com os botões
   await expect(lembrete(page)).toBeHidden();
 });
 
-test('se o arquivo do lembrete não vem, o início abre do mesmo jeito', async ({ page }) => {
-  await ana(page);
-  await page.evaluate(async () => {
-    for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
-    for (const c of await caches.keys()) await caches.delete(c);
+test.describe('sem o cache do app', () => {
+  // o arquivo precisa vir da rede para o teste poder barrá-lo; desregistrar o service worker no meio travava
+  test.use({ serviceWorkers: 'block' });
+  test('se o arquivo do lembrete não vem, o início abre do mesmo jeito', async ({ page }) => {
+    await ana(page);
+    let barrados = 0;
+    await page.route('**/LembreteCopia-*.js', (r) => {
+      barrados += 1;
+      return r.abort();
+    });
+    await comHistorico(page, TRES);
+    await expect.poll(() => barrados).toBeGreaterThan(0);
+    await expect(page.getByRole('link', { name: 'Meus dados' })).toBeVisible();
+    await expect(page.getByText('Algo deu errado')).toHaveCount(0);
   });
-  let barrados = 0;
-  await page.route('**/LembreteCopia-*.js', (r) => {
-    barrados += 1;
-    return r.abort();
-  });
-  await comHistorico(page, TRES);
-  await expect.poll(() => barrados).toBeGreaterThan(0);
-  await expect(page.getByRole('link', { name: 'Meus dados' })).toBeVisible();
-  await expect(page.getByText('Algo deu errado')).toHaveCount(0);
 });
 
 test('trazer: mostra o treino em andamento que se perderia; cópia com data no futuro não vira "última cópia"', async ({ page }) => {
