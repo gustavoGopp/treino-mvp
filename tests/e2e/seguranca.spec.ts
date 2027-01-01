@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { comHistorico } from './apoio/historico';
 import { semPassarDaMargem, semTextoCortado } from './criterios';
 import { expect, test } from './base';
-import { ana, folhaPronta, proximoExercicio } from './jornada';
+import { ana, folhaPronta, lerAntesDeTocar, proximoExercicio } from './jornada';
 import { semToquePequeno } from './toque';
 
 // A entrega de segurança (31/12/2026): docs/revisoes/seguranca-do-treino/README.md. A Ana é fictícia.
@@ -124,7 +124,12 @@ test('volta de 22 dias: a tela diz por que o treino é leve, e quem vai até o f
   await page.getByRole('radio', { name: '0', exact: true }).check();
   await page.getByRole('button', { name: /^Série feita/ }).click();
   await expect(page.getByRole('region', { name: 'Descanso' })).toContainText('Pare antes na próxima: deixe 3 a 4 sobrando.');
+  // a única série do dia: "Pular" já leva ao próximo exercício, e a dica continua em quem a recebeu
   await page.getByRole('button', { name: 'Pular' }).click();
+  await expect(page.getByRole('heading', { name: 'Supino reto com halteres' })).toHaveCount(0);
+  await lerAntesDeTocar(page);
+  await page.getByRole('button', { name: /^Mais opções/ }).click();
+  await page.getByRole('button', { name: 'Anterior', exact: true }).click();
   await expect(page.locator('.registro-bloco')).toContainText('Pare antes na próxima: deixe 3 a 4 sobrando.');
   await expect(page.getByText(/Carga certa/)).toHaveCount(0);
 });
@@ -166,6 +171,7 @@ test('a nota de dor nunca sobe a carga que a pessoa já tinha baixado, e "Errei 
   await serie(page, '10');
   await page.getByRole('button', { name: 'Pular' }).click();
   const carga = page.getByLabel('Carga', { exact: true });
+  await lerAntesDeTocar(page);
   await page.getByRole('radio', { name: '4 ou mais' }).check();
   await nota(page, 4);
   await expect(carga).toHaveValue('8');

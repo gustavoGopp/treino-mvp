@@ -1,3 +1,4 @@
+import { metaDoDia } from '../../src/domain/progressao/meta';
 import { describe, expect, it } from 'vitest';
 import { haCargaMenor, proximaCarga, serieEfetiva, sugerirProgressao, sugerirSemanaLeve, type Carga, type SessaoExercicio } from '../../src/domain/progressao';
 
@@ -82,9 +83,9 @@ describe('dupla progressão', () => {
       const op = { tipo: 'halter' as const, lista: [16, 18, 20, 22, 24] };
       expect(sugerirProgressao([sessao(kg(18), [12, 11, 10])], faixa, op)).toMatchObject({ acao: 'subir', proxima: kg(20) });
     });
-    it('máquina de placas: na carga leve, 1 placa por vez', () => {
-      const p = (n: number): Carga => ({ tipo: 'placa', placa: n });
-      const op = { tipo: 'maquina' as const, placasMax: 15 };
+    it('máquina: na carga leve, 5 kg por vez', () => {
+      const p = (n: number): Carga => ({ tipo: 'pilha', kg: n * 5 });
+      const op = { tipo: 'maquina' as const };
       expect(sugerirProgressao([sessao(p(8), [17, 16, 15], 0)], { reps: [10, 15], rir: [0, 1] }, op)).toMatchObject({ acao: 'subir', proxima: p(9) });
     });
     // 28/12/2026 (carga com motivo): antes, 23 × 5 kg mandava ir a 10 kg, e a tentativa voltava a cada 7 treinos.
@@ -116,15 +117,36 @@ describe('dupla progressão', () => {
     const h = [sessao(kg(12), [10, 9, 9]), sessao(kg(12), [10, 9, 8]), sessao(kg(12), [9, 9, 9])];
     expect(sugerirProgressao(h, alvo, halter).acao).toBe('estagnado');
   });
+  it('no topo sem dizer quantas sobraram: mantém, diz o que falta, e nunca chama de "sem melhora"', () => {
+    const calada = { series: [12, 12, 12].map((reps) => ({ carga: kg(12), reps })) };
+    const s = sugerirProgressao([calada, calada, calada, calada], alvo, halter);
+    expect(s).toMatchObject({ acao: 'manter', motivo: 'Topo da faixa. Para a carga subir, diga quantas ainda conseguiria em cada série.' });
+    expect(s.parado).toBeUndefined();
+    expect(metaDoDia([calada], alvo, halter, s)).toMatchObject({ modo: 'repetir', reserva: alvo.rir });
+  });
   it('sem carga maior disponível: escada de dificuldade', () => {
     const h = [sessao(kg(18), [12, 12, 12]), sessao(kg(18), [12, 12, 12])];
     expect(sugerirProgressao(h, alvo, halter)).toMatchObject({ acao: 'manter', regraId: 'equipamento.escada-carga-leve' });
   });
-  it('polia: +1 placa; respeita o limite da pilha', () => {
-    const p = (n: number): Carga => ({ tipo: 'placa', placa: n });
+  it('polia: sobe 5 kg (progressao.incremento.polia; antes da versão 11, 1 placa)', () => {
+    const p = (n: number): Carga => ({ tipo: 'pilha', kg: n * 5 });
     const h = [sessao(p(6), [12, 12, 12]), sessao(p(6), [12, 12, 12])];
     expect(sugerirProgressao(h, alvo, { tipo: 'polia' })).toMatchObject({ acao: 'subir', proxima: p(7) });
-    expect(sugerirProgressao(h, alvo, { tipo: 'polia', placasMax: 6 }).regraId).toBe('equipamento.escada-carga-leve');
+  });
+  it('pilha: o exemplo aprovado em 31/12/2026, de 45 para 50, e um peso fora dos múltiplos sobe 5 a partir dele', () => {
+    const p = (kg: number): Carga => ({ tipo: 'pilha', kg });
+    for (const [de, para] of [[45, 50], [7.5, 12.5]] as const) expect(proximaCarga(p(de), 1, { tipo: 'maquina' })).toEqual(p(para));
+  });
+  it('o número da placa de antes da versão 11 não vira sugestão', () => {
+    expect(proximaCarga({ tipo: 'placa', placa: 45 }, 1, { tipo: 'maquina' })).toBeUndefined();
+    expect(proximaCarga({ tipo: 'contrapeso', placa: 5 }, 1, { tipo: 'assistida' })).toBeUndefined();
+  });
+  it('reserva em branco: o topo da faixa não conta para subir, e o peso fica o mesmo', () => {
+    const p = (): Carga => ({ tipo: 'pilha', kg: 45 });
+    const semRir = { series: [12, 12, 12].map((reps) => ({ carga: p(), reps })) };
+    const s = sugerirProgressao([semRir, semRir], alvo, { tipo: 'maquina' });
+    expect(s.acao).toBe('manter');
+    expect(s.proxima ?? p()).toEqual(p());
   });
   it('peso do corpo: próximo degrau da escada', () => {
     const d = (n: number): Carga => ({ tipo: 'degrau', degrau: n });
@@ -177,7 +199,7 @@ describe('semana leve e série efetiva', () => {
 
 describe('tipos de carga do R0c (pesquisa-v2/08, seção 1.1)', () => {
   const anilha = (k: number): Carga => ({ tipo: 'anilha', kgPorLado: k });
-  const contra = (p: number): Carga => ({ tipo: 'contrapeso', placa: p });
+  const contra = (p: number): Carga => ({ tipo: 'ajuda', kg: p * 5 });
   it('progressao.incremento.maquina-anilha: sobe o menor par de anilhas (padrão 2 kg, ou o informado)', () => {
     expect(proximaCarga(anilha(20), 1, { tipo: 'anilha' })).toEqual(anilha(22));
     expect(proximaCarga(anilha(20), 1, { tipo: 'anilha', menorAnilhaKg: 1.25 })).toEqual(anilha(21.25));
@@ -188,10 +210,9 @@ describe('tipos de carga do R0c (pesquisa-v2/08, seção 1.1)', () => {
     const baixo = [sessao(anilha(20), [6, 6]), sessao(anilha(20), [6, 6])];
     expect(sugerirProgressao(baixo, alvo, { tipo: 'anilha' })).toMatchObject({ acao: 'reduzir', proxima: anilha(18) });
   });
-  it('progressao.incremento.assistido: progredir é tirar placa de contrapeso; mais placa = mais fácil', () => {
+  it('progressao.incremento.assistido: progredir é tirar 5 kg de ajuda; mais quilo = mais fácil', () => {
     expect(proximaCarga(contra(6), 1, { tipo: 'assistida' })).toEqual(contra(5));
     expect(proximaCarga(contra(6), -1, { tipo: 'assistida' })).toEqual(contra(7));
-    expect(proximaCarga(contra(6), -1, { tipo: 'assistida', placasMax: 6 })).toBeUndefined();
     const h = [sessao(contra(6), [12, 12, 12]), sessao(contra(6), [12, 12, 12])];
     expect(sugerirProgressao(h, alvo, { tipo: 'assistida' })).toMatchObject({ acao: 'subir', proxima: contra(5) });
     // tirar placa e ficar pesado demais: volta à placa anterior (o sentido "mais difícil" é invertido)
@@ -234,14 +255,14 @@ describe('quando não há carga menor', () => {
   });
 
   it('dor de 3 a 5 na placa 1 e no 1º degrau: a mesma coisa (antes, a "carga reduzida" era a própria placa 1)', () => {
-    const placa = sugerirProgressao([comDor({ tipo: 'placa', placa: 1 })], alvo, { tipo: 'maquina', placasMax: 10 });
+    const placa = sugerirProgressao([comDor({ tipo: 'pilha', kg: 5 })], alvo, { tipo: 'maquina' });
     expect(placa.proxima).toBeUndefined();
     expect(placa.motivo).toMatch(/não há carga menor aqui/);
     const degrau = sugerirProgressao([comDor({ tipo: 'degrau', degrau: 0 })], alvo, { tipo: 'peso-corpo', degraus: ['a', 'b', 'c'] });
     expect(degrau.proxima).toBeUndefined();
     expect(degrau.motivo).toMatch(/não há carga menor aqui/);
-    expect(haCargaMenor({ tipo: 'placa', placa: 1 }, { tipo: 'maquina' })).toBe(false);
-    expect(haCargaMenor({ tipo: 'placa', placa: 2 }, { tipo: 'maquina' })).toBe(true);
+    expect(haCargaMenor({ tipo: 'pilha', kg: 5 }, { tipo: 'maquina' })).toBe(false);
+    expect(haCargaMenor({ tipo: 'pilha', kg: 10 }, { tipo: 'maquina' })).toBe(true);
     expect(haCargaMenor(kg(8), halter)).toBe(false);
     expect(haCargaMenor(kg(9), halter)).toBe(true);
   });

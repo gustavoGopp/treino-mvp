@@ -14,7 +14,7 @@ import { dia } from './apoio-treino';
 
 const inv = PERSONAS.bruno!.inventario;
 const kg = (k: number): Carga => ({ tipo: 'kg', kg: k });
-const placa = (p: number): Carga => ({ tipo: 'placa', placa: p });
+const pilha = (kg: number): Carga => ({ tipo: 'pilha', kg });
 const series = (carga: Carga, reps: number, extra: Partial<SerieRegistrada> = {}): SerieRegistrada[] => Array.from({ length: 3 }, () => ({ carga, reps, rir: 1, ...extra }));
 const treino = (n: number, e: ExercicioFeito, extra: Partial<Sessao> = {}): Sessao => ({ id: `s${n}`, diaId: 'a', semana: 1, inicio: dia(n), fim: dia(n, 11), exercicios: [e], ...extra });
 const supino = { exId: 'supino-reto', reps: [6, 10] as [number, number], rir: [1, 2] as [number, number] };
@@ -22,11 +22,11 @@ const puxada = { exId: 'puxada-barra-reta', reps: [8, 12] as [number, number], r
 
 describe('o treino depois de um exercício parado por segurança (seguranca.dor.escala, seguranca.alerta.musculoesqueletico)', () => {
   it('o sinal sem nota (formigamento, pontada) não deixa a carga subir: a saída é a alternativa', () => {
-    const topo = { exId: puxada.exId, series: series(placa(5), 12) };
+    const topo = { exId: puxada.exId, series: series(pilha(25), 12) };
     // sem o sinal, dois treinos no topo da faixa mandam subir
-    expect(sugestaoDoExercicio([treino(0, topo), treino(3, topo)], puxada, inv)).toMatchObject({ acao: 'subir', proxima: placa(6) });
+    expect(sugestaoDoExercicio([treino(0, topo), treino(3, topo)], puxada, inv)).toMatchObject({ acao: 'subir', proxima: pilha(30) });
     const s = sugestaoDoExercicio([treino(0, topo), treino(3, { ...topo, interrompido: true })], puxada, inv);
-    expect(s).toMatchObject({ acao: 'interromper', regraId: 'seguranca.alerta.musculoesqueletico', maisLeve: placa(4) });
+    expect(s).toMatchObject({ acao: 'interromper', regraId: 'seguranca.alerta.musculoesqueletico', maisLeve: pilha(20) });
     expect(s).not.toHaveProperty('proxima');
     expect(s.motivo).toMatch(/use a alternativa.*procure avaliação profissional/);
   });
@@ -50,11 +50,11 @@ describe('o treino depois de um exercício parado por segurança (seguranca.dor.
 
   it('a parada numa máquina de outro local também conta', () => {
     const h = [
-      treino(0, { exId: puxada.exId, series: series(placa(5), 10) }, { localId: 'local-1' }),
-      treino(3, { exId: puxada.exId, series: series(placa(9), 10), interrompido: true }, { localId: 'local-2' }),
+      treino(0, { exId: puxada.exId, series: series(pilha(25), 10) }, { localId: 'local-1' }),
+      treino(3, { exId: puxada.exId, series: series(pilha(45), 10), interrompido: true }, { localId: 'local-2' }),
     ];
     // a carga da volta sai da máquina daqui, nunca da placa da outra
-    expect(sugestaoDoExercicio(h, puxada, inv, { local: { localId: 'local-1' } })).toMatchObject({ acao: 'interromper', maisLeve: placa(4) });
+    expect(sugestaoDoExercicio(h, puxada, inv, { local: { localId: 'local-1' } })).toMatchObject({ acao: 'interromper', maisLeve: pilha(20) });
   });
 
   it('o aviso fica enquanto a pessoa usa a alternativa, e acaba quando ela faz o exercício de novo sem parar', () => {
@@ -67,28 +67,28 @@ describe('o treino depois de um exercício parado por segurança (seguranca.dor.
 });
 
 describe('o fim do treino não comemora o exercício parado (acompanhamento.evolucao)', () => {
-  const antes = treino(0, { exId: puxada.exId, series: series(placa(5), 12) });
+  const antes = treino(0, { exId: puxada.exId, series: series(pilha(25), 12) });
   const semLocal = () => undefined;
   const marcas = (e: Partial<ExercicioFeito>) => {
-    const h = [antes, treino(3, { exId: puxada.exId, series: series(placa(6), 12), ...e })];
+    const h = [antes, treino(3, { exId: puxada.exId, series: series(pilha(30), 12), ...e })];
     return [noticiaDoTreino(h, 's3', semLocal) ? 1 : 0, marcasDaSemana(h, dia(3, 12), 0, semLocal).length];
   };
   it('nem notícia nem recorde no exercício encerrado ou com dor acima de 5', () => {
     expect(marcas({})).toEqual([1, 1]);
     expect(marcas({ interrompido: true })).toEqual([0, 0]);
-    expect(marcas({ series: series(placa(6), 12, { dor: 6 }) })).toEqual([0, 0]);
+    expect(marcas({ series: series(pilha(30), 12, { dor: 6 }) })).toEqual([0, 0]);
   });
 });
 
 describe('achados da revisão independente (28/12/2026)', () => {
-  const aberto = (exercicios: ExercicioFeito[]) => ({ historico: [treino(0, { exId: puxada.exId, series: series(placa(5), 12) })], sessaoAtual: { id: 's3', diaId: 'a', semana: 1, inicio: dia(3), exercicios } }) as unknown as Estado;
+  const aberto = (exercicios: ExercicioFeito[]) => ({ historico: [treino(0, { exId: puxada.exId, series: series(pilha(25), 12) })], sessaoAtual: { id: 's3', diaId: 'a', semana: 1, inicio: dia(3), exercicios } }) as unknown as Estado;
 
   it('trocar pela alternativa antes da 1ª série não apaga a parada', () => {
     const parado = interromperExercicio(aberto([{ exId: puxada.exId, series: [] }, { exId: supino.exId, series: [] }]), 0);
     const trocado = trocarExercicio(parado, 0, 'remada-curvada');
     expect(trocado.sessaoAtual!.exercicios.map((e) => e.exId)).toEqual([puxada.exId, 'remada-curvada', supino.exId]);
     const depois = terminarSessao(trocado, dia(3, 11));
-    expect(sugestaoDoExercicio(depois.historico, puxada, inv)).toMatchObject({ acao: 'interromper', maisLeve: placa(4) });
+    expect(sugestaoDoExercicio(depois.historico, puxada, inv)).toMatchObject({ acao: 'interromper', maisLeve: pilha(20) });
   });
   it('sem dor e sem série, a troca continua no lugar do exercício', () => {
     expect(trocarExercicio(aberto([{ exId: puxada.exId, series: [] }]), 0, 'remada-curvada').sessaoAtual!.exercicios.map((e) => e.exId)).toEqual(['remada-curvada']);
@@ -106,7 +106,7 @@ describe('achados da revisão independente (28/12/2026)', () => {
   });
 
   it('uma nota baixa sem fazer série não encerra o aviso', () => {
-    const h = (dorSemSerie: number) => [treino(0, { exId: puxada.exId, series: series(placa(5), 12), interrompido: true }), treino(3, { exId: puxada.exId, series: [], dorSemSerie })];
+    const h = (dorSemSerie: number) => [treino(0, { exId: puxada.exId, series: series(pilha(25), 12), interrompido: true }), treino(3, { exId: puxada.exId, series: [], dorSemSerie })];
     for (const n of [1, 3]) expect(sugestaoDoExercicio(h(n), puxada, inv).acao).toBe('interromper');
   });
 
@@ -118,10 +118,10 @@ describe('achados da revisão independente (28/12/2026)', () => {
   });
 
   it('na volta de uma pausa longa, vale a carga mais leve das duas regras', () => {
-    const h = [treino(0, { exId: puxada.exId, series: series(placa(20), 10), interrompido: true })];
+    const h = [treino(0, { exId: puxada.exId, series: series(pilha(100), 10), interrompido: true })];
     const bloco = { inicio: dia(200), reducao: 0.2, calibrar: true };
-    expect(sugestaoDoExercicio(h, puxada, inv, { bloco }).maisLeve).toEqual(placa(16));
-    expect(sugestaoDoExercicio(h, puxada, inv).maisLeve).toEqual(placa(17)); // 20 − 15%; até 31/12/2026, era 1 placa a menos (19)
+    expect(sugestaoDoExercicio(h, puxada, inv, { bloco }).maisLeve).toEqual(pilha(80));
+    expect(sugestaoDoExercicio(h, puxada, inv).maisLeve).toEqual(pilha(85)); // 20 − 15%; até 31/12/2026, era 1 placa a menos (19)
   });
 
   it('depois de uma parada, a calibração não sobe a carga, e o texto não fala em volta de pausa', () => {
@@ -136,12 +136,12 @@ describe('achados da revisão independente (28/12/2026)', () => {
   });
 
   it('"Toquei sem querer" reabre só o exercício que o sinal encerrou', () => {
-    const antes = interromperExercicio(aberto([{ exId: puxada.exId, series: series(placa(5), 12) }, { exId: supino.exId, series: [] }]), 1);
+    const antes = interromperExercicio(aberto([{ exId: puxada.exId, series: series(pilha(25), 12) }, { exId: supino.exId, series: [] }]), 1);
     const fim = terminarSessao(interromperExercicio(antes, 0), dia(3, 11), true, 'cauda-equina');
     expect(sugestaoDoExercicio(fim.historico, puxada, inv).acao).toBe('interromper');
     expect(voltarAoTreino(fim, 's3', dia(3, 11), 0).sessaoAtual).toEqual(antes.sessaoAtual);
     // na dupla (tempo.superserie), o sinal encerra os dois, e a volta reabre os dois
-    const limpo = aberto([{ exId: puxada.exId, series: series(placa(5), 12) }, { exId: supino.exId, series: [] }]);
+    const limpo = aberto([{ exId: puxada.exId, series: series(pilha(25), 12) }, { exId: supino.exId, series: [] }]);
     const daDupla = terminarSessao([0, 1].reduce(interromperExercicio, limpo), dia(3, 11), true, 'cauda-equina');
     expect(voltarAoTreino(daDupla, 's3', dia(3, 11), [0, 1]).sessaoAtual).toEqual(limpo.sessaoAtual);
   });

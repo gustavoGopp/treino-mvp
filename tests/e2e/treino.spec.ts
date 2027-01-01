@@ -8,7 +8,9 @@ import { semToquePequeno } from './toque';
 /** Registra todas as séries do exercício atual: carga (se ainda não houver), RIR 2 e pula o descanso. */
 async function fazerExercicio(page: Page) {
   const registro = page.getByRole('region', { name: /^Série \d/ });
-  while (await registro.isVisible()) {
+  const nome = await page.locator('.ex-sessao h1').innerText();
+  // com o exercício completo, "Pular" já leva ao próximo (31/12/2026)
+  while ((await registro.isVisible()) && (await page.locator('.ex-sessao h1').innerText()) === nome) {
     const carga = page.getByLabel('Carga', { exact: true });
     if ((await carga.count()) && (await carga.evaluate((e) => e.tagName === 'SELECT')) && !(await carga.inputValue())) await carga.selectOption({ index: 6 });
     if ((await page.getByRole('button', { name: 'Mais carga' }).count()) && (await page.locator('.carga-valor').first().innerText()) === '—')
@@ -75,12 +77,8 @@ test('sessão completa: registra as séries, descansa e recebe a sugestão para 
   await expect((await maisOpcoes(page)).getByRole('button', { name: 'Desfazer a última série' })).toBeVisible();
   await page.keyboard.press('Escape');
 
-  for (;;) {
-    await fazerExercicio(page);
-    const proximo = page.getByRole('navigation', { name: 'Exercícios' }).getByRole('button', { name: 'Próximo exercício' });
-    if (!(await proximo.isVisible())) break;
-    await proximo.click();
-  }
+  // com o exercício completo, "Pular" já leva ao próximo; no fim, não há mais nada a seguir
+  for (let k = 0; k < 6; k++) await fazerExercicio(page);
   await page.getByRole('main').getByRole('button', { name: 'Terminar treino' }).click();
 
   await expect(page.getByRole('heading', { name: 'Treino concluído' })).toBeVisible();
@@ -369,6 +367,15 @@ test('uma série feita se corrige e se apaga pela lista "Séries feitas"', async
   await expect(feitas).toContainText('9 kg × 12 · sobrando 1');
   // a sugestão da próxima série sai do valor corrigido: o "A seguir" deixa de mostrar a carga que vinha de 8 kg × 8
   await expect(page.locator('.aseguir')).not.toContainText('6 kg × 8');
+  // a reserva respondida sem querer volta a ficar em branco
+  await feitas.getByRole('button', { name: 'Corrigir a 1ª série' }).click();
+  await folhaPronta(page);
+  await folha.getByRole('button', { name: 'Deixar em branco' }).click();
+  await folha.getByLabel('Carga', { exact: true }).fill('0.001');
+  await expect(folha.getByRole('button', { name: 'Guardar a correção' })).toBeDisabled();
+  await folha.getByLabel('Carga', { exact: true }).fill('9');
+  await folha.getByRole('button', { name: 'Guardar a correção' }).click();
+  await expect(feitas).not.toContainText('sobrando');
   // a correção ficou guardada: continua depois de recarregar
   await page.reload();
   await expect(page.getByRole('list', { name: 'Séries feitas' }).first()).toContainText('9 kg × 12');
@@ -433,7 +440,7 @@ const contarSom = (page: Page) =>
   });
 /** Quanto falta, em ms, para o fim do descanso guardado (o horário que a tela marcou para o som). */
 const faltaParaOFim = (page: Page) =>
-  page.evaluate(() => (JSON.parse(sessionStorage.getItem('treino-mvp:descanso')!) as { fim: number }).fim - Date.now());
+  page.evaluate(() => (JSON.parse(localStorage.getItem('treino-mvp:descanso')!) as { fim: number }).fim - Date.now());
 const som = (page: Page) => page.evaluate(() => (window as unknown as { __som: string[] }).__som);
 
 test('no fim do descanso toca o som de arquivo, uma vez, e o rótulo diz a hora do fim', async ({ page }) => {
@@ -630,6 +637,9 @@ test('na 1ª vez de um exercício o guia grande abre sozinho, uma vez; depois de
   await folha.getByRole('button', { name: 'Fechar' }).click();
   // faz o exercício e termina o treino; no treino seguinte do mesmo dia, o goblet já não é novidade
   await fazerExercicio(page);
+  // "Pular" já levou ao próximo, que também é de 1ª vez
+  await folhaPronta(page);
+  await botaoEntendi(page).click();
   await terminarTreino(page);
   await page.goto('/programa');
   await page.getByRole('tab', { name: 'Corpo todo A', exact: true }).click();

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { ARTICULACOES, BIBLIOTECA, MUSCULOS, PADROES } from '../domain/biblioteca';
 import { GRUPOS, OBJETIVOS, type Grupo, type Perfil, type Programa } from '../domain/gerador';
 import { comCuidadosDaPressao } from '../domain/gerador/pressao';
+import { comTrocasSempre } from '../domain/gerador/trocas-sempre';
 import { DIVISAO_IDS } from '../domain/gerador/divisoes';
 import { CONFIANCA_TECNICA, TEMPOS_DE_TREINO } from '../domain/nivel';
 import { NIVEIS } from '../domain/regras';
@@ -11,7 +12,7 @@ import { avaliarTriagem, RESPOSTA_IDS, type RespostaId } from '../domain/triagem
 // Estado guardado no aparelho (IndexedDB) e no arquivo de exportação. Versionado: toda mudança de formato
 // ganha uma versão nova e uma migração em src/storage/migracao.ts, com teste.
 
-export const VERSAO_ESTADO = 10;
+export const VERSAO_ESTADO = 11;
 
 const enumDe = <T extends string>(xs: readonly T[]) => z.enum(xs as unknown as [T, ...T[]]);
 const ids = <T extends { id: string }>(xs: readonly T[]) => xs.map((x) => x.id) as T['id'][];
@@ -113,6 +114,10 @@ export const programaSchema = z.object({
 
 const carga = z.discriminatedUnion('tipo', [
   z.object({ tipo: z.literal('kg'), kg: z.number().nonnegative() }),
+  /** O quilo da torre da máquina ou da polia, e o quilo de ajuda da assistida (versão 11). */
+  z.object({ tipo: z.literal('pilha'), kg: z.number().positive() }),
+  z.object({ tipo: z.literal('ajuda'), kg: z.number().positive() }),
+  // até a versão 10, a máquina era registrada pelo número da placa: fica no histórico, sem entrar nas sugestões
   z.object({ tipo: z.literal('placa'), placa: z.number().int().positive() }),
   z.object({ tipo: z.literal('anilha'), kgPorLado: z.number().nonnegative() }),
   z.object({ tipo: z.literal('contrapeso'), placa: z.number().int().positive() }),
@@ -121,7 +126,10 @@ const carga = z.discriminatedUnion('tipo', [
 const serie = z.object({
   carga,
   reps: z.number().int().nonnegative(),
-  rir: z.number().int().min(0).max(10),
+  /** Ausente = "Quantas ainda conseguiria?" em branco (versão 11). */
+  rir: z.number().int().min(0).max(10).optional(),
+  /** Quando foi salva (versão 11). */
+  em: data.optional(),
   amplitudeCompleta: z.boolean().optional(),
   dor: z.number().int().min(0).max(10).optional(),
   /** Quedas de carga do drop set (tempo.drop-set), registradas na última série; a progressão não as usa. */
@@ -186,6 +194,13 @@ export const estadoSchema = z.object({
   /** "Prefiro este" por função (selecao.preferencia): id da função → id do exercício. Nada vem preferido. */
   preferidos: z.record(z.string(), exercicioId).optional(),
   restricoes: restricoesSchema.optional(),
+  /**
+   * "Trocar sempre" (versão 11): na vaga do dia, entra a alternativa no lugar do exercício do programa. O programa salvo
+   * não muda, e desfazer é tirar a linha (trocasNoPrograma, abaixo).
+   */
+  trocasSempre: z.array(z.object({ diaId: z.string(), sai: exercicioId, entra: exercicioId, /** Só vale nos treinos começados depois do toque. */ desde: data, /** Acabou (trocada por outra, ou desfeita). Fica até o próximo treino começar: o treino aberto segue com ela. */ ate: data.optional() })).optional(),
+  /** Quando a pessoa disse quais máquinas já estavam em quilo (versão 11); ausente = ainda não respondeu. */
+  maquinasEmKgEm: data.optional(),
   /**
    * Programa salvo: só muda quando a pessoa pede (docs/pesquisa/09-decisoes-m3.md, seção 5). `localId` é o local
    * para o qual ele foi montado (ausente = o 1º local).
@@ -280,11 +295,15 @@ export const inventarioDeTodos = (e: Estado): Local['inventario'] =>
 export const NOME_LOCAL_PADRAO = 'Meu local';
 
 /**
- * O programa a mostrar e a conduzir: o guardado ou, com a pressão alta controlada, ele com os cuidados aplicados
- * (seguranca.triagem.pressao). Quem compara com um programa novo ou grava usa o guardado, sem passar por aqui.
+ * O programa a mostrar e a conduzir: o guardado, com as trocas "sempre" da pessoa (selecao.troca-sempre) e, com a
+ * pressão alta controlada, com os cuidados aplicados (seguranca.triagem.pressao). Quem compara com um programa novo ou grava usa o guardado, sem passar por aqui.
  */
-export function programaDe(e: Pick<Estado, 'programa' | 'triagem'>): Programa | undefined {
-  const guardado = e.programa?.programa;
+export function programaDe(e: Pick<Estado, 'programa' | 'triagem' | 'trocasSempre'>, treino?: { inicio: string }): Programa | undefined {
+  const salvo = e.programa?.programa;
+  // um treino já começado segue com o programa que ele tinha: a troca "sempre" vale a partir do próximo
+  const inicio = treino && Date.parse(treino.inicio);
+  const trocas = e.trocasSempre?.filter((t) => (inicio === undefined ? !t.ate : Date.parse(t.desde) <= inicio && (!t.ate || Date.parse(t.ate) > inicio)));
+  const guardado = salvo && trocas?.length ? comTrocasSempre(salvo, trocas, e.triagem) : salvo;
   return guardado && e.triagem && avaliarTriagem(e.triagem).cuidadosPressao ? comCuidadosDaPressao(guardado) : guardado;
 }
 

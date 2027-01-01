@@ -37,11 +37,11 @@ export const serieTipica = (exId: string): SerieRegistrada => {
   const c = POR_ID[exId]!.carga;
   const carga: Carga =
     c === 'polia' || c === 'maquina'
-      ? { tipo: 'placa', placa: 8 }
+      ? { tipo: 'pilha', kg: 40 }
       : c === 'anilha'
         ? { tipo: 'anilha', kgPorLado: 20 }
         : c === 'assistida'
-          ? { tipo: 'contrapeso', placa: 3 }
+          ? { tipo: 'ajuda', kg: 15 }
           : c === 'peso-corpo' || c === 'elastico'
             ? { tipo: 'degrau', degrau: 2 }
             : c === 'barra'

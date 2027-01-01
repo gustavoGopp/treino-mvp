@@ -191,7 +191,7 @@ function treinar(e: Estado, agora: string, fim: string, localId: string, carga: 
   return terminarSessao(s, fim);
 }
 const serieDe = (exId: string): SerieRegistrada =>
-  POR_ID[exId]!.carga === 'polia' ? { carga: { tipo: 'placa', placa: 5 }, reps: 12, rir: 2 } : POR_ID[exId]!.carga === 'peso-corpo' ? { carga: { tipo: 'degrau', degrau: 0 }, reps: 8, rir: 2 } : { carga: { tipo: 'kg', kg: 10 }, reps: 10, rir: 2 };
+  POR_ID[exId]!.carga === 'polia' ? { carga: { tipo: 'pilha', kg: 25 }, reps: 12, rir: 2 } : POR_ID[exId]!.carga === 'peso-corpo' ? { carga: { tipo: 'degrau', degrau: 0 }, reps: 8, rir: 2 } : { carga: { tipo: 'kg', kg: 10 }, reps: 10, rir: 2 };
 
 describe('progressao.troca-equivalente: o Bruno no prédio e na academia do bairro', () => {
   const e0 = estadoBruno();
@@ -230,7 +230,7 @@ describe('progressao.troca-equivalente: o Bruno no prédio e na academia do bair
     const puxada = e2.programa!.programa.dias[0]!.exercicios.find((y) => y.exId === 'puxada-barra-reta')!;
     const s = sugestaoDoExercicio(e2.historico, puxada, bruno.inventario, opcoesDaCarga(e2, { id: T(16), inicio: T(16), localId: 'local-1' }));
     expect(s.acao).not.toBe('calibrar');
-    expect(s.proxima ?? { tipo: 'placa', placa: 5 }).toMatchObject({ tipo: 'placa' });
+    expect(s.proxima ?? { tipo: 'pilha', kg: 25 }).toMatchObject({ tipo: 'pilha' });
   });
 
   it('máquina de outro local: a puxada feita no prédio, numa polia de outra academia, recomeça pela calibração', () => {

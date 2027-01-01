@@ -208,6 +208,10 @@ test('quem já descansou não ganha outro descanso ao olhar o exercício pulado'
   await serie(page);
   await page.getByRole('button', { name: 'Série 2 feita' }).click();
   await page.getByRole('button', { name: 'Pular' }).click();
+  // com o supino completo, "Pular" já leva ao próximo (31/12/2026): são dois passos de volta até o goblet
+  await agora(page, 'Ponte de glúteo com halter');
+  await (await maisOpcoes(page)).getByRole('button', { name: 'Anterior' }).click();
+  await agora(page, SUPINO);
   await (await maisOpcoes(page)).getByRole('button', { name: 'Anterior' }).click();
   await agora(page, GOBLET);
   await proximoExercicio(page);
@@ -243,8 +247,8 @@ test('"Desfazer" devolve a vez, e o treino reaberto no meio da rodada abre no qu
   await agora(page, GOBLET);
   await serie(page);
   await agora(page, SUPINO);
-  // o app fechado e aberto de novo: a memória da aba some
-  await page.evaluate(() => sessionStorage.clear());
+  // sem a lembrança do exercício aberto (apagada do aparelho), a vez sai das séries feitas
+  await page.evaluate(() => localStorage.removeItem('treino-mvp:exercicio-aberto'));
   await page.goto('/treino');
   await agora(page, SUPINO);
   await serie(page);
@@ -312,6 +316,27 @@ test.describe('"Senti algo" na dupla', () => {
     await agora(page, GOBLET);
     await expect(carga).toHaveValue('8');
     await expect(page.getByRole('alert').filter({ hasText: `${GOBLET}: Reduza a carga` })).toBeVisible();
+  });
+
+  // Achado grave da revisão de "o treino não tropeça" (01/01/2027): a série preenchida do outro guardava o peso de antes da dor.
+  test('a dor do outro baixa a carga que ele já tinha preenchida', async ({ page }) => {
+    await comecar(page, semanas(0));
+    const carga = page.getByLabel('Carga', { exact: true });
+    await serie(page);
+    await agora(page, SUPINO);
+    await serie(page);
+    await page.getByRole('button', { name: 'Pular' }).click();
+    await agora(page, GOBLET);
+    await expect(carga).toHaveValue('10');
+    await serie(page);
+    await agora(page, SUPINO);
+    await sentir(page, '4');
+    await folhaPronta(page);
+    await qual(page).getByRole('button', { name: GOBLET }).click();
+    await serie(page);
+    await page.getByRole('button', { name: 'Pular' }).click();
+    await agora(page, GOBLET);
+    await expect(carga).toHaveValue('8');
   });
 
   test('dor leve do outro: a orientação diz de qual é e continua à vista ao trocar de lado', async ({ page }) => {
@@ -468,11 +493,30 @@ test.describe('"Senti algo" na dupla', () => {
 
 test('a última série do treino, salva pela tela do descanso, não deixa um descanso sem nada a seguir', async ({ page }) => {
   await comecar(page, semanas(0));
-  await page.getByRole('button', { name: 'Fazer separado' }).click();
-  for (let k = 0; k < 5; k++) await (await maisOpcoes(page)).getByRole('button', { name: 'Próximo', exact: true }).click();
+  // os outros já feitos: desde 31/12/2026, o que ficou para trás é anunciado no fim da lista (nao-tropeca.spec.ts)
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((ok) => {
+      const r = indexedDB.open('keyval-store');
+      r.onsuccess = () => ok(r.result);
+    });
+    const transacao = db.transaction('keyval', 'readwrite');
+    const loja = transacao.objectStore('keyval');
+    await new Promise<void>((ok) => {
+      transacao.oncomplete = () => ok();
+      const r = loja.get('estado');
+      r.onsuccess = () => {
+        const e = r.result as { sessaoAtual: { exercicios: { series: unknown[] }[] } };
+        e.sessaoAtual.exercicios.slice(0, -1).forEach((x) => (x.series = Array.from({ length: 6 }, () => ({ carga: { tipo: 'kg', kg: 8 }, reps: 10, rir: 2 }))));
+        loja.put(e, 'estado');
+      };
+    });
+    db.close();
+  });
+  await page.reload();
+  for (let k = 0; k < 5 && !(await page.locator('.onde-treino').innerText()).includes('6 de 6'); k++) await (await maisOpcoes(page)).getByRole('button', { name: 'Próximo', exact: true }).click();
   await expect(page.locator('.onde-treino')).toContainText('6 de 6');
   await serie(page);
-  const total = Number((await descansando(page).getByText(/série 2 de \d/).innerText()).at(-1));
+  const total = Number((await descansando(page).getByText(/(série|rodada) 2 de \d/).innerText()).at(-1));
   for (let n = 2; n <= total; n++) await page.getByRole('button', { name: `Série ${n} feita` }).click();
   await expect(descansando(page)).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Terminar treino' })).toBeVisible();

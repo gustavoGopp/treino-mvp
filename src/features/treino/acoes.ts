@@ -4,7 +4,8 @@ import { DOR } from '../../domain/regras';
 import { alertaPendente, hojeDaSessao, hojeNoPrograma, opcoesDeHoje, parouPorSeguranca, proximoDia, type Hoje, type OpcoesSugestao, type Sessao } from '../../domain/sessao';
 import { comHalterMaisPesado, type Inventario } from '../../domain/taxonomia/equipamentos';
 import { avaliarDor, type Sinal } from '../../domain/triagem';
-import { comInventario, localDoPrograma, localDoTreino, localPorId, perfilDe, programaDe, type Estado } from '../../storage/esquema';
+import { maquinasAnotadas, sessaoEmQuilo } from '../../domain/sessao/quilo';
+import { comInventario, localDaSessao, localDoPrograma, localDoTreino, localPorId, perfilDe, programaDe, type Estado } from '../../storage/esquema';
 
 // Ações sobre o treino em andamento (estado → estado). Puras: quem chama passa a data de agora e o fuso do aparelho.
 
@@ -17,7 +18,7 @@ export function hojeDoEstado(e: Estado, agora: string, fusoMin = 0): Hoje | null
 
 /** A prescrição de uma sessão, refeita com o histórico de antes dela. */
 export const hojeDoTreino = (e: Estado, s: Pick<Sessao, 'id' | 'inicio' | 'semanaLeve'>, fusoMin = 0): Hoje | null => {
-  const programa = programaDe(e);
+  const programa = programaDe(e, s);
   return programa ? hojeDaSessao(programa, e.historico, s, fusoMin) : null;
 };
 
@@ -80,7 +81,8 @@ export function iniciarSessao(e: Estado, agora: string, diaId?: string, localId?
   const lista: { exId: string; noLugarDe?: string }[] = d?.dia.exercicios ?? hoje.dias.find((x) => x.id === id)!.exercicios;
   const exercicios: Sessao['exercicios'] = lista.map((x) => ({ exId: x.exId, ...(x.noLugarDe ? { noLugarDe: x.noLugarDe } : {}), series: [] }));
   const sessaoAtual: Sessao = { id: agora, diaId: id, semana: hoje.semana, inicio: agora, ...(local ? { localId: local.id } : {}), ...leve, exercicios };
-  return { ...e, sessaoAtual, ...(local && (e.locais?.length ?? 0) > 1 ? { ultimoLocalId: local.id } : {}) };
+  // as trocas que já acabaram só serviam ao treino anterior
+  return { ...comTrocas(e, (e.trocasSempre ?? []).filter((t) => !t.ate)), sessaoAtual, ...(local && (e.locais?.length ?? 0) > 1 ? { ultimoLocalId: local.id } : {}) };
 }
 
 /** "Prefiro este" (selecao.preferencia): um toque marca; tocar de novo desfaz. Uma preferência por função. */
@@ -259,6 +261,63 @@ export function desfazerTroca(e: Estado, t: TrocaFeita): Estado {
   const exercicios = ficou ? s.exercicios.filter((_, i) => i !== k) : s.exercicios.map((x, i) => (i === k ? t.antes[k]! : x));
   return { ...e, sessaoAtual: { ...s, exercicios } };
 }
+
+type Troca = NonNullable<Estado['trocasSempre']>[number];
+const doDia = (diaId: string) => (t: Troca) => t.diaId === diaId;
+const comTrocas = (e: Estado, trocas: Troca[]): Estado => {
+  const { trocasSempre: _, ...resto } = e;
+  void _;
+  return trocas.length ? { ...resto, trocasSempre: trocas } : resto;
+};
+/** A troca "sempre" em vigor que pôs `exId` no dia. */
+export const trocaEmVigor = (e: Estado, diaId: string, exId: string) => e.trocasSempre?.filter(doDia(diaId)).find((t) => t.entra === exId && !t.ate);
+/**
+ * "Trocar sempre" (selecao.troca-sempre): a alternativa fica na vaga em todos os treinos do dia, a partir do próximo. `vaga`:
+ * o exercício que estava nela; se ele mesmo já era uma troca, vale o do programa. A linha de antes não some: ganha a hora
+ * em que acabou, porque o treino aberto começou com ela.
+ */
+export function trocarSempre(e: Estado, diaId: string, vaga: string, entra: string, agora: string): Estado {
+  const sai = trocaEmVigor(e, diaId, vaga)?.sai ?? vaga;
+  const antes = (e.trocasSempre ?? []).map((t) => (t.diaId === diaId && t.sai === sai && !t.ate ? { ...t, ate: agora } : t));
+  return comTrocas(e, entra === sai ? antes : [...antes, { diaId, sai, entra, desde: agora }]);
+}
+/** "Só neste treino": desfaz o "Trocar sempre" tocado neste treino, e volta a valer a troca que ele tinha encerrado. */
+export function soNesteTreino(e: Estado, diaId: string, vaga: string, entra: string): Estado {
+  const nova = trocaEmVigor(e, diaId, entra);
+  const sai = nova?.sai ?? entra;
+  const encerrada = (e.trocasSempre ?? []).filter((t) => t.diaId === diaId && t.sai === sai && t.entra === vaga && t.ate && (!nova || t.ate === nova.desde)).at(-1);
+  return comTrocas(
+    e,
+    (e.trocasSempre ?? []).flatMap((t) => {
+      if (t === nova) return [];
+      if (t !== encerrada) return [t];
+      const { ate: _, ...viva } = t;
+      void _;
+      return [viva];
+    }),
+  );
+}
+/** "Voltar ao de antes", no programa: a vaga volta ao exercício do programa a partir do próximo treino. */
+export const voltarAoDoPrograma = (e: Estado, diaId: string, entra: string, agora: string): Estado =>
+  comTrocas(e, (e.trocasSempre ?? []).map((t) => (t.diaId === diaId && t.entra === entra && !t.ate ? { ...t, ate: agora } : t)));
+const estaNoDia = (e: Estado, diaId: string, exId: string) => !!programaDe(e)?.dias.find((d) => d.id === diaId)?.exercicios.some((x) => x.exId === exId);
+/**
+ * O que a tela do treino oferece a uma alternativa que entrou hoje: 'sempre' (ela já fica nos próximos), 'pode' (o toque faz
+ * efeito) ou 'nao' (o programa não a oferece para esta vaga, como numa troca feita em outro local: a tela não promete).
+ */
+export function trocaNosProximos(e: Estado, diaId: string, vaga: string, entra: string, agora: string): 'sempre' | 'pode' | 'nao' {
+  const fica = (x: Estado) => estaNoDia(x, diaId, entra) && !estaNoDia(x, diaId, vaga);
+  return fica(e) ? 'sempre' : fica(trocarSempre(e, diaId, vaga, entra, agora)) ? 'pode' : 'nao';
+}
+
+/** As máquinas em que o número anotado já era quilo (versão 11): converte os treinos e não pergunta de novo. */
+export function responderMaquinas(e: Estado, eramQuilo: { exId: string; localId: string }[], agora: string): Estado {
+  const converter = (s: Sessao) => sessaoEmQuilo(s, eramQuilo, (x) => localDaSessao(e, x));
+  return { ...e, historico: e.historico.map(converter), ...(e.sessaoAtual ? { sessaoAtual: converter(e.sessaoAtual) } : {}), maquinasEmKgEm: agora };
+}
+/** O que perguntar: as máquinas anotadas pelo número da placa, enquanto a pessoa não respondeu. */
+export const maquinasAPerguntar = (e: Estado) =>
+  e.maquinasEmKgEm ? [] : maquinasAnotadas([...e.historico, ...(e.sessaoAtual ? [e.sessaoAtual] : [])], (s) => localDaSessao(e, s));
 
 /** Termina o treino: vai para o histórico. Exercícios sem série nenhuma continuam registrados (sem séries). */
 export function terminarSessao(e: Estado, agora: string, porAlerta = false, alerta?: Sessao['alerta']): Estado {

@@ -48,12 +48,20 @@ function aoMudarDePasso() {
 }
 
 let ouvindo = false;
+function ouvir() {
+  if (ouvindo) return;
+  ouvindo = true;
+  window.addEventListener('popstate', aoMudarDePasso);
+}
+/** Ao abrir o app: recarregar com uma folha aberta deixa o passo dela no histórico, e o 1º "voltar" não faria nada. */
+export function tirarPassoQueSobrou() {
+  if (!noPasso()) return;
+  ouvir();
+  agendar();
+}
 /** Chamada quando a folha abre; devolve como avisar que ela fechou. */
 export function folhaAberta(fechar: () => void): () => void {
-  if (!ouvindo) {
-    ouvindo = true;
-    window.addEventListener('popstate', aoMudarDePasso);
-  }
+  ouvir();
   abertas.push(fechar);
   agendar();
   return () => {

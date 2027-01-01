@@ -60,7 +60,6 @@ const ITENS_COM_DETALHES: ItemId[] = [
   'polia_simples',
   'banco_regulavel',
   'elasticos',
-  'estacao_polia_dupla',
   'multifuncional',
   'kettlebell',
   'caneleiras',
@@ -335,18 +334,6 @@ export function FormularioInventario({
                 </button>
               </div>
             </fieldset>
-          </Detalhes>
-        );
-      case 'estacao_polia_dupla':
-        return (
-          <Detalhes titulo="Polia dupla">
-            <details className="dobra">
-              <summary>Placas da torre (opcional)</summary>
-              <div className="trio">
-                <Numero rotulo="Placas por torre" valor={f.poliaDupla.placas} aoMudar={(v) => set('poliaDupla', { placas: v })} passo={1} min={1} erro={e('poliaDupla.placas')} />
-                <Numero rotulo="Peso de cada placa" valor={f.poliaDupla.kgPorPlaca} aoMudar={(v) => set('poliaDupla', { kgPorPlaca: v })} sufixo="kg" min={0} erro={e('poliaDupla.kgPorPlaca')} />
-              </div>
-            </details>
           </Detalhes>
         );
       case 'polia_simples':

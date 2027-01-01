@@ -40,8 +40,8 @@ function sugestao(regra: Regra, h: SessaoExercicio[], alvo: Alvo, op: OpcoesCarg
   const um = proximaCarga(carga, 1, op);
   if (!um || !saltoGrande(carga, um)) return s;
   // …e, nos saltos acima de ~10%, bastavam 2 repetições acima do topo na 1ª série, ou 1 acima em todas por 2 treinos.
-  const noTopo = (x: SessaoExercicio, mais: number) => x.series.every((y) => y.reps >= alvo.reps[1] + mais && y.rir <= alvo.rir[1]);
-  const leve = ultima.series[0]!.reps >= alvo.reps[1] + 2 && ultima.series[0]!.rir <= alvo.rir[1];
+  const noTopo = (x: SessaoExercicio, mais: number) => x.series.every((y) => y.reps >= alvo.reps[1] + mais && (y.rir ?? Infinity) <= alvo.rir[1]);
+  const leve = ultima.series[0]!.reps >= alvo.reps[1] + 2 && (ultima.series[0]!.rir ?? Infinity) <= alvo.rir[1];
   const topo = noTopo(ultima, 1) && !!anterior && noTopo(anterior, 0) && igual(anterior.series[0]!.carga, carga);
   const sobe = (leve || topo) && !falhouHaPouco(h, um, alvo);
   return { acao: sobe ? 'subir' : 'manter', ...(sobe ? { proxima: um } : {}), motivo: '', regraId: s.regraId };

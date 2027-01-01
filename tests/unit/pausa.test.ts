@@ -193,7 +193,7 @@ describe('os casos P1 a P9 do T6', () => {
 
   it('P9: polia na placa 8, 30 dias → 8 × 0,9 = 7,2 → placa 7', () => {
     const n = ULTIMO + 30;
-    expect(cargaDeHoje(e, n, SUP, 'puxada-barra-reta').carga).toEqual({ tipo: 'placa', placa: 7 });
+    expect(cargaDeHoje(e, n, SUP, 'puxada-barra-reta').carga).toEqual({ tipo: 'pilha', kg: 35 });
   });
 });
 
@@ -259,10 +259,10 @@ describe('a carga da volta em cada tipo de carga (readaptacao.semana1)', () => {
     expect(cargaDaVolta({ tipo: 'kg', kg: 20 }, 0.1, { tipo: 'barra', passoKg: 4, baseKg: 20 })).toEqual({ tipo: 'kg', kg: 20 });
   });
   it('placa × (1 − redução), para baixo; anilhas no múltiplo da menor anilha; contrapeso com uma placa a mais; degrau um abaixo', () => {
-    expect(cargaDaVolta({ tipo: 'placa', placa: 8 }, 0.1, { tipo: 'polia' })).toEqual({ tipo: 'placa', placa: 7 });
-    expect(cargaDaVolta({ tipo: 'placa', placa: 1 }, 0.2, { tipo: 'polia' })).toEqual({ tipo: 'placa', placa: 1 });
+    expect(cargaDaVolta({ tipo: 'pilha', kg: 40 }, 0.1, { tipo: 'polia' })).toEqual({ tipo: 'pilha', kg: 35 });
+    expect(cargaDaVolta({ tipo: 'pilha', kg: 5 }, 0.2, { tipo: 'polia' })).toEqual({ tipo: 'pilha', kg: 5 });
     expect(cargaDaVolta({ tipo: 'anilha', kgPorLado: 20 }, 0.1, { tipo: 'anilha', menorAnilhaKg: 5 })).toEqual({ tipo: 'anilha', kgPorLado: 15 });
-    expect(cargaDaVolta({ tipo: 'contrapeso', placa: 3 }, 0.1, { tipo: 'assistida', placasMax: 10 })).toEqual({ tipo: 'contrapeso', placa: 4 });
+    expect(cargaDaVolta({ tipo: 'ajuda', kg: 15 }, 0.1, { tipo: 'assistida' })).toEqual({ tipo: 'ajuda', kg: 20 });
     expect(cargaDaVolta({ tipo: 'degrau', degrau: 2 }, 0.1, { tipo: 'peso-corpo' })).toEqual({ tipo: 'degrau', degrau: 1 });
     expect(cargaDaVolta({ tipo: 'degrau', degrau: 0 }, 0.1, { tipo: 'peso-corpo' })).toEqual({ tipo: 'degrau', degrau: 0 });
   });
@@ -281,7 +281,7 @@ describe('pausas com vários locais', () => {
   it('o Bruno volta de 30 dias na academia do bairro: a máquina parte da última carga daquele local −10%; o halter, da última em qualquer local', () => {
     const n = ULTIMO + 30;
     const flexora = cargaDeHoje(e, n, 'inferior-a', 'cadeira-flexora', 'local-2');
-    expect(flexora.carga).toEqual({ tipo: 'placa', placa: 7 });
+    expect(flexora.carga).toEqual({ tipo: 'pilha', kg: 35 });
     expect(flexora.sug.regraId).toBe('readaptacao.semana1');
     // 10 kg × 0,9 = 9 kg; os halteres da academia do bairro vão de 2 em 2 kg, então vale o de baixo: 8 kg.
     const goblet = cargaDeHoje(e, n, 'inferior-a', 'goblet', 'local-2');

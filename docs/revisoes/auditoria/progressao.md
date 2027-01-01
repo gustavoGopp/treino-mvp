@@ -13,9 +13,9 @@
 | Agachamento com barra, menor anilha de 5 kg | 62,5 kg → 70 kg | 1 | 0 | 4 | manter 25, estagnado 6, subir 1 | — | **anda** |
 | Rosca com barra W, anilhas de 1 kg | 22,5 kg → 24 kg | 1 | 0 | 4 | manter 25, estagnado 6, subir 1 | — | **anda** |
 | Leg press, menor anilha de 5 kg | 60 kg de anilhas → 70 kg de anilhas | 1 | 0 | 4 | manter 24, estagnado 7, subir 1 | — | **anda** |
-| Cadeira extensora (torre de 15 placas) | placa 8 → placa 9 | 1 | 0 | 4 | manter 24, estagnado 7, subir 1 | — | **anda** |
-| Elevação lateral na polia (torre de 15 placas) | placa 2 → placa 2 | 2 | 2 | 4 | manter 23, estagnado 5, subir 2, voltar 2 | — | **vaivém** |
-| Barra fixa no graviton (contrapeso, 10 placas) | contrapeso 5 → contrapeso 4 | 1 | 0 | 4 | manter 24, estagnado 7, subir 1 | — | **anda** |
+| Cadeira extensora (torre de 15 placas) | 40 kg → 45 kg | 1 | 0 | 4 | manter 24, estagnado 7, subir 1 | — | **anda** |
+| Elevação lateral na polia (torre de 15 placas) | 10 kg → 10 kg | 2 | 2 | 4 | manter 23, estagnado 5, subir 2, voltar 2 | — | **vaivém** |
+| Barra fixa no graviton (contrapeso, 10 placas) | 25 kg de ajuda → 20 kg de ajuda | 1 | 0 | 4 | manter 24, estagnado 7, subir 1 | — | **anda** |
 | Flexão de braço (peso do corpo, escada de dificuldade) | peso do corpo → peso do corpo · descida de 3 s | 1 | 0 | 4 | manter 24, estagnado 7, subir 1 | — | **anda** |
 | Remada com elástico (3 intensidades) | elástico → elástico · mais esticado (um passo mais longe) | 1 | 0 | 4 | manter 24, estagnado 7, subir 1 | — | **anda** |
 | Panturrilha no chão, para quem não tem halteres (só elásticos) | peso do corpo · uma perna só, com pausa de 2 s em cima → peso do corpo · uma perna só, com pausa de 2 s em cima | 0 | 0 | 31 | manter 32 | — | **trava** |

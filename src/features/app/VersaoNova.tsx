@@ -6,6 +6,12 @@ import { useApp } from './estado';
 // troca só acontece ao abrir o app ou ao voltar para ele, numa tela em que nada está sendo preenchido e sem treino
 // aberto. Antes, ela acontecia na hora em que ficava pronta e apagava os arquivos da versão em uso.
 
+/**
+ * O pedido de troca espera a tela assentar. O navegador para o service worker antigo para pôr o novo; se a página pede um
+ * arquivo nesse instante (ao abrir uma tela), o antigo volta a funcionar e a troca fica para quando ele descansar. Medido
+ * em 31/12/2026, pedindo na hora: falhava em 1 de cada 5 vezes nos testes.
+ */
+const ASSENTAR_MS = 1000;
 /** As telas em que recarregar não perde nada. */
 const TELAS_DE_PASSAGEM = ['/', '/programa', '/semana'];
 
@@ -22,12 +28,19 @@ export function VersaoNova() {
     const sw = navigator.serviceWorker;
     let registro: ServiceWorkerRegistration | undefined;
     let trocando = false;
+    let marcado: ReturnType<typeof setTimeout> | undefined;
+    const pode = () => !trocando && !!registro?.waiting && podeTrocarDeVersao({ ...agora.current, folhaAberta: !!document.querySelector('.folha') });
     const trocar = () => {
-      const espera = registro?.waiting;
-      if (trocando || !espera || !podeTrocarDeVersao({ ...agora.current, folhaAberta: !!document.querySelector('.folha') })) return;
-      trocando = true;
-      sw.addEventListener('controllerchange', () => window.location.reload(), { once: true });
-      espera.postMessage({ type: 'SKIP_WAITING' });
+      if (!pode()) return;
+      clearTimeout(marcado);
+      marcado = setTimeout(() => {
+        // em 1 segundo dá para abrir um treino ou uma folha: aí fica para a próxima volta
+        if (!pode()) return;
+        trocando = true;
+        // se a troca atrasar e a pessoa já estiver treinando, recarregar não perde a série: o treino aberto fica no aparelho
+        sw.addEventListener('controllerchange', () => window.location.reload(), { once: true });
+        registro!.waiting!.postMessage({ type: 'SKIP_WAITING' });
+      }, ASSENTAR_MS);
     };
     const aoVoltar = () => {
       if (document.visibilityState !== 'visible') return;
@@ -44,7 +57,10 @@ export function VersaoNova() {
       },
       () => {},
     );
-    return () => document.removeEventListener('visibilitychange', aoVoltar);
+    return () => {
+      clearTimeout(marcado);
+      document.removeEventListener('visibilitychange', aoVoltar);
+    };
   }, []);
   return null;
 }

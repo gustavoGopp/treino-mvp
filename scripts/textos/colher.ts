@@ -562,9 +562,9 @@ export type SessaoSemeada = {
 /** Uma carga típica para o tipo de carga do exercício (como `serieTipica` em tests/unit/apoio-treino.ts). */
 function cargaTipica(exId: string) {
   const c = apoio().cargas[exId];
-  if (c === 'polia' || c === 'maquina') return { tipo: 'placa' as const, placa: 8 };
+  if (c === 'polia' || c === 'maquina') return { tipo: 'pilha' as const, kg: 40 };
   if (c === 'anilha') return { tipo: 'anilha' as const, kgPorLado: 20 };
-  if (c === 'assistida') return { tipo: 'contrapeso' as const, placa: 3 };
+  if (c === 'assistida') return { tipo: 'ajuda' as const, kg: 15 };
   if (c === 'peso-corpo' || c === 'elastico') return { tipo: 'degrau' as const, degrau: 0 };
   return { tipo: 'kg' as const, kg: c === 'barra' ? 40 : 10 };
 }

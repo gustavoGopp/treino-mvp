@@ -21,7 +21,7 @@ async function serie(page: Page, rir = '2') {
 type Guardado = {
   sessaoAtual?: { diaId: string; exercicios: { exId: string; series: unknown[] }[] };
   programa: { programa: { dias: { id: string; exercicios: { exId: string; series: number }[] }[] } };
-  historico: unknown[];
+  historico: { exercicios: { exId: string; series: { carga: unknown; reps?: number; rir?: number }[] }[] }[];
 };
 /** Lê (e, com `novo`, grava) o estado guardado no aparelho. */
 const guardado = (page: Page, novo?: Guardado) =>
@@ -31,9 +31,10 @@ const guardado = (page: Page, novo?: Guardado) =>
         const abre = indexedDB.open('keyval-store');
         abre.onerror = () => erro(new Error('não abriu'));
         abre.onsuccess = () => {
-          const loja = abre.result.transaction('keyval', n ? 'readwrite' : 'readonly').objectStore('keyval');
+          const transacao = abre.result.transaction('keyval', n ? 'readwrite' : 'readonly');
+          const loja = transacao.objectStore('keyval');
           const pedido: IDBRequest = n ? loja.put(n, 'estado') : loja.get('estado');
-          pedido.onsuccess = () => {
+          transacao.oncomplete = () => {
             abre.result.close();
             ok(n ?? (pedido.result as Guardado));
           };
@@ -74,6 +75,18 @@ test('o voltar do celular fecha a folha aberta e só depois sai do treino', asyn
   await page.waitForTimeout(100);
   await page.goBack();
   await expect(page).toHaveURL(/\/programa$/);
+});
+
+test('recarregar com uma folha aberta não deixa um "voltar" que não faz nada', async ({ page }) => {
+  await comecar(page);
+  const antes = page.url();
+  await maisOpcoes(page);
+  await page.waitForFunction(() => (window.history.state as { folha?: boolean } | null)?.folha);
+  await page.reload();
+  await page.waitForFunction(() => !(window.history.state as { folha?: boolean } | null)?.folha);
+  await expect(page).toHaveURL(antes);
+  await page.goBack();
+  await expect(page).not.toHaveURL(antes);
 });
 
 test('sair da tela por um botão de dentro da folha não deixa passo sobrando', async ({ page }) => {
@@ -163,13 +176,14 @@ test('com um exercício pulado, o fim da lista leva de volta a ele', async ({ pa
   const dia = e.programa.programa.dias.find((d) => d.id === e.sessaoAtual!.diaId)!;
   e.sessaoAtual!.exercicios.forEach((x, i, l) => {
     const n = dia.exercicios.find((y) => y.exId === x.exId)!.series;
-    if (i > 0) x.series = Array.from({ length: i === l.length - 1 ? n - 1 : n }, () => ({ carga: { tipo: 'kg', kg: 5 }, reps: 10, rir: 2 }));
+    // no aprendizado, a Ana faz 2 séries onde o programa tem 3: uma feita no último deixa a última por fazer
+    if (i > 0) x.series = Array.from({ length: i === l.length - 1 ? 1 : n }, () => ({ carga: { tipo: 'kg', kg: 5 }, reps: 10, rir: 2 }));
   });
   const ultimo = e.sessaoAtual!.exercicios.length - 1;
   await guardado(page, e);
   await page.evaluate((indice) => {
-    const aberto = Object.keys(sessionStorage).find((k) => sessionStorage.getItem(k)?.includes('"indice"'))!;
-    sessionStorage.setItem(aberto, JSON.stringify({ ...(JSON.parse(sessionStorage.getItem(aberto)!) as object), indice }));
+    const aberto = 'treino-mvp:exercicio-aberto';
+    localStorage.setItem(aberto, JSON.stringify({ ...(JSON.parse(localStorage.getItem(aberto)!) as object), indice }));
   }, ultimo);
   await page.reload();
   await serie(page);
@@ -177,6 +191,79 @@ test('com um exercício pulado, o fim da lista leva de volta a ele', async ({ pa
   await expect(descanso(page)).toContainText(primeiro);
   await descanso(page).getByRole('button', { name: 'Pular' }).click();
   await expect(page.locator('.ex-sessao h1')).toHaveText(primeiro);
+});
+
+// ---- os dados do treino (versão 11; ok do Gustavo em 31/12/2026)
+test('com o app fechado no meio, voltam a série preenchida, o exercício aberto e o relógio do descanso', async ({ page }) => {
+  await comecar(page);
+  await serie(page);
+  await descanso(page).getByRole('button', { name: 'Mudar', exact: true }).click();
+  await page.getByRole('button', { name: 'Mais uma repetição' }).click();
+  await page.getByRole('radio', { name: '3', exact: true }).check();
+  const reps = await page.locator('output.valor-grande:visible').innerText();
+  const nome = await page.locator('.ex-sessao h1').innerText();
+  // outra aba do mesmo aparelho: a memória da aba não vem junto, como no app fechado pelo celular
+  const outra = await page.context().newPage();
+  await page.close();
+  await outra.goto('/treino');
+  await expect(descanso(outra).getByRole('timer')).toHaveText(/^\d:\d\d$/);
+  await descanso(outra).getByRole('button', { name: 'Mudar', exact: true }).click();
+  await expect(outra.locator('.ex-sessao h1')).toHaveText(nome);
+  await expect(outra.locator('output.valor-grande:visible')).toHaveText(reps);
+  await expect(outra.getByRole('radio', { name: '3', exact: true })).toBeChecked();
+});
+
+test('"Quantas ainda conseguiria?" em branco salva a série, e tocar de novo limpa a resposta', async ({ page }) => {
+  await comecar(page);
+  await page.getByLabel('Carga', { exact: true }).selectOption('8');
+  const dois = page.getByRole('radio', { name: '2', exact: true });
+  await dois.click();
+  await expect(dois).toBeChecked();
+  await dois.click();
+  await expect(dois).not.toBeChecked();
+  await expect(page.getByText('Não sabe? Deixe em branco.')).toBeVisible();
+  await page.getByRole('button', { name: /^Série feita/ }).click();
+  await expect(descanso(page)).toBeVisible();
+  await expect.poll(async () => (await guardado(page)).sessaoAtual!.exercicios[0]!.series[0]).toMatchObject({ carga: { tipo: 'kg', kg: 8 }, em: expect.any(String) as unknown });
+  expect((await guardado(page)).sessaoAtual!.exercicios[0]!.series[0]).not.toHaveProperty('rir');
+});
+
+test('"Trocar sempre" deixa a alternativa no programa, e um toque volta ao de antes', async ({ page }) => {
+  await comecar(page);
+  const nome = await page.locator('.ex-sessao h1').innerText();
+  await (await abrirTrocar(page)).getByRole('button').first().click();
+  await page.getByRole('button', { name: 'Trocar sempre' }).click();
+  await expect(page.getByRole('button', { name: 'Só neste treino' })).toBeVisible();
+  const nova = await page.locator('.ex-sessao h1').innerText();
+  await serie(page);
+  await terminarTreino(page);
+  await page.goto('/programa');
+  await page.getByRole('tab').first().click();
+  await page.getByRole('button', { name: new RegExp(`^${nova}`) }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Voltar ao de antes' }).click();
+  await expect(page.getByRole('button', { name: new RegExp(`^${nome}`) })).toBeVisible();
+});
+
+test('as máquinas anotadas antes perguntam uma vez quais números eram quilo', async ({ page }) => {
+  await comecar(page);
+  await serie(page);
+  await terminarTreino(page);
+  const e = await guardado(page);
+  e.historico[0]!.exercicios = [
+    { exId: 'cadeira-extensora', series: [{ carga: { tipo: 'placa', placa: 45 }, reps: 10, rir: 2 }] },
+    { exId: 'puxada-frente', series: [{ carga: { tipo: 'placa', placa: 6 }, reps: 10, rir: 2 }] },
+  ];
+  await guardado(page, e);
+  await page.goto('/programa');
+  const folha = page.getByRole('dialog', { name: 'Esses números eram quilos?' });
+  await expect(folha.getByRole('checkbox', { checked: true })).toHaveCount(0);
+  await folha.getByRole('checkbox', { name: /Cadeira extensora/ }).check();
+  await folha.getByRole('button', { name: 'Salvar' }).click();
+  await expect(page.getByText('Pronto. Nas máquinas, o app agora usa quilos.')).toBeVisible();
+  await expect.poll(async () => (await guardado(page)).historico[0]!.exercicios.map((x) => x.series[0]!.carga)).toEqual([{ tipo: 'pilha', kg: 45 }, { tipo: 'placa', placa: 6 }]);
+  await page.reload();
+  await expect(page.getByRole('tabpanel')).toBeVisible();
+  await expect(folha).toHaveCount(0);
 });
 
 // ---- a versão nova: um servidor com duas versões do app publicado (dist), como numa publicação de verdade
@@ -212,7 +299,14 @@ test('a versão nova espera o treino acabar e entra na volta ao início', async 
     const page = await contexto.newPage();
     await tocarEmEntendi(page);
     await comecar(page);
-    const esperando = () => page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration())?.waiting);
+    // a própria troca de versão recarrega a página no meio da pergunta: aí ainda não há resposta
+    const esperando = () =>
+      page
+        .evaluate(async () => !!(await navigator.serviceWorker.getRegistration())?.waiting)
+        .catch((erro: Error) => {
+          if (/context was destroyed|navigation/i.test(erro.message)) return undefined;
+          throw erro;
+        });
     await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
     versao = 2;
     await page.evaluate(async () => void (await (await navigator.serviceWorker.getRegistration())!.update()));
@@ -223,9 +317,9 @@ test('a versão nova espera o treino acabar e entra na volta ao início', async 
     await terminarTreino(page);
     await expect(page.getByRole('heading', { name: 'Treino concluído' })).toBeVisible();
     expect(await esperando()).toBe(true);
-    // no início, na próxima volta ao app, a versão nova entra, e o treino está guardado
     await page.getByRole('link', { name: 'Voltar ao início' }).click();
     await expect(page.getByRole('heading', { name: 'Seu treino', exact: true })).toBeVisible();
+    // no início, na próxima volta ao app, a versão nova entra, e o treino está guardado
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await expect.poll(esperando, { timeout: 20_000 }).toBe(false);
     await expect(page.getByRole('heading', { name: 'Seu treino', exact: true })).toBeVisible();

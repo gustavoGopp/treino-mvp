@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { gravarLocal, lerLocal, LOCAL } from '../app/local';
+import { apagarLocal, gravarLocal, lerLocal, LOCAL } from '../app/local';
 import { Icone } from '../app/icones';
 import { desmarcarAviso, estadoDoAviso, ligarAviso, marcarAviso, prepararAviso, recusarAviso } from './aviso';
 
@@ -48,25 +48,21 @@ export function useTelaAcesa(ligada = true) {
   }, [ligada]);
 }
 
-// O descanso em curso fica guardado na sessão do navegador (só o horário de término e a duração, nada do treino), para
-// sobreviver à ida ao guia e a um recarregar: antes, sair da tela do treino no meio do descanso parava o temporizador.
-// A chave leva o id do treino: o descanso de um treino nunca aparece em outro.
-const CHAVE_DESCANSO = 'treino-mvp:descanso';
+// O descanso em curso fica guardado no aparelho (só o horário de término e a duração, nada do treino), para sobreviver à
+// ida ao guia, a um recarregar e ao app fechado pelo celular. A chave leva o id do treino: o descanso de um treino nunca
+// aparece em outro. Um que acabou há mais de 15 minutos não volta: a pessoa já está em outra coisa.
+const VELHO_MS = 15 * 60_000;
 function lerDescanso(treino: string): Estado {
   try {
-    const d = JSON.parse(sessionStorage.getItem(CHAVE_DESCANSO) ?? 'null') as { treino?: string; fim?: number; dur?: number } | null;
-    return d && d.treino === treino && typeof d.fim === 'number' && typeof d.dur === 'number' ? { fim: d.fim, dur: d.dur } : null;
+    const d = JSON.parse(lerLocal(LOCAL.descanso) || 'null') as { treino?: string; fim?: number; dur?: number } | null;
+    return d && d.treino === treino && typeof d.fim === 'number' && typeof d.dur === 'number' && Date.now() - d.fim < VELHO_MS ? { fim: d.fim, dur: d.dur } : null;
   } catch {
     return null;
   }
 }
 function guardarDescanso(treino: string, e: Estado) {
-  try {
-    if (e) sessionStorage.setItem(CHAVE_DESCANSO, JSON.stringify({ treino, ...e }));
-    else sessionStorage.removeItem(CHAVE_DESCANSO);
-  } catch {
-    // sem sessionStorage: o descanso vale só enquanto a tela estiver aberta, como antes
-  }
+  if (e) gravarLocal(LOCAL.descanso, JSON.stringify({ treino, ...e }));
+  else apagarLocal(LOCAL.descanso);
 }
 
 const SOM_FIM = '/sons/fim-descanso.wav'; // gerado por scripts/som/gerar-fim-descanso.mjs

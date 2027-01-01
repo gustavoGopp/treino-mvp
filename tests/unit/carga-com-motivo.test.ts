@@ -13,7 +13,7 @@ import { dia, estadoDe } from './apoio-treino';
 // sai de uma linha das tabelas de exemplos. Pessoas e números fictícios.
 
 const kg = (k: number): Carga => ({ tipo: 'kg', kg: k });
-const placa = (p: number): Carga => ({ tipo: 'placa', placa: p });
+const pilha = (kg: number): Carga => ({ tipo: 'pilha', kg });
 const alvo: Alvo = { reps: [6, 10], rir: [1, 2] };
 const halter = (...lista: number[]): OpcoesCarga => ({ tipo: 'halter', lista });
 const s = (c: Carga, reps: number[], rir = 1, extra: Partial<SessaoExercicio> = {}): SessaoExercicio => ({ series: reps.map((r) => ({ carga: c, reps: r, rir })), ...extra });
@@ -45,7 +45,7 @@ describe('regra A: o peso seguinte precisa caber (progressao.salto-grande)', () 
   });
   it('saltos de até 10% e cargas sem kg conhecido seguem como antes', () => {
     expect(sugerirProgressao([s(kg(10), [12, 10, 9])], alvo, halter(10, 11, 12))).toMatchObject({ acao: 'subir', proxima: kg(11) });
-    expect(sugerirProgressao([s(placa(2), [12, 10, 9])], alvo, { tipo: 'polia' })).toMatchObject({ acao: 'subir', proxima: placa(3) });
+    expect(sugerirProgressao([s(pilha(10), [12, 10, 9])], alvo, { tipo: 'polia' })).toMatchObject({ acao: 'subir', proxima: pilha(15) });
   });
   it('quem a regra segura também recebe o aviso de "sem melhora"', () => {
     const h = Array.from({ length: 4 }, () => s(kg(10), [11, 11, 11]));
@@ -276,7 +276,7 @@ describe('achados da revisão independente (28/12/2026)', () => {
     const ate = (n: number) => (z = (z * 48271) % 2147483647) % n;
     const ops: [Carga, OpcoesCarga][] = [
       [kg(10), halter(8, 10, 12, 14)], [kg(8), halter(7, 8, 9, 10)], [kg(32), halter(28, 32, 36)], [kg(12), { tipo: 'kettlebell', lista: [8, 12, 16] }],
-      [placa(4), { tipo: 'polia' }], [{ tipo: 'degrau', degrau: 0 }, { tipo: 'peso-corpo' }],
+      [pilha(20), { tipo: 'polia' }], [{ tipo: 'degrau', degrau: 0 }, { tipo: 'peso-corpo' }],
     ];
     let sobe = 0;
     let falta = 0;
@@ -328,16 +328,16 @@ describe('achados da revisão independente (28/12/2026)', () => {
     expect(repsIniciais(h, supino, inv, { semanaLeve: true }, kg(10), [])).toBe(7);
   });
   it('P1 e P2: sem outra carga para onde ir, a tela não pede mais repetições', () => {
-    const cp: OpcoesCarga = { tipo: 'assistida', placasMax: 10 };
-    const a = [s({ tipo: 'contrapeso', placa: 1 }, [10, 10, 10]), s({ tipo: 'contrapeso', placa: 1 }, [10, 10, 10])];
+    const cp: OpcoesCarga = { tipo: 'assistida' };
+    const a = [s({ tipo: 'ajuda', kg: 5 }, [10, 10, 10]), s({ tipo: 'ajuda', kg: 5 }, [10, 10, 10])];
     expect(metaDoDia(a, alvo, cp, sugerirProgressao(a, alvo, cp))).toBeUndefined();
     const b = [s(kg(1), [5, 4, 4]), s(kg(1), [5, 4, 4])];
     expect(metaDoDia(b, alvo, halter(1, 2), sugerirProgressao(b, alvo, halter(1, 2)))).toBeUndefined();
   });
-  it('P3: "à placa", "ao contrapeso" e "a 11 kg"', () => {
+  it('P3: "a 30 kg" na máquina e "a 11 kg" no halter', () => {
     const m = (para: Carga) => metaEmPalavras({ carga: para, modo: 'repetir', reps: [10], nota: { tipo: 'sobe', para, reps: [10] } }, 'puxada').hoje;
-    expect(m(placa(6))).toMatch(/para ir à placa 6\.$/);
-    expect(m({ tipo: 'contrapeso', placa: 2 })).toMatch(/para ir ao contrapeso 2\.$/);
+    expect(m(pilha(30))).toMatch(/para ir a 30 kg\.$/);
+    expect(m({ tipo: 'ajuda', kg: 10 })).toMatch(/para ir a 10 kg de ajuda\.$/);
     expect(m(kg(11))).toMatch(/para ir a 11 kg\.$/);
   });
   it('P5: com cargas misturadas, a série abre com o número feito com a carga da 1ª', () => {

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from './base';
 import { execFileSync } from 'node:child_process';
 import type { Estado } from '../../src/storage/esquema';
-import { ana, maisOpcoes, porQueDaSugestao } from './jornada';
+import { ana, lerAntesDeTocar, maisOpcoes, porQueDaSugestao } from './jornada';
 
 // R5a, o registro que não engana (seguranca.dor.escala; registro.treino-feito), nas 6 personas fictícias. O estado de
 // cada uma é gravado direto no aparelho (IndexedDB), com o cadastro feito e o programa do gerador, sem histórico
@@ -94,6 +94,7 @@ for (const nome of NOMES) {
       await page.reload();
       await expect(page.getByRole('list', { name: 'Séries feitas' })).toContainText('dor 4');
       await (await maisOpcoes(page)).getByRole('button', { name: 'Terminar o treino agora' }).click();
+      await lerAntesDeTocar(page);
       await page.getByRole('dialog', { name: 'Terminar o treino agora?' }).getByRole('button', { name: 'Terminar o treino', exact: true }).click();
       await expect(page.getByRole('heading', { name: 'Treino concluído' })).toBeVisible();
       // "Para a próxima vez": o exercício com dor vem com "Ajustar" (dor de 3 a 5: reduzir), pela regra de dor.
@@ -110,6 +111,7 @@ for (const nome of NOMES) {
       await semear(page, estadoDaPersona(nome));
       const dia = await comecar(page);
       await (await maisOpcoes(page)).getByRole('button', { name: 'Terminar o treino agora' }).click();
+      await lerAntesDeTocar(page);
       const confirma = page.getByRole('dialog', { name: 'Terminar o treino agora?' });
       await expect(confirma).toContainText('Nenhuma série registrada');
       await confirma.getByRole('button', { name: 'Descartar este treino' }).click();
@@ -118,6 +120,7 @@ for (const nome of NOMES) {
       // "Guardar mesmo assim": fica no histórico, mas não conta, e o dia continua o mesmo.
       await comecar(page);
       await (await maisOpcoes(page)).getByRole('button', { name: 'Terminar o treino agora' }).click();
+      await lerAntesDeTocar(page);
       await page.getByRole('dialog', { name: 'Terminar o treino agora?' }).getByRole('button', { name: 'Guardar mesmo assim' }).click();
       await page.getByRole('link', { name: 'Voltar ao início' }).click();
       await expect(page.getByRole('button', { name: `Começar o treino ${dia}` })).toBeVisible();
@@ -130,6 +133,7 @@ test('apagar o último treino, com confirmação, volta a rotação ao dia dele'
   const dia = await comecar(page);
   await umaSerie(page);
   await (await maisOpcoes(page)).getByRole('button', { name: 'Terminar o treino agora' }).click();
+  await lerAntesDeTocar(page);
   await page.getByRole('dialog', { name: 'Terminar o treino agora?' }).getByRole('button', { name: 'Terminar o treino', exact: true }).click();
   await page.getByRole('button', { name: 'Apagar este treino', exact: true }).click();
   // frontend novo (revisão de 13/11/2026): a confirmação é um grupo com nome (não um alerta de segurança)

@@ -539,7 +539,7 @@ describe('versão 9 → 10 (lote M6, a triagem; ok do Gustavo em 22/11/2026)', (
     const antigo = v9({ respostas: { ...nao, coracao: true }, liberacaoConfirmada: true, liberacaoConfirmadaEm: DATA });
     const r = migrar(antigo);
     if (!r.ok) throw new Error(r.erro);
-    expect(r.estado).toEqual({ ...antigo, versao: 10 });
+    expect(r.estado).toEqual({ ...antigo, versao: VERSAO_ESTADO });
     // o "sim" antigo em "coração ou pressão alta" segue como coração, e a liberação de quem já a tinha continua valendo
     expect(avaliarTriagem(perfilDe(r.estado)!.triagem)).toMatchObject({ bloqueado: false, motivos: ['coracao'], cuidadosPressao: false });
     // sem a liberação, continua bloqueando

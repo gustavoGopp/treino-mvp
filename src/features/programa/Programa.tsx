@@ -11,7 +11,7 @@ import { proximoDia, treinoFeito } from '../../domain/sessao';
 import { linkDoGuia } from '../guia/link';
 import { inventarioPrincipal, localDoPrograma, localDoTreino, perfilDe, primeiroPassoPendente, programaDe, type Estado } from '../../storage/esquema';
 import { kitTipicoDe } from '../../domain/taxonomia/atalhos';
-import { alternarPreferencia, confirmarAvaliacaoDoAlerta, diaDoTreino, hojeDoEstado, iniciarSessao } from '../treino/acoes';
+import { alternarPreferencia, confirmarAvaliacaoDoAlerta, maquinasAPerguntar, responderMaquinas, trocaEmVigor, voltarAoDoPrograma, diaDoTreino, hojeDoEstado, iniciarSessao } from '../treino/acoes';
 import { alertaPendente } from '../../domain/sessao';
 import { Preferencias } from './Prefiro';
 import { agoraIso, comProgramaNovo, fusoDoAparelho, mesmoConteudo, resultadoDoEstado, useApp } from '../app/estado';
@@ -28,6 +28,8 @@ import { aceitarMargemTempo, recusarMargemTempo, semanaDoEstado, semanaLeveDoEst
 const QuadroSemAnimacao = lazy(() => import('./SemAnimacao').then((m) => ({ default: m.QuadroSemAnimacao })));
 const GuiaSemAnimacao = lazy(() => import('./SemAnimacao').then((m) => ({ default: m.GuiaSemAnimacao })));
 const NotaDoExercicio = lazy(() => import('../guia/NotaDoGuia').then((m) => ({ default: m.NotaDoExercicio })));
+// A pergunta aparece uma vez na vida, e só a quem já anotou placa: fica fora do pacote inicial.
+const MaquinasEmQuilo = lazy(() => import('./MaquinasEmQuilo').then((m) => ({ default: m.MaquinasEmQuilo })));
 
 // Tela do treino: vai direto ao que importa (o treino de cada dia, com a imagem de cada exercício e
 // séries × repetições em destaque). Ajustes, avisos e o porquê ficam um toque abaixo. Nada muda sem a escolha da pessoa.
@@ -49,6 +51,9 @@ export function Programa() {
   // a folha dos avisos ("Ver" na linha do aviso, ou "Ver ajustes possíveis" em "Sobre o programa")
   const [verAvisos, setVerAvisos] = useState(false);
   // a caixa "Confirmo que fui avaliado" do bloqueio depois de um sinal de alerta do coração
+  // a pergunta dos números das máquinas (versão 11), uma vez; "Depois" a deixa para a próxima visita
+  const [depois, setDepois] = useState(false);
+  const maquinas = useMemo(() => maquinasAPerguntar(estado), [estado]);
   const [avaliado, setAvaliado] = useState(false);
   // "Onde vou treinar hoje?" (R1b): o último local usado vem lembrado; a escolha continua visível.
   const [localHoje, setLocalHoje] = useState(() => localDoTreino(estado)?.id);
@@ -448,6 +453,20 @@ export function Programa() {
           </Folha>
         )}
 
+        {maquinas.length > 0 && !depois && !verAvisos && (
+          <Suspense fallback={null}>
+            <MaquinasEmQuilo
+              maquinas={maquinas}
+              nomeDoLocal={(id) => ((estado.locais?.length ?? 0) > 1 ? estado.locais?.find((l) => l.id === id)?.nome : undefined)}
+              aoFechar={() => setDepois(true)}
+              aoSalvar={(eram) => {
+                atualizar((s) => responderMaquinas(s, eram, agoraIso()));
+                setAviso('Pronto. Nas máquinas, o app agora usa quilos.');
+              }}
+            />
+          </Suspense>
+        )}
+
         <p role="status" className="status">
           {aviso}
         </p>
@@ -469,6 +488,12 @@ export function Programa() {
                 preferidos={estado.preferidos}
                 aoPreferir={preferir}
                 comHistorico={feitos.has(x.exId)}
+                {...(() => {
+                  const t = trocaEmVigor(estado, dia.id, x.exId);
+                  // num programa novo que já traz a alternativa, não há troca nenhuma a desfazer
+                  const doPrograma = salvo.dias.find((d) => d.id === dia.id)?.exercicios.some((y) => y.exId === x.exId);
+                  return t && !doPrograma ? { trocado: { de: t.sai, desfazer: () => atualizar((s) => voltarAoDoPrograma(s, dia.id, x.exId, agoraIso())) } } : {};
+                })()}
               />
             ))}
           </ol>
@@ -619,7 +644,10 @@ function LinhaExercicio({
   preferidos,
   aoPreferir,
   comHistorico,
+  trocado,
 }: {
+  /** "Trocar sempre": o exercício do programa que este substitui, e como voltar a ele. */
+  trocado?: { de: string; desfazer: () => void };
   comHistorico: boolean;
   x: ExercicioPrescrito & { noLugarDe?: string };
   dia: ExercicioPrescrito[];
@@ -690,6 +718,14 @@ function LinhaExercicio({
             <Suspense fallback={null}>
               <NotaDoExercicio animacaoId={x.animacaoId} />
             </Suspense>
+          )}
+          {trocado && (
+            <p className="ajuda">
+              Você trocou {POR_ID[trocado.de]?.nome.toLowerCase()} por este em todos os treinos.{' '}
+              <button type="button" className="link-botao" onClick={trocado.desfazer}>
+                Voltar ao de antes
+              </button>
+            </p>
           )}
           {/* o que se faz na folha (trocar, preferir, ver a evolução) vem antes do que se lê (o porquê) */}
           {x.alternativas.length > 0 && (

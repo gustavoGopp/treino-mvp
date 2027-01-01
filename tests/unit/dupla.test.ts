@@ -97,6 +97,12 @@ describe('quando os dois vão separados', () => {
     expect(proximoIndice(feitos([4, 3]), 0, NENHUM)).toBe(2);
     expect(proximoIndice(feitos([4, 3]), 1, NENHUM)).toBe(2);
   });
+  it('o que parou por segurança noutro treino e foi pulado hoje não é dado como "ficou faltando"', () => {
+    const t = feitos([0, 3, 4, 4, 4, 4, 4, 4]);
+    const fim = t.length - 1;
+    expect(proximoIndice(t, fim, NENHUM)).toBe(0);
+    expect(proximoIndice(t, fim, NENHUM, (y) => y === t[0])).not.toBe(0);
+  });
   it('pulou um: o outro segue sozinho, e a tela não volta para o pulado', () => {
     const soltos = { ...NENHUM, pulados: [A.exId] };
     expect(duplaDe(feitos([1, 0]), 1, { ...sempreFez, soltos })).toBeNull();

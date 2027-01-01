@@ -311,8 +311,8 @@ export function Entenda() {
                   A semana leve é sugerida quando o treino pesa demais ou para de progredir; é opcional e serve para descansar, não para crescer.
                 </Frase>
                 <Frase regra="acompanhamento.evolucao">
-                  Na evolução de um exercício, cada linha é a melhor série daquele treino. Nas máquinas, cada local tem a sua lista: a placa de uma
-                  torre não pesa o mesmo que a de outra.
+                  Na evolução de um exercício, cada linha é a melhor série daquele treino. Nas máquinas, cada local tem a sua lista: 40 kg numa torre
+                  não pesam o mesmo que em outra.
                 </Frase>
               </ul>
             </Bloco>
@@ -358,6 +358,7 @@ export function Entenda() {
                 das pessoas acha que tem menos reserva do que tem.
               </Frase>
               <Frase regra="tempo.drop-set">No drop set, logo depois da série, você tira parte da carga e faz mais repetições, sem descansar.</Frase>
+              <Frase regra="selecao.troca-sempre">“Trocar sempre” deixa a alternativa no lugar do exercício nos próximos treinos; um toque volta ao de antes.</Frase>
               <Frase regra="selecao.preferencia">O “prefiro este” vale entre exercícios que fazem a mesma função; a dor sempre manda.</Frase>
               <Frase regra="tempo.corte">Quando o treino não cabe no tempo ou um músculo fica abaixo da meta, o app oferece ajustes; nada muda sem a sua escolha.</Frase>
               <Frase regra="local.treino-do-dia">
