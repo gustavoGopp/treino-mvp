@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { gerarPrograma, type Programa, type Resultado } from '../../domain/gerador';
 import { estadoVazio, inventarioPrincipal, localPrincipal, perfilDe, type Estado } from '../../storage/esquema';
-import { anotarPendente, apagar, carregar, guardarIlegivel, pedirPersistencia, salvar } from '../../storage/idb';
+import { anotarPendente, apagar, carregar, copiarSeSePerde, guardarIlegivel, pedirPersistencia, salvar } from '../../storage/idb';
 
 // Estado do app: carregado do IndexedDB uma vez e salvo a cada mudança feita pela pessoa.
 // Sem biblioteca de estado: um contexto e funções puras sobre o Estado.
@@ -18,7 +18,9 @@ type Contexto = {
   /** null = ainda não pediu; true/false = resposta do navegador. */
   persistente: boolean | null;
   atualizar: (f: (e: Estado) => Estado) => void;
-  substituir: (e: Estado) => void;
+  /** Troca tudo por outro estado. Antes, o de agora vai para as cópias automáticas (storage/copias.ts). Resolve depois de gravar.
+   * `soOPrograma`: nada além do programa muda, e a cópia é a do programa. */
+  substituir: (e: Estado, soOPrograma?: boolean) => Promise<void>;
   limpar: () => Promise<void>;
 };
 
@@ -63,7 +65,8 @@ export function EstadoProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const gravar = useCallback((novo: Estado) => {
+  const gravar = useCallback((novo: Estado, trocaTudo = false) => {
+    const antes = atual.current;
     atual.current = novo;
     setEstado(novo);
     setErroCarga(undefined);
@@ -80,11 +83,12 @@ export function EstadoProvider({ children }: { children: ReactNode }) {
       });
     }
     // Uma gravação recusada não trava as seguintes: cada uma tenta de novo, e o aviso some quando uma der certo.
-    fila.current = fila.current.then(() => salvar(novo, anotacao)).then(
+    fila.current = fila.current.then(() => copiarSeSePerde(antes, novo, trocaTudo)).then(() => salvar(novo, anotacao)).then(
       () => setErroAoSalvar(false),
       () => setErroAoSalvar(true),
     );
     if (persistente === null) void pedirPersistencia().then(setPersistente);
+    return fila.current;
   }, [persistente]);
 
   const valor = useMemo<Contexto>(
@@ -95,9 +99,11 @@ export function EstadoProvider({ children }: { children: ReactNode }) {
       cargaFalhou,
       erroAoSalvar,
       persistente,
-      atualizar: (f) => gravar(f(atual.current)),
-      substituir: gravar,
+      atualizar: (f) => void gravar(f(atual.current)),
+      // um app ainda vazio não tem o que guardar
+      substituir: (e, soOPrograma = false) => gravar(e, !soOPrograma && (!!atual.current.programa || atual.current.historico.length > 0)),
       limpar: async () => {
+        await fila.current; // uma gravação a caminho não pode trazer de volta o que foi apagado
         await apagar();
         falhou.current = false;
         setCargaFalhou(false);

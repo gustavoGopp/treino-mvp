@@ -6,7 +6,9 @@ import { NOME_GRUPO } from '../../domain/gerador';
 import { NOME_CURTO } from '../onboarding/inventarioForm';
 import type { Estado } from '../../storage/esquema';
 import { lerCopia, type CopiaLida } from '../../storage/arquivo';
+import { lerCopias, type CopiaLegivel } from '../../storage/lerCopias';
 import { consultarPersistencia, lerBruto, lerIlegivel } from '../../storage/idb';
+import { migrar } from '../../storage/migracao';
 import { AvisoSalvar } from '../app/avisos';
 import { baixarCopia } from '../app/copia';
 import { AVISO_DA_COPIA, guardarCopia, podeMandarCopia, RESPOSTA_DA_COPIA } from '../app/mandarCopia';
@@ -18,6 +20,8 @@ import { aplicarTema, definirTema, useTema } from '../app/cor';
 import { Icone } from '../app/icones';
 import { NavInferior, PorQue, Titulo, Topo } from '../app/ui';
 import { Folha } from '../app/Folha';
+import { ComoEstava } from './ComoEstava';
+import { comCopiaDeAntes, comProgramaDeAntes } from './voltar';
 import { EscolhaEstiloBoneco } from './EstiloBoneco';
 import { definir3d } from '../app/boneco3d';
 import { apagarEstiloBoneco } from '../app/estiloBoneco';
@@ -39,9 +43,11 @@ export function Dados() {
   const arquivo = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState('');
   const [erro, setErro] = useState('');
+  /** Os dados de antes de trazer uma cópia, ou de voltar a uma: o "Desfazer" ao lado da mensagem. Depois, a folha "Voltar a como estava". */
+  const [desfazer, setDesfazer] = useState<{ estado: Estado; ultimaCopia: string } | null>(null);
   // lote 5 do redesign: a cópia e o apagar abrem em folhas; apagar é o único diálogo de confirmação
   const tema = useTema();
-  const [folha, setFolha] = useState<'guardar' | 'trazer' | 'foto' | 'aviso' | 'apagar' | null>(null);
+  const [folha, setFolha] = useState<'guardar' | 'trazer' | 'foto' | 'aviso' | 'apagar' | 'voltar' | null>(null);
   const [aviso, setAviso] = useState(estadoDoAviso);
   const [nomeArquivo, setNomeArquivo] = useState('');
   const [copiaLida, setCopiaLida] = useState<CopiaLida | null>(null);
@@ -59,15 +65,23 @@ export function Dados() {
   }, []);
   // O dado antigo que o app não leu: ainda na chave principal (cargaFalhou) ou já guardado à parte, depois de um salvar.
   const [temIlegivel, setTemIlegivel] = useState(false);
+  // As cópias automáticas (storage/copias.ts) e, se a versão de hoje já lê o dado antigo, ele também.
+  const [copias, setCopias] = useState<CopiaLegivel[]>([]);
+  const [relerCopias, setRelerCopias] = useState(0);
   useEffect(() => {
     let vivo = true;
-    lerIlegivel()
-      .then((b) => vivo && setTemIlegivel(b !== undefined))
+    void Promise.all([lerIlegivel(), lerCopias()])
+      .then(([bruto, lista]) => {
+        if (!vivo) return;
+        const lido = bruto === undefined ? undefined : migrar(bruto);
+        setTemIlegivel(!!lido && !lido.ok);
+        setCopias(lido?.ok ? [{ em: RESERVA, motivo: 'ilegivel', estado: lido.estado }, ...lista] : lista);
+      })
       .catch(() => undefined);
     return () => {
       vivo = false;
     };
-  }, [cargaFalhou]);
+  }, [cargaFalhou, relerCopias]);
   // a resposta de uma ação (exportado, importado, autorização retirada) aparece presa acima da navegação e some sozinha
   useEffect(() => {
     if (!msg) return;
@@ -132,13 +146,35 @@ export function Dados() {
 
   /** Troca os dados pelos da cópia que a tela acabou de mostrar. */
   const importar = (c: CopiaLida) => {
-    substituir(c.estado);
+    trocar(c.estado);
     // o que está no aparelho agora é o que está nesta cópia: a data dela é a da última cópia (data no futuro não vale)
     if (c.feitaEm && Date.parse(c.feitaEm) <= Date.now()) gravarLocal(LOCAL.ultimaCopia, c.feitaEm);
     else apagarLocal(LOCAL.ultimaCopia);
     setUltimaCopia(lerLocal(LOCAL.ultimaCopia));
     fecharTrazer();
     setMsg('Dados importados.');
+  };
+
+  /** Troca os dados e deixa o "Desfazer" à mão. Devolve quando a gravação terminou. */
+  const trocar = (novo: Estado, soOPrograma = false) => {
+    setDesfazer({ estado, ultimaCopia });
+    return substituir(novo, soOPrograma).then(() => setRelerCopias((n) => n + 1));
+  };
+  const voltarAtras = () => {
+    if (!desfazer) return;
+    void substituir(desfazer.estado).then(() => setRelerCopias((n) => n + 1));
+    if (desfazer.ultimaCopia) gravarLocal(LOCAL.ultimaCopia, desfazer.ultimaCopia);
+    else apagarLocal(LOCAL.ultimaCopia);
+    setUltimaCopia(desfazer.ultimaCopia);
+    setDesfazer(null);
+    setMsg('Tudo como estava antes.');
+  };
+  const voltarA = (c: CopiaLegivel) => {
+    const soPrograma = c.motivo === 'programa';
+    void trocar(soPrograma ? comProgramaDeAntes(estado, c.estado) : comCopiaDeAntes(estado, c, agoraIso()), soPrograma);
+    setFolha(null);
+    setErro('');
+    setMsg(soPrograma ? 'Programa de antes de volta.' : 'Dados de volta.');
   };
 
   /** Fechar sem importar esquece o arquivo: a folha reabre vazia, e o erro dele não fica na página. */
@@ -269,6 +305,18 @@ export function Dados() {
               Trazer uma cópia
             </button>
           </div>
+          {desfazer && !estado.sessaoAtual && (
+            <button type="button" className="link-botao desfazer-geracao" onClick={voltarAtras}>
+              Desfazer a troca
+            </button>
+          )}
+          {copias.length > 0 && (
+            <ul className="linhas-dados">
+              <LinhaDados aoTocar={() => setFolha('voltar')} titulo="Voltar a como estava">
+                {copias.some((c) => c.motivo === 'programa') ? 'Programa de antes e cópias automáticas' : 'Cópias automáticas deste aparelho'}
+              </LinhaDados>
+            </ul>
+          )}
         </Grupo>
 
         <Grupo rotulo="Saúde e ajuda">
@@ -391,6 +439,7 @@ export function Dados() {
             )}
           </Folha>
         )}
+        {folha === 'voltar' && <ComoEstava copias={copias} estado={estado} treinos={emTreinos} aoVoltar={voltarA} aoFechar={() => setFolha(null)} />}
         {folha === 'foto' && fotoEm && (
           <Folha titulo="Foto do equipamento" aoFechar={() => setFolha(null)}>
             <p>
@@ -456,6 +505,9 @@ export function Dados() {
     </div>
   );
 }
+
+/** A reserva do dado ilegível não guarda a data. */
+const RESERVA = 'reserva';
 
 /** "3 treinos", "nenhum treino e 1 em andamento": o que se perde ou se ganha na troca. */
 function emTreinos(e: Estado): string {
