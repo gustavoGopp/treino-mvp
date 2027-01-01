@@ -11,6 +11,7 @@ import { agoraIso, useApp } from '../app/estado';
 import { apagarLocal, apagarTodosLocais, dataCurta, gravarLocal, lerLocal, LOCAL } from '../app/local';
 import { AvisarProblema, TextoAvisoCurto, TextoFotoCurto } from '../app/privacidade';
 import { AVISO_CHAVE, avisoDisponivel, desligarAviso, estadoDoAviso, ligarAviso } from '../treino/aviso';
+import { aplicarTema, definirTema, useTema } from '../app/cor';
 import { Icone } from '../app/icones';
 import { NavInferior, PorQue, Titulo, Topo } from '../app/ui';
 import { Folha } from '../app/Folha';
@@ -22,6 +23,11 @@ import { apagarEstiloBoneco, useEstiloBoneco } from '../app/estiloBoneco';
 // (dados.persistente), a autorização da foto (privacidade.foto), os termos e o "Avisar um problema".
 // Lote 5 do redesign: 3 grupos de linhas (Programa, Cópia de segurança, Saúde e privacidade) e "Apagar todos os dados"
 // por último, confirmado num diálogo.
+const CORES = [
+  ['', 'Como no celular'],
+  ['light', 'Claras'],
+  ['dark', 'Escuras'],
+] as const;
 const OBJETIVO = { cutting: 'Manter o músculo enquanto perco peso', forca: 'Ficar mais forte', saude: 'Saúde e disposição', hipertrofia: 'Ganhar músculo' } as const;
 export function Dados() {
   const { estado, carregado, persistente, erroCarga, cargaFalhou, substituir, limpar } = useApp();
@@ -31,7 +37,8 @@ export function Dados() {
   const [msg, setMsg] = useState('');
   const [erro, setErro] = useState('');
   // lote 5 do redesign: cópia, estilo e apagar abrem em folhas; apagar é o único diálogo de confirmação
-  const [folha, setFolha] = useState<'estilo' | 'guardar' | 'trazer' | 'foto' | 'aviso' | 'apagar' | null>(null);
+  const tema = useTema();
+  const [folha, setFolha] = useState<'estilo' | 'cores' | 'guardar' | 'trazer' | 'foto' | 'aviso' | 'apagar' | null>(null);
   const [aviso, setAviso] = useState(estadoDoAviso);
   const [nomeArquivo, setNomeArquivo] = useState('');
   const [copiaLida, setCopiaLida] = useState<CopiaLida | null>(null);
@@ -142,6 +149,7 @@ export function Dados() {
   const apagar = async () => {
     await limpar();
     apagarTodosLocais();
+    aplicarTema();
     void desligarAviso(); // o endereço de aviso deste aparelho também some
     apagarEstiloBoneco();
     setFolha(null);
@@ -233,6 +241,9 @@ export function Dados() {
             <LinhaDados para="/entenda" titulo="Entenda o treino">
               O porquê e as fontes
             </LinhaDados>
+            <LinhaDados aoTocar={() => setFolha('cores')} titulo="Cores da tela">
+              {CORES.find(([t]) => t === tema)![1]}
+            </LinhaDados>
             <LinhaDados aoTocar={() => setFolha('estilo')} titulo="Estilo do Boneco">
               {estilo === 'pele' ? 'Pessoa' : 'Manequim'}
             </LinhaDados>
@@ -270,6 +281,18 @@ export function Dados() {
           Versão {__VERSAO__} · {new Date(__DATA_BUILD__).toLocaleDateString('pt-BR')}
         </p>
 
+        {folha === 'cores' && (
+          <Folha titulo="Cores da tela" aoFechar={() => setFolha(null)}>
+            <div className="opcoes" role="radiogroup" aria-label="Cores da tela">
+              {CORES.map(([t, nome]) => (
+                <label key={t} className="opcao">
+                  <input type="radio" name="cores" checked={tema === t} onChange={() => definirTema(t)} />
+                  <span>{nome}</span>
+                </label>
+              ))}
+            </div>
+          </Folha>
+        )}
         {folha === 'estilo' && (
           <Folha titulo="Estilo do Boneco" aoFechar={() => setFolha(null)}>
             <EscolhaEstiloBoneco />

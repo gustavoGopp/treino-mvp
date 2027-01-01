@@ -79,7 +79,7 @@ export default defineConfig({
         start_url: '/',
         display: 'standalone',
         background_color: '#F6F6F4',
-        theme_color: '#F6F6F4',
+        theme_color: '#FFFFFF',
         // lote 5 do redesign: o halter inclinado em Giz e grafite (scripts/icones-app.mjs); "any" e
         // "maskable" em arquivos separados, como o Chrome pede
         icons: [
