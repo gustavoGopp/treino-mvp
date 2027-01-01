@@ -308,7 +308,7 @@ export function programaDe(e: Pick<Estado, 'programa' | 'triagem' | 'trocasSempr
 }
 
 /**
- * Perfil completo para o gerador, ou null se ainda falta algum passo do onboarding. "Algo a evitar" é opcional (pedido 5
+ * Perfil completo para o gerador, ou null se ainda falta algum passo do onboarding. "O que evitar" é opcional (pedido 5
  * do redesign, lote 3): sem `restricoes`, as duas listas valem vazias; ele mudou para Ajustes.
  */
 export function perfilDe(e: Estado): Perfil | null {

@@ -256,6 +256,8 @@ export function FormularioInventario({
   const [aberto, setAberto] = useState<ItemId | undefined>();
   const [procura, setProcura] = useState('');
   const [categoria, setCategoria] = useState<(typeof CATEGORIAS)[number]['id'] | 'marcados'>('marcados');
+  // o que foi desmarcado ali mesmo, em "Marcados", fica na grade até trocar de filtro: um toque errado se desfaz no lugar
+  const [tirados, setTirados] = useState<ItemId[]>([]);
 
   const marcar = (id: ItemId, v: boolean) => setF((x) => ({ ...x, marcados: v ? [...x.marcados, id] : x.marcados.filter((m) => m !== id) }));
   const tocar = (chaves: string[]) => chaves.length && setTocados((t) => new Set([...t, ...chaves]));
@@ -473,6 +475,7 @@ export function FormularioInventario({
   const verMarcados = () => {
     setLista(true);
     setCategoria('marcados');
+    setTirados([]);
     setProcura('');
   };
   const enviarComFolha = (ev: React.FormEvent) => {
@@ -494,6 +497,8 @@ export function FormularioInventario({
     else setAberto(undefined);
   };
   const marcarNaLista = (id: ItemId, v: boolean) => {
+    setCategoria(vista); // marcar o 1º item não pode trocar a grade debaixo do dedo
+    if (!v) setTirados((x) => [...x, id]);
     marcar(id, v);
     // marcar um item que pede detalhes abre os detalhes dele (o mais leve, o mais pesado...)
     if (v && ITENS_COM_DETALHES.includes(id)) setAberto(id);
@@ -501,11 +506,11 @@ export function FormularioInventario({
   const busca = normalizar(procura.trim());
   const marcados = CATEGORIAS.flatMap((c) => itensDaCategoria(c.id)).filter((id) => f.marcados.includes(id));
   // visual novo, parte C: uma grade só; "Marcados" é o primeiro filtro (sem nada marcado, a primeira categoria)
-  const vista = categoria === 'marcados' && !marcados.length ? 'halter' : categoria;
+  const vista = categoria === 'marcados' && !marcados.length && !tirados.length ? 'halter' : categoria;
   const naGrade = busca
     ? CATEGORIAS.flatMap((c) => itensDaCategoria(c.id)).filter((id) => normalizar(`${NOME_CURTO[id]} ${ITENS[id].nome}`).includes(busca))
     : vista === 'marcados'
-      ? marcados
+      ? CATEGORIAS.flatMap((c) => itensDaCategoria(c.id)).filter((id) => f.marcados.includes(id) || tirados.includes(id))
       : itensDaCategoria(vista);
 
   return (
@@ -523,6 +528,7 @@ export function FormularioInventario({
                 className="lugar-linha"
                 aria-pressed={atalho === id}
                 onClick={() => {
+                  setTirados([]);
                   setF((x) => aplicarAtalho(x, id));
                   setAtalho(id);
                 }}
@@ -589,7 +595,7 @@ export function FormularioInventario({
             <input type="search" value={procura} onChange={(ev) => setProcura(ev.target.value)} />
           </label>
           <div className="chips" role="group" aria-label="Categorias" onFocus={focoInteiro}>
-            {[...(marcados.length > 0 ? [{ id: 'marcados' as const, titulo: `Marcados (${marcados.length})` }] : []), ...CATEGORIAS].map((c) => (
+            {[...(marcados.length > 0 || vista === 'marcados' ? [{ id: 'marcados' as const, titulo: `Marcados (${marcados.length})` }] : []), ...CATEGORIAS].map((c) => (
               <button
                 key={c.id}
                 type="button"
@@ -597,6 +603,7 @@ export function FormularioInventario({
                 aria-pressed={!busca && vista === c.id}
                 onClick={() => {
                   setCategoria(c.id);
+                  setTirados([]);
                   setProcura('');
                 }}
               >

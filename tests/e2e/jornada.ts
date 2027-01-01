@@ -284,9 +284,7 @@ export async function marcarItem(page: Page, nome: string, marcado = true) {
   const caixa = page.locator('.grade-2').getByLabel(nome, { exact: true });
   const chips = page.getByRole('group', { name: 'Categorias' }).getByRole('button');
   for (let i = 0; i < (await chips.count()) && !(await caixa.count()); i++) await chips.nth(i).click();
-  // em "Marcados" o item desmarcado some da grade: o toque, sem reler a caixa
-  if (marcado) await caixa.check();
-  else if (await caixa.isChecked()) await page.locator('.item-eq').filter({ has: page.getByLabel(nome, { exact: true }) }).click();
+  await caixa.setChecked(marcado);
   const folha = page.getByRole('dialog', { name: nome });
   if (marcado && (await folha.count())) await folhaPronta(page);
   return folha;

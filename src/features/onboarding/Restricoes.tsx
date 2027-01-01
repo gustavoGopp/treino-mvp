@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { BIBLIOTECA, type Exercicio } from '../../domain/biblioteca';
 import { capacidades, ITEM_IDS, type ItemId } from '../../domain/taxonomia/equipamentos';
-import { inventarioDeTodos, primeiroPassoPendente } from '../../storage/esquema';
+import { inventarioDeTodos, primeiroPassoPendente, programaDe } from '../../storage/esquema';
 import { agoraIso, comProgramaNovo, useApp } from '../app/estado';
 import { corDo, NOME_DA_COR } from '../app/cor';
 import { Icone } from '../app/icones';
@@ -44,7 +44,7 @@ export function Restricoes() {
 
   // primeiro o que está no programa de hoje, com o desenho; o resto do que dá para fazer com o equipamento fica fechado. O
   // que já está marcado saiu do programa, então aparece junto com os do programa: é o que a pessoa veio conferir ou tirar.
-  const noPrograma = new Set([...(estado.programa?.programa.dias ?? []).flatMap((d) => d.exercicios.map((x) => x.exId)), ...(salva?.evitarExercicios ?? [])]);
+  const noPrograma = new Set([...(programaDe(estado)?.dias ?? []).flatMap((d) => d.exercicios.map((x) => x.exId)), ...(salva?.evitarExercicios ?? [])]);
   const doPrograma = possiveis.filter((x) => noPrograma.has(x.id));
   const outros = possiveis.filter((x) => !noPrograma.has(x.id));
   const linha = (ex: Exercicio) => (

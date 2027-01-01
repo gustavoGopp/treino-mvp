@@ -381,6 +381,7 @@ describe('o resumo do item marcado, no cartão do equipamento', () => {
   it('diz a faixa dos halteres, e cai em "Detalhes" quando ainda não há o que dizer', () => {
     const f = { ...formVazio(), marcados: ['halteres_fixos'] } as ReturnType<typeof formVazio>;
     expect(resumoDoItem({ ...f, halteres: { ...f.halteres, min: '1', max: '12', passo: '1' } }, 'halteres_fixos')).toBe('1 a 12 kg');
+    expect(resumoDoItem({ ...f, kettlebell: { ...f.kettlebell, pesos: [4, 6, 8, 10, 12] } }, 'kettlebell')).toBe('4, 6, 8 kg e mais 2');
     expect(resumoDoItem(f, 'voador')).toBe('Detalhes');
   });
 });

@@ -37,8 +37,30 @@ test('equipamento: o que a pessoa tem fica no filtro "Marcados", e tocar de novo
   const marcados = page.getByRole('list', { name: 'Marcados' });
   await expect(marcados.getByRole('listitem')).toHaveCount(2);
   await marcarItem(page, 'Banco reto', false);
+  // o que saiu fica ali, desmarcado, para desfazer um toque errado; some ao trocar de filtro
+  await expect(marcados.getByRole('listitem')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Marcados (1)' }).click();
   await expect(marcados.getByRole('listitem')).toHaveCount(1);
-  await expect(page.getByRole('button', { name: 'Marcados (1)' })).toBeVisible();
+});
+
+test('equipamento, item por item: marcar o primeiro não troca a grade', async ({ page }) => {
+  await ana(page);
+  await page.goto('/comecar/inventario');
+  for (const item of ['Halteres fixos', 'Banco reto']) await marcarItem(page, item, false);
+  await page.getByRole('button', { name: 'Corpo livre' }).click();
+  const grade = page.getByRole('list', { name: 'Halteres e anilhas' });
+  await expect(grade).toBeVisible();
+  await grade.getByLabel('Halteres fixos', { exact: true }).check();
+  await page.keyboard.press('Escape');
+  await expect(grade.getByLabel('Halteres de montar', { exact: true })).toBeVisible();
+});
+
+test('com um treino aberto, o fim do cadastro não mostra o programa antigo como se fosse o novo', async ({ page }) => {
+  await ana(page);
+  await page.getByRole('button', { name: /^Começar/ }).click();
+  await page.goto('/pronto');
+  await expect(page.getByRole('heading', { name: 'Seu treino está pronto' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Seu treino', exact: true })).toBeVisible();
 });
 
 test('o que evitar: o aparelho marcado sai do programa, e Ajustes conta o que foi marcado', async ({ page }) => {

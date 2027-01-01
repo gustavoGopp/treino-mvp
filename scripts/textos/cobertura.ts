@@ -38,7 +38,7 @@ export const COBERTURA: Linha[] = [
   l('src/App.tsx:46', 'rota', '`/comecar/nivel` Experiência', ['cadastro/experiencia-vazia', 'cadastro/experiencia-respondida', 'dados-e-locais/experiencia-com-o-programa-feito', 'dados-e-locais/refazer-o-nivel']),
   l('src/App.tsx:47', 'rota', '`/comecar/rotina` Rotina (e `?de=dados`: Rotina e divisão, Objetivo)', ['cadastro/rotina-vazia', 'cadastro/rotina-respondida', 'dados-e-locais/rotina-e-divisao', 'dados-e-locais/objetivo']),
   l('src/App.tsx:48', 'rota', '`/comecar/inventario` Equipamento', ['cadastro/equipamento-lugar', 'cadastro/equipamento-item-por-item', 'dados-e-locais/equipamento-com-o-programa-feito']),
-  l('src/App.tsx:49', 'rota', '`/comecar/restricoes` Algo a evitar', ['dados-e-locais/algo-a-evitar']),
+  l('src/App.tsx:49', 'rota', '`/comecar/restricoes` O que evitar', ['dados-e-locais/algo-a-evitar']),
   l('src/App.tsx:50', 'rota', '`/programa` Início', ['inicio/inicio', 'inicio/inicio-diego', 'inicio/inicio-elisa', 'inicio/inicio-fabio', 'inicio/inicio-bruno', 'inicio/inicio-carla', 'inicio/inicio-depois-do-1o-treino']),
   l('src/App.tsx:51', 'rota', '`/locais` Meus locais', ['dados-e-locais/locais', 'dados-e-locais/locais-2-locais', 'dados-e-locais/locais-bruno']),
   l('src/App.tsx:52', 'rota', '`/locais/:id` Editar local e `/locais/novo` Novo local', ['dados-e-locais/locais-editar', 'dados-e-locais/locais-novo']),

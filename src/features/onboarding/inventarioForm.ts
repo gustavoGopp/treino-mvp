@@ -376,7 +376,7 @@ export function inventarioDoKitPeloFormulario(id: Atalho['id']): Inventario | nu
 
 /** O detalhe do item em poucas palavras, no cartão dele ("2 a 40 kg"); sem resposta, "Detalhes". */
 export function resumoDoItem(f: FormInventario, id: ItemId): string {
-  const lista = (ps: number[]) => (ps.length ? `${ps.slice(0, 3).map(numeroBr).join(', ')}${ps.length > 3 ? ` e mais ${ps.length - 3}` : ''} kg` : '');
+  const lista = (ps: number[]) => (ps.length ? `${ps.slice(0, 3).map(numeroBr).join(', ')} kg${ps.length > 3 ? ` e mais ${ps.length - 3}` : ''}` : '');
   const forcas = (n: string) => (n ? `${n} ${n === '1' ? 'força' : 'forças'}` : '');
   const n = f.multifuncional.estacoes.length;
   const textos: Partial<Record<ItemId, string>> = {

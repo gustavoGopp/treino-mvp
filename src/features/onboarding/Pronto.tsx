@@ -15,7 +15,9 @@ export function Pronto() {
   for (const [m, meta] of Object.entries(programa?.metas ?? {}) as [Musculo, number][]) nivel[m] = meta > 0 ? Math.min(1, (programa!.volumeSemanal[m] ?? 0) / meta) : 0;
   const cheio = useNivelAnimado(nivel);
   if (!carregado) return null;
-  if (!programa) return <Navigate to="/programa" replace />;
+  // com um treino aberto, o programa novo só é montado depois dele, e a tela do programa diz isso; sem nenhum dia
+  // possível, ela diz o motivo
+  if (!programa?.dias.length || estado.sessaoAtual) return <Navigate to="/programa" replace />;
   const grupos = (ids: string[]) => {
     const g = [...new Set(ids.map((id) => NOME_DA_COR[corDo(id)].toLowerCase()))];
     return g.length > 3 ? `${g.slice(0, 2).join(', ')} e mais` : g.join(', ');
@@ -24,7 +26,7 @@ export function Pronto() {
     <div className="wrap app">
       <main className="conteudo pronto">
         <Titulo>Seu treino está pronto</Titulo>
-        <p className="lede">{programa.dias.length} treinos por semana</p>
+        <p className="lede">{programa.dias.length} {programa.dias.length === 1 ? 'treino' : 'treinos'} por semana</p>
         <div className="corpos">
           <Corpo vista="frontal" nivel={cheio} />
           <Corpo vista="posterior" nivel={cheio} />

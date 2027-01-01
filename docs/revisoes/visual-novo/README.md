@@ -111,3 +111,14 @@ Nenhuma regra, conta, pergunta de saúde ou formato de dado mudou. Nos textos de
 - **"O que evitar" começa pelos exercícios do programa.** Os outros ficam em "Outros exercícios", fechados.
 - **As cores e o estilo do Boneco ficam à vista em Ajustes**, sem abrir folha: são duas escolhas de um toque.
 - **O objetivo desceu para depois da divisão**, porque o bloco "Divisão e foco" abre as duas perguntas juntas.
+
+## Revisão por quem não escreveu o código (01/01/2027)
+
+Seis achados, todos corrigidos:
+
+1. Marcar o primeiro equipamento trocava a grade debaixo do dedo. Agora ela fica onde estava.
+2. Com um treino aberto, "Seu treino está pronto" mostrava o programa antigo como se fosse o novo. Agora a pessoa cai na tela do programa, que avisa que a mudança espera o treino terminar.
+3. "O que evitar" listava o exercício que a pessoa já tinha trocado para sempre, e escondia o que entrou no lugar.
+4. Dois avisos do gerador ainda citavam a tela pelo nome antigo, "Algo a evitar".
+5. O cartão do kettlebell dizia "4, 6, 8 e mais 2 kg", que parecia um peso de 2 kg. Agora diz "4, 6, 8 kg e mais 2".
+6. Em "Marcados", um toque errado sumia com o equipamento. Ele agora fica ali, desmarcado, até trocar de filtro.

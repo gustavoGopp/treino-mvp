@@ -420,7 +420,7 @@ test('atalho "academia completa": nada vem marcado, o toque marca o conjunto e o
   await pronto(page);
   // tocar de novo desmarca na hora
   await marcarItem(page, 'Leg press', false);
-  await expect(marcados).not.toContainText('Leg press');
+  await expect(marcados.getByLabel('Leg press', { exact: true })).not.toBeChecked();
   await page.getByRole('button', { name: 'Gerar meu programa' }).click();
   await verOTreino(page);
 });

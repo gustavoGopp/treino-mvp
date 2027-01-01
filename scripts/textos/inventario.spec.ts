@@ -1500,14 +1500,14 @@ roteiro('dados-edicao', 20, 'dados-e-locais', 'ana', async (r, page) => {
     await meusDados(page);
     await page.getByRole('link', { name: /O que evitar/ }).click();
     await expect(page.getByRole('heading', { name: 'O que evitar' })).toBeVisible();
-    await r.foto('algo-a-evitar', { titulo: 'O que evitar', comoChegar: 'Ajustes → "Algo a evitar".' });
+    await r.foto('algo-a-evitar', { titulo: 'O que evitar', comoChegar: 'Ajustes → "O que evitar".' });
     await page.locator('summary', { hasText: /Algum exercício que você quer evitar|^Exercícios a evitar$/ }).click();
-    await r.foto('algo-a-evitar-exercicios', { titulo: 'Algo a evitar, com a lista de exercícios aberta', comoChegar: 'Algo a evitar → "Algum exercício que você quer evitar? (opcional)".', tipo: 'bloco aberto' });
+    await r.foto('algo-a-evitar-exercicios', { titulo: 'O que evitar, com a lista de exercícios aberta', comoChegar: 'O que evitar → "Algum exercício que você quer evitar? (opcional)".', tipo: 'bloco aberto' });
     await page.locator('details[open] label.opcao').first().getByRole('checkbox').check();
     await page.getByRole('button', { name: 'Salvar e gerar o programa' }).click();
     await inicioPronto(page);
     await meusDados(page);
-    await r.foto('meus-dados-com-algo-a-evitar', { titulo: 'Ajustes com 1 exercício a evitar ("1 marcado")', comoChegar: 'Algo a evitar → marcar 1 exercício → "Salvar e gerar o programa" → Ajustes.' });
+    await r.foto('meus-dados-com-algo-a-evitar', { titulo: 'Ajustes com 1 exercício a evitar ("1 marcado")', comoChegar: 'O que evitar → marcar 1 exercício → "Salvar e gerar o programa" → Ajustes.' });
   });
   await r.passo('refazer a triagem', async () => {
     await page.getByRole('link', { name: /^Refazer as perguntas de saúde/ }).click();
