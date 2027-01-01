@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { POR_ID } from '../../domain/biblioteca';
 import { ehAvisoDeMeta, type DiaPrograma, type ExercicioPrescrito } from '../../domain/gerador';
 import { mensagemDeVolta, recepcaoCurta } from '../../domain/acompanhamento/volta';
+import { tempoPorExtenso } from '../../domain/acompanhamento/tempo';
 import { opcoesDeAjuste, type Opcao } from '../../domain/gerador/opcoes';
 import { diaEMes as dataCurta, numeroBr, seriesPorExtenso } from '../../domain/numero';
 import { avaliarTriagem, CUIDADOS_PRESSAO, efeitoDaDor } from '../../domain/triagem';
@@ -23,7 +24,7 @@ import { Folha } from '../app/Folha';
 import { Miniatura } from './Miniatura';
 import { FaixaSemana } from '../acompanhamento/FaixaSemana';
 import { SemanaLeve } from '../acompanhamento/SemanaLeve';
-import { aceitarMargemTempo, recusarMargemTempo, semanaDoEstado, semanaLeveDoEstado, tempoDoEstado } from '../acompanhamento/acoes';
+import { aceitarMargemTempo, recusarMargemTempo, ritmoDoEstado, semanaDoEstado, semanaLeveDoEstado } from '../acompanhamento/acoes';
 
 // A folha do exercício (a troca, o como fazer, a montagem segura) só baixa quando a pessoa a abre: fora do pacote da tela do programa (limite de peso).
 const QuadroSemAnimacao = lazy(() => import('./SemAnimacao').then((m) => ({ default: m.QuadroSemAnimacao })));
@@ -185,7 +186,9 @@ export function Programa() {
   const abaixo = salvo.avisos.filter(ehAvisoDeMeta).length;
   const volta = mensagemDeVolta(hoje);
   // Uma coisa de cada vez: na volta de uma pausa, a proposta do tempo espera o próximo treino.
-  const tempoProposto = volta ? null : tempoDoEstado(estado, fuso);
+  const ritmo = ritmoDoEstado(estado, fuso);
+  const tempoProposto = volta ? null : ritmo.proposta;
+  const tempoDoDia = (min: number) => tempoPorExtenso(min, ritmo.conhecido);
   const resumoSemana = estado.historico.some(treinoFeito) ? semanaDoEstado(estado, agora, fuso) : null;
   const prefixoAbas = prefixoComum(diasDaSemana.map((d) => d.nome));
 
@@ -278,7 +281,11 @@ export function Programa() {
             <p>
               {tempoProposto.texto}
             </p>
-            <p className="ajuda">Com o ajuste, o que cabe nos seus minutos pode mudar; o programa só muda quando você atualizar.</p>
+            <p className="ajuda">
+              {tempoProposto.soOTempo
+                ? 'Só o tempo mostrado muda; os exercícios ficam. Para treinar mais, aumente os minutos na rotina.'
+                : 'Com o ajuste, o que cabe nos seus minutos pode mudar; o programa só muda quando você atualizar.'}
+            </p>
             <div className="opcoes linha">
               <button
                 type="button"
@@ -331,13 +338,14 @@ export function Programa() {
   // menos minutos que o pedido sem dizer por quê; a explicação inteira continua em "Entenda o treino".
   // (iniciante.fase-aprendizado, readaptacao.semana1 e readaptacao.semana2; a semana leve pedida tem a sua própria linha.)
   const faseDeHoje = hoje.fase && hoje.fase.fatorSeries < 1 && !hoje.semanaLeve ? hoje.fase : undefined;
+  const normalDoDia = programaDe(estado)!.dias.find((d) => d.id === diaDoPrograma.id) ?? diaDoPrograma;
   const comecoLeve = !faseDeHoje
     ? null
     : faseDeHoje.regraId === 'iniciante.fase-aprendizado'
       ? 'Começo leve: menos séries nas 2 primeiras semanas.'
-      : faseDeHoje.fatorSeries <= 0.6
-        ? 'Volta leve: cerca de metade das séries nesta semana, para o corpo se readaptar.'
-        : 'Volta leve: menos séries nesta semana.';
+      : seriesDe(diaDoPrograma) < seriesDe(normalDoDia)
+        ? 'Volta leve: menos séries, para o corpo se readaptar. O treino é mais curto de propósito e volta ao tamanho normal na 3ª semana.'
+        : 'Volta leve: pare com mais repetições sobrando, para o corpo se readaptar.';
 
   return (
     <div className="wrap app com-nav">
@@ -354,7 +362,8 @@ export function Programa() {
                   m={volta}
                   porQueLeve={comecoLeve}
                   dia={diaDoPrograma}
-                  normal={programaDe(estado)!.dias.find((d) => d.id === diaDoPrograma.id) ?? diaDoPrograma}
+                  tempo={tempoDoDia(diaDoPrograma.minutosEstimados)}
+                  normal={normalDoDia}
                   respondida={respondeuDepoisDoUltimoTreino(estado.respostas?.voltaLongaEm, estado.historico)}
                   refazer={() => {
                     atualizar((s) => ({ ...s, respostas: { ...s.respostas, voltaLongaEm: agoraIso() } }));
@@ -370,7 +379,7 @@ export function Programa() {
               <>
                 <h2 id="hoje-t">{dia.nome}</h2>
                 <p className="num">
-                  {dia.exercicios.length} exercícios, cerca de {minutos} min
+                  {dia.exercicios.length} exercícios, {tempoDoDia(minutos)}
                 </p>
                 {comecoLeve && <p className="ajuda comeco-leve">{comecoLeve}</p>}
                 {recepcao && <p className="ajuda recepcao">{recepcao}</p>}

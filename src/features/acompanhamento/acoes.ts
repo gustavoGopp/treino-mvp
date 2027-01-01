@@ -1,10 +1,11 @@
 import { resumoDaSemana, type ResumoDaSemana } from '../../domain/acompanhamento/semana';
 import { semanaLeveDeHoje } from '../../domain/acompanhamento/semana-leve';
-import { calibracaoDoTempo } from '../../domain/acompanhamento/tempo';
+import { calibracaoDoTempo, medidasDoTempo, soOTempoMuda, TEMPO_CALIBRACAO } from '../../domain/acompanhamento/tempo';
+import { colchaoDe, comMargemDeTempo } from '../../domain/gerador';
 import { SEMANA_LEVE } from '../../domain/regras';
 import { diaLocal, semanaLeveAtiva, treinoFeito } from '../../domain/sessao';
 import { localDaSessao, localDoPrograma, localPorId, programaDe, type Estado } from '../../storage/esquema';
-import { comProgramaNovo } from '../app/estado';
+import { comProgramaNovo, gerarDoEstado, mesmoConteudo } from '../app/estado';
 
 // Ações do acompanhamento (R2), estado → estado. Puras: quem chama passa a data de agora e o fuso do aparelho.
 // Nada aqui muda o programa sem um toque da pessoa (decisão do Gustavo: o programa salvo só muda quando ela pede).
@@ -79,15 +80,31 @@ export function marcarHojeFoi(e: Estado, sessaoId: string, valor: 'leve' | 'norm
   };
 }
 
-/** A proposta de ajuste do tempo estimado (tempo.calibracao), escondida depois de um "Não" até o próximo treino. */
-export function tempoDoEstado(e: Estado, fusoMin = 0) {
-  if (!e.programa) return null;
-  const c = calibracaoDoTempo(programaDe(e)!, e.historico, { fusoMin, ...(e.margemTempo !== undefined ? { margemAtual: e.margemTempo } : {}) });
+/**
+ * O que a tela sabe do tempo da pessoa (tempo.calibracao): a proposta de ajuste, escondida depois de um "Não" até o próximo
+ * treino, e se o ritmo já é conhecido (ela aceitou um ajuste, ou 3 treinos confirmaram a estimativa). Sem isso, a tela
+ * mostra uma faixa, também depois do "Não": um número só estaria errado, e o app sabe.
+ */
+export function ritmoDoEstado(e: Estado, fusoMin = 0) {
+  if (!e.programa) return { proposta: null, conhecido: false };
+  const programa = programaDe(e)!;
+  const medidas = medidasDoTempo(programa, e.historico, fusoMin);
+  const c = calibracaoDoTempo(programa, e.historico, { medidas, ...(e.margemTempo !== undefined ? { margemAtual: e.margemTempo } : {}) });
   const ultimoFim = e.historico.filter(treinoFeito).at(-1)?.fim;
   const recusada = !!e.respostas?.tempoEm && (!ultimoFim || Date.parse(e.respostas.tempoEm) > Date.parse(ultimoFim));
-  return c && !recusada ? c : null;
+  return { proposta: c && !recusada ? c : null, conhecido: e.margemTempo !== undefined || (medidas.length >= TEMPO_CALIBRACAO.sessoesMin && !c) };
 }
-/** "Ajustar": a margem pessoal entra no perfil; o aviso "Há uma versão nova do seu programa" oferece atualizar. */
-export const aceitarMargemTempo = (e: Estado, margem: number, agora: string): Estado => comResposta({ ...e, margemTempo: margem }, 'tempoEm', agora);
+/**
+ * "Ajustar": a margem pessoal entra no perfil. Quando só os minutos mudam (`soOTempo`), o programa guardado já os recebe:
+ * se estava em dia, continua em dia; se não, o aviso "Versão nova do programa" continua. Nos outros casos, o aviso oferece atualizar.
+ */
+export function aceitarMargemTempo(e: Estado, margem: number, agora: string): Estado {
+  const novo = comResposta({ ...e, margemTempo: margem }, 'tempoEm', agora);
+  const p = e.programa?.programa;
+  const atual = Math.max(colchaoDe(e), p ? colchaoDe(p) : 0);
+  if (!e.programa || !p || !e.rotina || !soOTempoMuda(atual, margem)) return novo;
+  const programa = mesmoConteudo(p, gerarDoEstado(e)) ? gerarDoEstado(novo)! : comMargemDeTempo(p, margem, e.rotina.minutosSessao);
+  return { ...novo, programa: { ...e.programa, programa } };
+}
 /** "Não": nada muda, e a proposta some até o próximo treino. */
 export const recusarMargemTempo = (e: Estado, agora: string): Estado => comResposta(e, 'tempoEm', agora);

@@ -118,7 +118,7 @@ test('volta de 22 dias: a tela diz por que o treino é leve, e quem vai até o f
   await ana(page);
   const ha = (d: number) => new Date(Date.now() - d * 86_400_000).toISOString();
   await comHistorico(page, [{ dia: 1, quando: ha(25), semana: 1 }, { dia: 2, quando: ha(22), semana: 1 }]);
-  await expect(page.getByText('Volta leve: cerca de metade das séries nesta semana, para o corpo se readaptar.')).toBeVisible();
+  await expect(page.getByText('Volta leve: menos séries, para o corpo se readaptar. O treino é mais curto de propósito e volta ao tamanho normal na 3ª semana.')).toBeVisible();
   await irAoSupino(page);
   await page.getByRole('button', { name: 'Fiz a série' }).click();
   await page.getByRole('radio', { name: '0', exact: true }).check();

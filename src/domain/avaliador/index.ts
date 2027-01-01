@@ -156,7 +156,8 @@ export function avaliar(programa: ProgramaParaAvaliar, perfil: Perfil, inventari
   const triagem = avaliarTriagem(perfil.triagem);
   const ctx = contextoDeSelecao(perfil, inventario, triagem);
   const nivel: Nivel = perfil.nivel;
-  const colchao = colchaoDe(perfil);
+  // quem treina mais rápido termina antes, e não ganha exercícios por isso (tempo.calibracao): a conta do que cabe não desce da padrão
+  const colchao = Math.max(TEMPO.colchao, colchaoDe(perfil));
   const orcamento = perfil.minutosSessao;
   const N = exerciciosPorSessao(orcamento);
   const prioritarios = new Set<Musculo>(perfil.prioridades.flatMap((g) => GRUPOS[g]));

@@ -14,6 +14,7 @@ export function Volta({
   m,
   porQueLeve,
   dia,
+  tempo,
   normal,
   respondida,
   refazer,
@@ -23,6 +24,8 @@ export function Volta({
   /** A linha da semana leve da volta, com o motivo; ausente na pausa de 14 a 20 dias. */
   porQueLeve: string | null;
   dia: DiaPrograma;
+  /** Quanto o treino deve levar, por extenso (tempo.calibracao). */
+  tempo: string;
   normal: DiaPrograma;
   respondida: boolean;
   refazer: () => void;
@@ -36,7 +39,7 @@ export function Volta({
     <>
       <h2 id="hoje-t">{m.titulo}</h2>
       <p className="apoio num">
-        <b>{dia.nome}</b> · {dia.exercicios.length} exercícios · ~{dia.minutosEstimados} min
+        <b>{dia.nome}</b> · {dia.exercicios.length} exercícios · {tempo}
       </p>
       <dl className="volta-numeros">
         <div>

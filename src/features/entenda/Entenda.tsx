@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { POR_ID, type Musculo } from '../../domain/biblioteca';
-import { NOME_MUSCULO } from '../../domain/gerador';
+import { NOME_MUSCULO, textoDaFase } from '../../domain/gerador';
 import { mensagemDeVolta } from '../../domain/acompanhamento/volta';
 import { numeroBr } from '../../domain/numero';
 import { NOME_NIVEL } from '../../domain/nivel';
@@ -150,7 +150,7 @@ export function Entenda() {
               </ul>
               {fase && hoje && (
                 <p className="fase">
-                  <b>Semana {hoje.semana}.</b> {fase.texto} <Selo id={fase.regraId} />
+                  <b>Semana {hoje.semana}.</b> {textoDaFase(fase, programa.nivel)} <Selo id={fase.regraId} />
                 </p>
               )}
               {inventario && <ComoEsta programa={programa} perfil={perfil} inventario={inventario} />}

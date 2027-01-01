@@ -427,7 +427,40 @@ const comAjustesNoResultado = (r: Resultado): Resultado => (r.status === 'ok' ? 
 /** selecao.peitoral-inclinado (pacote D3 da conferência): montar com o 2º empurrar como antes, e se a regra nova mudou algo. */
 type OpcaoDoInclinado = { comoAntes: boolean; mudou: boolean };
 
-export function gerarPrograma(perfil: Perfil, inventarioOriginal: Inventario): Resultado {
+/**
+ * O programa com a margem pessoal de tempo (tempo.calibracao): só os minutos mudam, nunca os exercícios nem as séries.
+ * Serve para a margem menor que a padrão: quem treina mais rápido termina antes, e não ganha exercícios por isso.
+ */
+export function comMargemDeTempo(programa: Programa, margem: number, limite: number): Programa {
+  const dias = programa.dias.map((d) => ({ ...d, minutosEstimados: minutos(d.exercicios, margem) }));
+  const tipico = diaTipicoDe(dias);
+  // os avisos que dizem minutos acompanham a margem: o dia que passa a caber perde o aviso de que não cabia
+  const avisos = programa.avisos.flatMap((a) => {
+    const i = programa.dias.findIndex((d) => a.regraId === 'tempo.corte' && a.texto === textoDiaLongo(d, limite));
+    if (i >= 0) return dias[i]!.minutosEstimados > limite ? [{ ...a, texto: textoDiaLongo(dias[i]!, limite) }] : [];
+    return [a.regraId === 'tempo.sobra' ? { ...a, texto: a.texto.replace(DURA_CERCA_DE, `dura cerca de ${de5em5(tipico)} min`) } : a];
+  });
+  return { ...programa, margemTempo: margem, dias, avisos };
+}
+/** tempo.corte: o aviso do dia que passa dos minutos escolhidos. */
+const textoDiaLongo = (d: Pick<DiaPrograma, 'nome' | 'minutosEstimados'>, limite: number) =>
+  `${d.nome}: deve levar ~${d.minutosEstimados} min, mais que os ${limite} min que você tem. Reserve uns minutos a mais nesse dia, ou escolha ${Math.ceil(d.minutosEstimados / 5) * 5} min na rotina.`;
+/** tempo.sobra: o dia típico é a mediana dos dias. */
+const diaTipicoDe = (dias: Pick<DiaPrograma, 'minutosEstimados'>[]) => {
+  const o = dias.map((d) => d.minutosEstimados).sort((a, b) => a - b);
+  return o.length ? o[Math.floor((o.length - 1) / 2)]! : 0;
+};
+const de5em5 = (min: number) => Math.max(5, Math.round(min / 5) * 5);
+const DURA_CERCA_DE = /dura cerca de \d+ min/;
+
+export function gerarPrograma(perfil: Perfil, inventario: Inventario): Resultado {
+  const { margemTempo, ...semMargem } = perfil;
+  if (margemTempo === undefined || margemTempo >= TEMPO.colchao) return gerarComAMargem(perfil, inventario);
+  const res = gerarComAMargem(semMargem, inventario);
+  return res.status === 'ok' ? { ...res, programa: { ...comMargemDeTempo(res.programa, margemTempo, perfil.minutosSessao), entradasHash: hashDasEntradas(perfil, inventario) } } : res;
+}
+
+function gerarComAMargem(perfil: Perfil, inventarioOriginal: Inventario): Resultado {
   const op: OpcaoDoInclinado = { comoAntes: false, mudou: false };
   const novo = gerarProgramaCom(perfil, inventarioOriginal, op);
   // selecao.peitoral-inclinado (pacote D3 da conferência, 23/11/2026): o 2º empurrar no dia em que a vaga de empurrar
@@ -1410,19 +1443,18 @@ function montarPrograma(perfil: Perfil, inventarioOriginal: Inventario, triagem:
   // Tempo que sobra por falta de exercício (tempo.sobra; decisão do Gustavo em 04/11/2026): o dia mais longo usa menos
   // de ~70% dos minutos escolhidos e alguma vaga ficou sem exercício possível com o equipamento. Sem sugerir compra.
   // O dia típico é a mediana dos dias (revisão de 06/11/2026: com o dia mais longo, dias de 20, 17 e 43 min em 60 não avisavam).
-  const ordenados = programaDias.map((d) => d.minutosEstimados).sort((a, b) => a - b);
-  const diaTipico = ordenados.length ? ordenados[Math.floor((ordenados.length - 1) / 2)]! : 0;
+  const diaTipico = diaTipicoDe(programaDias);
   if ((lacunas.size || semPuxar || regioesExcluidas.length) && diaTipico < TEMPO.sobraFracao * perfil.minutosSessao)
     avisos.push({
       regraId: r('tempo.sobra'),
-      texto: `${regioesExcluidas.length && !lacunas.size && !semPuxar ? 'Com o que dá para fazer hoje' : 'Com o seu equipamento'}, o treino dura cerca de ${Math.max(5, Math.round(diaTipico / 5) * 5)} min. Mais tempo não acrescenta exercícios: dá para escolher uma duração menor sem perder nada.`,
+      texto: `${regioesExcluidas.length && !lacunas.size && !semPuxar ? 'Com o que dá para fazer hoje' : 'Com o seu equipamento'}, o treino dura cerca de ${de5em5(diaTipico)} min. Mais tempo não acrescenta exercícios: dá para escolher uma duração menor sem perder nada.`,
     });
   // Desde 13/11/2026 (tempo.sobra-series em todos os dias): sem faltar exercício, o tempo só sobra quando as séries já
   // chegaram ao alvo do nível e aos limites por exercício e por sessão; o aviso diz isso, e que o foco usa mais tempo.
   else if (diaTipico < TEMPO.sobraFracao * perfil.minutosSessao)
     avisos.push({
       regraId: r('tempo.sobra'),
-      texto: `O seu treino completo dura cerca de ${Math.max(5, Math.round(diaTipico / 5) * 5)} min: ${
+      texto: `O seu treino completo dura cerca de ${de5em5(diaTipico)} min: ${
         perfil.prioridades.length
           ? 'o foco já recebeu o tempo que rende, e os outros músculos ficam abaixo dele de propósito. Dá para escolher uma duração menor sem perder nada.'
           : `as séries já chegaram ao que rende bem no nível ${NOME_NIVEL[nivel]}. Dá para escolher uma duração menor sem perder nada; para usar mais tempo, escolha um grupo de foco.`
@@ -2261,7 +2293,7 @@ export function cortarTempo(
     if (fim.minutosEstimados > limite)
       avisos.push({
         regraId: r('tempo.corte'),
-        texto: `${fim.nome}: deve levar ~${fim.minutosEstimados} min, mais que os ${limite} min que você tem. Reserve uns minutos a mais nesse dia, ou escolha ${Math.ceil(fim.minutosEstimados / 5) * 5} min na rotina.`,
+        texto: textoDiaLongo(fim, limite),
       });
   }
   if (usados.size)
@@ -2361,6 +2393,13 @@ export function fasesDeReadaptacao(volta?: { reducao: number; calibrar?: boolean
   ];
 }
 
+/**
+ * O texto da fase na tela. O texto guardado no programa diz "cerca de metade das séries"; com o mínimo de 2 por exercício
+ * (readaptacao.semana1), para quem já treinava fica mais que a metade. Mudar o guardado pediria "Atualizar" a todo mundo.
+ */
+export const textoDaFase = (fase: Fase, nivel?: Nivel) =>
+  fase.regraId === 'readaptacao.semana1' && nivel && nivel !== 'iniciante' ? fase.texto.replace('Cerca de metade das séries', 'Menos séries, com pelo menos 2 por exercício') : fase.texto;
+
 /** A fase que vale numa semana ("1", "1–2", "3+"; "1ª sessão" não tem semana). */
 export function faseNaSemana(fases: Fase[], semana: number): Fase | undefined {
   return fases.find((f) => {
@@ -2394,6 +2433,9 @@ export function aplicarFase(dias: DiaPrograma[], fase: Fase | undefined, colchao
   // programa guardado; no programa antigo, sem ele, fica como antes.
   const semSuperserie = fase.regraId === 'iniciante.fase-aprendizado' || (nivel === 'iniciante' && (fase.regraId === 'readaptacao.semana1' || fase.regraId === 'readaptacao.semana2'));
   const semDropSet = !!fase.rir && fase.rir[0] >= 3;
+  // readaptacao.semana1 e semana2 (aprovado pelo Gustavo em 01/01/2027): quem já treinava volta com pelo menos 2 séries por
+  // exercício. O iniciante não, porque quase todo o programa dele é de 2 séries e a volta deixaria de ser leve.
+  const minimo = nivel && nivel !== 'iniciante' && (fase.regraId === 'readaptacao.semana1' || fase.regraId === 'readaptacao.semana2') ? READAPTACAO.seriesMin : 1;
   return dias.map((d) => {
     const exercicios = d.exercicios.map((x) => {
       const { supersetCom, dropSet, ...resto } = x;
@@ -2402,7 +2444,7 @@ export function aplicarFase(dias: DiaPrograma[], fase: Fase | undefined, colchao
         ...resto,
         ...(supersetCom && !semSuperserie ? { supersetCom } : {}),
         ...(dropSet && !semDropSet ? { dropSet } : {}),
-        series: Math.max(1, Math.round(series * fase.fatorSeries)),
+        series: Math.max(Math.min(minimo, series), Math.round(series * fase.fatorSeries)),
         rir: fase.rir ?? x.rir,
       };
     });
