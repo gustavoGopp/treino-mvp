@@ -773,3 +773,16 @@ test('"Seu treino está pronto" diz o que foi montado, e não o que foi pedido',
   await expect(page.locator('.frase')).toHaveText(/^3 treinos por semana, de \d+ a \d+ min cada\.$/);
   await expect(page.locator('.frase')).not.toContainText('90');
 });
+
+test('cadastro: um toque duplo numa resposta não responde a pergunta seguinte', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Começar', exact: true }).click();
+  await triagemNenhuma(page);
+  const tempo = page.getByRole('button', { name: 'Mais de 2 anos' });
+  const { x, y, width, height } = (await tempo.boundingBox())!;
+  await tempo.click();
+  await page.mouse.click(x + width / 2, y + height / 2, { delay: 20 });
+  await expect(page.getByRole('heading', { name: 'Você está treinando agora?' })).toBeVisible();
+  await page.evaluate(() => new Promise((ok) => setTimeout(ok, 700)));
+  await expect(page.getByRole('heading', { name: 'Você está treinando agora?' })).toBeVisible();
+});

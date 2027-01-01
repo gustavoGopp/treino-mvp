@@ -84,6 +84,14 @@ export async function ana(
 ) {
   const p = () => (pausa ? page.waitForTimeout(pausa) : Promise.resolve());
   await page.goto('/');
+  // Cada tela do cadastro espera meio segundo antes de aceitar toque, contra o toque duplo (conferido em
+  // onboarding.spec.ts). Aqui o cadastro é só o caminho até o que o teste confere: sem a entrada, 5 s a menos em cada um.
+  if (!pausa)
+    await page.evaluate(() => {
+      const folha = new CSSStyleSheet(); // e não uma <style>: a política de segurança da página a recusa
+      folha.replaceSync('.palco-tela{animation:none!important}');
+      document.adoptedStyleSheets = [folha];
+    });
   await p();
   await page.getByRole('button', { name: 'Começar', exact: true }).click();
   if (passarTriagem) await passarTriagem(page);
@@ -202,6 +210,8 @@ export async function abrirGuiaCompleto(page: Page) {
   await page.getByRole('button', { name: /^(Como fazer|Ver o movimento)/ }).click();
   await folhaPronta(page);
   await page.getByRole('dialog', { name: 'Como fazer' }).getByRole('link', { name: 'Ver o guia completo' }).click();
+  // o endereço muda antes de o guia chegar: um "voltar" nesse meio tempo encontraria o "Como fazer" ainda aberto
+  await expect(page.getByRole('dialog', { name: 'Como fazer' })).toHaveCount(0);
 }
 /** O botão principal do descanso: "Começar agora", "Próximo exercício" ou "Fazer o que faltou". */
 export const seguirDoDescanso = (page: Page) => page.locator('.descanso-acao').getByRole('button');

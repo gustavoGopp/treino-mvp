@@ -47,7 +47,8 @@ A mesma pessoa e os mesmos movimentos dos exercícios do app (`docs/animacao-3d.
 
 - Os caminhos do cadastro nos testes de tela seguem as telas novas. O texto que saiu da abertura é conferido nos termos e em "Entenda o treino".
 - O limite de peso da abertura desceu de 243 para 175 kB (medido: 168), porque ela não baixa mais o motor do Boneco.
-- Dois testes de `seguranca.spec.ts` falhavam às vezes, por pressa do próprio teste: um lia a lista do treino ainda fechando; outro voltava antes de o guia abrir. Agora esperam a folha sair da tela (24 de 24, com 4 em paralelo).
+- Três testes do treino falhavam às vezes, por pressa do próprio teste: um lia a lista do treino ainda fechando; dois voltavam antes de o guia abrir. Agora esperam a folha sair da tela (24 de 24, com 4 em paralelo).
+- O cadastro novo é mais longo, e quase todo teste de tela passa por ele. Fora dos testes do próprio cadastro, o caminho pula a entrada de cada tela (5 s a menos em cada um). O teste mais comprido, um treino inteiro, ganhou mais tempo, com a medida no comentário.
 
 ## Revisão por quem não escreveu o código (01/01/2027)
 

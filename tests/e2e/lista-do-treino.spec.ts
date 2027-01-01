@@ -160,6 +160,8 @@ test('mudar só as repetições não prende o peso: a resposta do descanso ainda
 });
 
 test('o que saiu numa troca não volta: nem por "Aparelho ocupado", nem como "Faltou", e a última série ainda pergunta', async ({ page }) => {
+  // um treino de 3 exercícios, inteiro: medido sozinho na máquina, 24,7 s antes do cadastro novo e 27,2 s com ele (01/01/2027)
+  test.setTimeout(60_000);
   await ana(page);
   // um treino curto: o goblet, o supino e a ponte
   for (const nome of [/^Remada/, /^Flexão de joelho/, /^Tríceps/]) await (await abrirExercicio(page, nome)).getByRole('button', { name: 'Não fazer hoje' }).click();

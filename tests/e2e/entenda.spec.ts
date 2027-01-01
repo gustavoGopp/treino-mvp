@@ -85,9 +85,9 @@ test('o que saiu das telas está na página: definições, o programa, cada exer
 
 test('fora de "Entenda o treino", nenhum selo e nenhum "por quê?" nas telas do treino; a segurança e a privacidade seguem a um toque', async ({ page }) => {
   await page.goto('/');
-  // a abertura: o aviso de segurança à vista e o texto inteiro a um toque
-  await expect(page.getByText('Sentiu dor, tontura ou mal-estar? Pare e procure avaliação.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'o que o app não faz' })).toBeVisible();
+  // a abertura (01/01/2027, a pedido do Gustavo): o aviso de segurança saiu dela e fica nos termos, a um toque
+  // (o texto inteiro é conferido em abertura.spec.ts)
+  await expect(page.getByRole('link', { name: 'termos de uso e o aviso de privacidade' })).toBeVisible();
   await ana(page);
   const semExplicacao = async (onde: string) => expect(page.locator('#root button.selo, #root button.porque'), onde).toHaveCount(0);
   await semExplicacao('início');

@@ -72,8 +72,6 @@ test('nota 8 por engano e depois 2: a tela diz que vale a 8, e "Errei a nota" re
   // a ida ao guia não tira a saída
   await abrirGuiaCompleto(page);
   await expect(page).toHaveURL(/\/guia\//);
-  // o endereço muda antes de o guia chegar: voltar nesse meio tempo encontraria o "Como fazer" ainda aberto
-  await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.goBack();
   await page.getByRole('button', { name: 'Errei a nota' }).click();
   await expect(page.getByText('Exercício encerrado.')).toHaveCount(0);
