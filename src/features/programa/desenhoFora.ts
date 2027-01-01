@@ -15,7 +15,7 @@ export type Pedido =
 export type Ficha = {
   id: string;
   views: string[];
-  errors: { id: string; view: string }[];
+  errors: { id: string; titulo: string; view: string }[];
   seq: { kind: string; dur: number; label: string }[];
   T: number;
   vistaMovimento: string;

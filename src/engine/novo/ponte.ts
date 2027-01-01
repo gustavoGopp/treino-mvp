@@ -73,7 +73,7 @@ export function fichaDoMotorNovo(ex: Exercicio) {
   return {
     id: F.id,
     views: ex.vistas,
-    errors: F.erros.map((e) => ({ id: e.id, view: e.vista })),
+    errors: F.erros.map((e) => ({ id: e.id, titulo: e.titulo, view: e.vista })),
     seq: F.fases.map((f) => ({ kind: TIPO_DA_FASE[f.tipo], dur: f.dur, label: f.nome })),
     T: duracao(F.fases),
     vistaMovimento: ex.vistas[0]!,
