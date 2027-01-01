@@ -2863,3 +2863,18 @@ A nota de dor, as quedas do drop set e a marca de "acertando o peso" ficam na s�
 **Decisões.** Nenhum treino antigo muda sem a pessoa dizer quais números eram quilo. O passo de 5 kg é escolha do projeto, sem estudo. A versão nova do app entra só fora do treino, e espera a tela assentar: pedida na hora, a troca falhava em 1 de cada 5 testes.
 
 **Rascunho de post.** "O campo pedia o número da placa. A pessoa anotava quilo. Com dor, o app baixava de 45 para 44 e achava que tinha ajudado. O defeito não estava na conta, estava na pergunta."
+
+
+---
+
+## O visual novo, parte A: o treino (01/01/2027)
+
+**De onde veio.** O Gustavo recusou quatro mudanças suaves de visual e achou cinco protótipos criativos, mas pouco práticos. O sexto, a "Ficha de treino", foi aprovado depois de cinco versões. Esta parte leva ao app o início, a série, o descanso, a dupla e o fim (`revisoes/visual-novo`).
+
+**O que mudou para quem usa.** Cada grupo muscular tem uma cor. O peso e as repetições são dois números grandes, e um toque abre todas as opções. "Quantas ainda conseguiria?" passou para o descanso. Antes de começar, dá para trocar um exercício, fazer primeiro ou não fazer hoje. No treino, a lista inteira fica a um toque, e o aparelho ocupado vai para o fim dela. Dá para escolher cores claras ou escuras.
+
+![As telas do treino no celular](revisoes/visual-novo/feito-celular.png)
+
+**Decisões.** Os textos de saúde não mudaram uma palavra, nem o formato dos dados. A cor nunca é o único sinal. O Boneco continua o mesmo, num componente fácil de trocar pela versão 3D.
+
+**Rascunho de post.** "Mostrei cinco visuais criativos. Nota dez, e nenhum servia para quem está com o halter na mão. O que foi para o app responde a três perguntas: qual exercício, quanto pegar, como mudar."
