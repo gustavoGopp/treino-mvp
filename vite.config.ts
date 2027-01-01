@@ -5,6 +5,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
+import { escreverInstalacao } from './scripts/instalacao';
 import { enxugar } from './scripts/animacao-nova/enxugar.mjs';
 
 // Versão mostrada em "Meus dados" (R3): o commit publicado e a data do build, para a pessoa ver se o app atualizou.
@@ -69,8 +70,15 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,wav}'],
         // lote 5: os 49 desenhos do equipamento (cerca de 860 kB) ficam fora da instalação; são guardados quando aparecem
         // o trecho que recebe o aviso de fim do descanso (lote M4, passo 2): public/sw-descanso.js
-        importScripts: ['sw-descanso.js'],
-        globIgnores: ['equipamento/**', 'miniaturas/**', 'abertura/**', 'sw-descanso.js'],
+        // e o que traz num arquivo só os mais de mil pedaços do app (01/01/2027): public/sw-instalar.js
+        importScripts: ['sw-descanso.js', 'sw-instalar.js'],
+        manifestTransforms: [
+          (lista) => {
+            escreverInstalacao(lista);
+            return { manifest: lista };
+          },
+        ],
+        globIgnores: ['equipamento/**', 'miniaturas/**', 'abertura/**', 'sw-descanso.js', 'sw-instalar.js'],
         runtimeCaching: [
           { urlPattern: /\/equipamento\/[a-z_]+\.svg$/, handler: 'CacheFirst', options: { cacheName: 'equipamento' } },
           // o movimento em 3D (o corpo, 1,2 MB, e cerca de 17 kB por exercício) e as imagens paradas: guardados quando
