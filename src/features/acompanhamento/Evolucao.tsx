@@ -38,7 +38,7 @@ export function Evolucao() {
   return (
     <div className="wrap app com-nav evolucao-tela" data-cor={corDo(exId)}>
       <Topo voltar={dePrograma ? { para: '/programa', rotulo: 'Treino' } : { para: '/semana', rotulo: 'Semana' }}
-        direita={ex.animacaoId && <Link to={linkDoGuiaSolto(ex.animacaoId, 'evolucao', exId)}>Como fazer</Link>}
+        direita={ex.animacaoId && <Link to={linkDoGuiaSolto(ex.animacaoId, 'evolucao', exId, dePrograma)}>Como fazer</Link>}
       />
       <main className="conteudo evolucao">
         <div className="evolucao-alto">
@@ -105,7 +105,7 @@ function Degraus({ pontos, exId }: { pontos: PontoDaEvolucao[]; exId: string }) 
   if (ultimos.length < 2) return null;
   const cargas = ultimos.map((p) => textoCarga(p.carga, exId));
   const mesma = cargas.every((c) => c === cargas[0]);
-  const quilos = ultimos.flatMap(({ carga: c }) => (c.tipo === 'kg' || c.tipo === 'pilha' ? [c.kg] : c.tipo === 'anilha' ? [c.kgPorLado] : []));
+  const quilos = ultimos.flatMap(({ carga: c }) => (c.tipo === 'kg' || c.tipo === 'pilha' ? [c.kg] : c.tipo === 'anilha' ? [Math.round(2 * c.kgPorLado * 100) / 100] : []));
   if (!mesma && (quilos.length < ultimos.length || ultimos.some((p) => p.carga.tipo !== ultimos[0]!.carga.tipo))) return null;
   const valores = mesma ? ultimos.map((p) => p.reps) : quilos;
   const [menor, maior] = [Math.min(...valores), Math.max(...valores)];
@@ -113,7 +113,7 @@ function Degraus({ pontos, exId }: { pontos: PontoDaEvolucao[]; exId: string }) 
     <div className="degraus" aria-hidden="true">
       {valores.map((v, i) => (
         <div key={ultimos[i]!.sessaoId} style={{ height: `${maior === menor ? 100 : Math.round(45 + (55 * (v - menor)) / (maior - menor))}%` }}>
-          <b>{numeroBr(v)}</b> <small>{mesma ? 'vezes' : ultimos[i]!.carga.tipo === 'anilha' ? 'kg/lado' : 'kg'}</small>
+          <b>{numeroBr(v)}</b> <small>{mesma ? 'vezes' : 'kg'}</small>
         </div>
       ))}
     </div>

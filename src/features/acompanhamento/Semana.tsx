@@ -159,9 +159,11 @@ function TelaDaSemana({ r, exercicios, subiu }: { r: ResumoDaSemana; exercicios:
               Últimas semanas
             </h2>
             {/* a conta das 8 semanas (acompanhamento.semana); embaixo, o desenho das 4 mais recentes */}
-            <p className="ajuda">
-              {r.comTreino} de {r.semanas.length} semanas com treino
-            </p>
+            {r.semanas.length > 1 && (
+              <p className="ajuda">
+                {r.comTreino} de {r.semanas.length} semanas com treino
+              </p>
+            )}
             <div className="semanas-do-corpo" role="group" aria-label="Últimas semanas">
               {corpo.semanas.map((s) => (
                 <button

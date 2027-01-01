@@ -46,6 +46,7 @@ export function Exercicios() {
   const programa = programaDe(estado);
   useEffect(() => {
     if (lugar.y) window.scrollTo?.(0, lugar.y);
+    lugar = { ...lugar, y: 0 }; // vale uma volta só: quem chega pela barra de baixo começa do alto
   }, []);
   const mudar = (b: string, c: Cor | '') => {
     setBusca(b);

@@ -78,3 +78,13 @@ Nenhuma regra, conta, texto de saúde ou formato de dado mudou: os números são
 - **Os degraus usam o peso quando ele mudou e as repetições quando não mudou.** Carga máxima estimada continua fora.
 - **A lista de exercícios só mostra.** Quem escolhe o treino é o gerador, e a troca continua na lista do treino. A volta do guia cai no mesmo lugar da lista.
 - **Com zoom de 200%, a barra de baixo vira duas linhas e deixa de ficar presa:** quatro itens não cabem lado a lado em 206 px.
+
+## Revisão por quem não escreveu o código (01/01/2027)
+
+| Achado | Conserto |
+|---|---|
+| As setas do guia perdiam o "Voltar aos exercícios" | o caminho de volta vai junto |
+| Nas máquinas de anilha, os degraus mostravam metade do peso da lista | o total, como no resto do app |
+| "1 de 1 semanas com treino" na segunda-feira da segunda semana | a frase só aparece com duas semanas ou mais |
+| Evolução aberta pelo treino voltava para a Semana depois do guia | a origem é devolvida |
+| A aba Exercícios abria sempre no último ponto visitado | o lugar vale uma volta só |

@@ -35,10 +35,19 @@ test('busca sem acento, filtra pelo grupo, abre o guia e volta ao mesmo lugar', 
   await ultimo.getByRole('link').click();
   await expect(page).toHaveURL(/\/guia\//);
   await expect(page.getByRole('heading', { level: 1 })).toBeInViewport(); // o guia abre do começo, e não na altura da lista
+  // as setas do guia não perdem o caminho de volta
+  await page.getByRole('button', { name: 'Próximo exercício' }).click();
   await page.getByRole('link', { name: 'Voltar aos exercícios' }).click();
   await expect(lista).toHaveCount(deCostas);
   await expect(page.getByRole('button', { name: 'Costas', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByText(nome, { exact: true })).toBeInViewport();
+  // e esse lugar vale uma volta só: pela barra de baixo, a lista começa do alto
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const barra = page.getByRole('navigation', { name: 'Seções' });
+  await barra.getByRole('link', { name: 'Semana' }).click();
+  await expect(page).toHaveURL(/\/semana$/);
+  await barra.getByRole('link', { name: 'Exercícios' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Exercícios' })).toBeInViewport();
 });
 
 test('sem programa, a lista leva ao começo', async ({ page }) => {

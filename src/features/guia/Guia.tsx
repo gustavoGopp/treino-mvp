@@ -315,7 +315,7 @@ function GuiaExercicio({ ex, txt, grupos }: { ex: Ficha; txt: ConteudoExercicio;
   const vistas: string[] = useMemo(() => (modo === 'err' ? [...new Set([...ex.views, vista])] : ex.views), [modo, vista, ex]);
   const irPara = (i: number) => {
     const n = (i + dia.ex.length) % dia.ex.length;
-    navigate(minha ? linkMeu(meus[n]!.x.exId, meus[n]!.x.animacaoId!) : `/guia/${dia.ex[n]!}`);
+    navigate(minha ? linkMeu(meus[n]!.x.exId, meus[n]!.x.animacaoId!) : `/guia/${dia.ex[n]!}${solta ? `?${params.toString()}` : ''}`);
   };
   // Design v2 (opção 2 dos adutores): o modo Músculos abre na vista em que o músculo principal aparece mais, a mesma
   // regra da miniatura (vistaDaMiniatura), a menos que a pessoa já tenha escolhido uma vista neste exercício.
