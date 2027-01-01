@@ -2,7 +2,7 @@
 
 Primeira de três partes do visual "Ficha de treino", junto com a entrega 3 do plano único (lista do treino e troca). O Gustavo escolheu este caminho em 31/12/2026, depois de recusar quatro mudanças suaves e de achar cinco protótipos criativos, mas pouco práticos. O que ele pediu: entender em segundos qual é o exercício, quanto pegar e como mudar; uma cor por grupo muscular; peso sempre em quilo; botão sem sublinhado.
 
-As partes B (semana, evolução, biblioteca) e C (cadastro e ajustes) vêm depois. Enquanto isso, essas telas já usam as letras e as cores novas, com a montagem de antes.
+A parte B (semana, evolução, exercícios) está no fim desta página. A C (cadastro e ajustes) vem depois; enquanto isso, essas telas já usam as letras e as cores novas, com a montagem de antes.
 
 ## O que mudou
 
@@ -50,3 +50,31 @@ Achados dos testes de tela na mesma rodada: voltar ao par pulado não refazia a 
 ## O que não foi testado
 
 - Nenhum celular de verdade: as telas foram conferidas no Chromium, em tamanho de celular.
+
+---
+
+# Parte B: a semana, a evolução e os exercícios (01/01/2027)
+
+![As telas da parte B no celular](feito-parte-b.png)
+
+| | Antes | Agora |
+|---|---|---|
+| A sua semana | lista de barras por músculo | um corpo de frente e de costas que enche de cor a cada série, até a meta |
+| Os dias | só os nomes dos treinos | um toque no dia mostra o que aquele treino trabalhou |
+| Cada músculo | texto pequeno ao lado da barra | botão com os números ("Peito 4 de 6"); o toque diz o que isso dá e em que treino ele ainda entra |
+| O que falta | uma frase em "Entenda o treino" | "Próximo: Corpo todo C", com os músculos que ele leva até a meta |
+| Semanas anteriores | quadradinhos | até quatro corpos pequenos; o toque abre a semana |
+| Evolução | só a lista | os quatro últimos treinos em degraus, na cor do músculo, com a lista embaixo |
+| Exercícios | não havia | aba nova com os 171, busca sem acento, grupo muscular e "Como fazer" a um toque |
+
+Nenhuma regra, conta, texto de saúde ou formato de dado mudou: os números são os de `acompanhamento.semana`, só arrumados por dia e por semana (`src/domain/acompanhamento/corpo.ts`).
+
+## Decisões
+
+- **Os números estão sempre escritos.** O corpo só repete em cor o que os botões dizem; quem usa leitor de tela ou não distingue cores não perde nada.
+- **O corpo é um desenho guardado** (`corpo.json`, 10 kB), feito uma vez por `npx vite-node scripts/design/corpo-da-semana.ts` a partir do motor do app. Ele só chega quando a Semana abre, para o início continuar leve.
+- **Semana passada se compara com a meta de hoje.** A meta da época não fica guardada.
+- **O aviso de dor continua em primeiro lugar**, antes do corpo.
+- **Os degraus usam o peso quando ele mudou e as repetições quando não mudou.** Carga máxima estimada continua fora.
+- **A lista de exercícios só mostra.** Quem escolhe o treino é o gerador, e a troca continua na lista do treino. A volta do guia cai no mesmo lugar da lista.
+- **Com zoom de 200%, a barra de baixo vira duas linhas e deixa de ficar presa:** quatro itens não cabem lado a lado em 206 px.

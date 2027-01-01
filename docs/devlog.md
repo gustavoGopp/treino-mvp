@@ -2892,3 +2892,17 @@ A nota de dor, as quedas do drop set e a marca de "acertando o peso" ficam na s�
 **Decisões.** O movimento continua saindo do motor de regras: o 3D só o veste. Tudo é calculado antes, e o celular só mistura posições vizinhas. Onde o 3D não roda, fica o desenho de antes.
 
 **Rascunho de post.** "Troquei o boneco do meu app por uma pessoa em 3D. O teste mais simples foi o que mais ajudou: em 58 exercícios, a aba de erros mostrava o movimento certo. Bonito e errado passa fácil pelo olho; por um teste, não."
+
+---
+
+## O visual novo, parte B: a semana e o progresso (01/01/2027)
+
+**De onde veio.** Segunda parte da "Ficha de treino". O Gustavo achou sem graça a semana que só empilhava barras, e aprovou o corpo que enche de cor (`revisoes/visual-novo`).
+
+**O que mudou para quem usa.** A semana é um corpo de frente e de costas: cada série enche o músculo, até a meta. Um toque no dia ou no músculo explica o que foi feito e o que falta. A evolução mostra os últimos treinos em degraus. A aba "Exercícios" reúne os 171, com busca.
+
+![A semana, a evolução e os exercícios no celular](revisoes/visual-novo/feito-parte-b.png)
+
+**Decisões.** Nenhuma conta mudou: é o mesmo número de séries, desenhado. Os números continuam escritos, porque cor sozinha não informa todo mundo.
+
+**Rascunho de post.** "A tela da semana tinha dez barras, e ninguém lê dez barras. Virou um corpo que enche de cor. Em um segundo, dá para ver que faltou ombro."
