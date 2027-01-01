@@ -103,7 +103,7 @@ export function Resultado({ treino }: { treino: { dias: DiaProprio[]; foraDaCont
           {a.tipo === 'por' ? 'Pôr' : `Mais ${series(a.series)} de`} {POR_ID[a.exId]!.nome.toLowerCase()}
         </b>
         <small>
-          {motivo(a, c.antes)} {a.tipo === 'por' ? `${maiuscula(series(a.series))} em ${diaDe(a)}.` : `Em ${diaDe(a)}.`}
+          {motivo(a, c.antes)} {a.tipo === 'por' ? `${maiuscula(series(a.series))} em “${diaDe(a)}”.` : `Em “${diaDe(a)}”.`}
         </small>
       </span>
       <i aria-hidden="true" />

@@ -96,7 +96,6 @@ test('por Ajustes: escolhe da lista, usa como está, e o treino novo do app volt
   await expect(page.getByText('2 vezes por semana')).toBeVisible();
   await page.getByRole('button', { name: 'Está certo' }).click();
   await titulo(page, /^Faltam séries em/);
-  for (const a of await page.getByRole('switch', { checked: true }).all()) await a.click();
   for (let k = await page.getByRole('switch', { checked: true }).count(); k > 0; k--) await page.getByRole('switch', { checked: true }).first().click();
   await page.getByRole('button', { name: 'Usar o meu como está' }).click();
   await expect(page.getByRole('tab')).toHaveCount(2);

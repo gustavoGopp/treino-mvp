@@ -732,6 +732,7 @@ img.icone-eq{display:block;flex:none;object-fit:contain;background:#F6F6F4;borde
    "Superior" em "Supe" ou de esconder um dia fora da tela */
 .abas{display:flex;flex-wrap:wrap;gap:var(--s8)}
 .abas [role="tab"]{flex:1 1 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:var(--h48);padding:var(--s8) var(--s8);border-radius:var(--r16);border:0;background:var(--superficie);line-height:1.1;cursor:pointer;color:var(--texto);white-space:nowrap}
+.abas [role="tab"]{max-width:100%}
 .abas [role="tab"] b{font-size:var(--t-apoio);font-weight:700}
 /* a folha só dos ajustes já tem "Ajustes possíveis" no título: o do bloco fica para o leitor de tela */
 .so-um .ajustes > h2{display:none}
@@ -1378,21 +1379,27 @@ html:has(.semana-noite){background:#0B2F2A}
 .linha-contada b{line-height:1.25}
 .linha-contada small{display:block;color:var(--texto-2);font-size:var(--t-apoio)}
 .linha-contada .miniatura,.qual-deles .miniatura,.ajuste-ligavel .miniatura,.escolher-exercicio .miniatura{flex:none;width:var(--h56);aspect-ratio:1;background:var(--cor)}
-.series-contadas{display:grid;grid-template-columns:auto var(--s32) auto;align-items:center;justify-items:center}
+.series-contadas{display:grid;grid-template-columns:auto var(--s32) auto;align-items:center;justify-items:center;row-gap:var(--s4)}
 .series-contadas > b{font-family:var(--font-d);font-size:1.375rem;font-weight:800}
 .series-contadas > :last-child{grid-column:1/-1}
 .supostas > b{color:var(--atencao)}
-.supostas .link-botao{min-height:var(--h48)}
+.supostas .link-botao{min-height:var(--h48);margin:0}
+.funciona .opcoes{display:flex;flex-wrap:wrap;gap:var(--s8)}
+.funciona .chip{flex:0 0 auto}
 .qual-deles{display:flex;flex-direction:column;gap:var(--s8);padding:var(--s16);border-radius:var(--r24);background:var(--superficie-2)}
 .qual-deles h3{margin:0;font-size:var(--t-corpo)}
 .qual-deles > div{display:grid;grid-template-columns:repeat(auto-fit,minmax(8rem,1fr));gap:var(--s8)}
-.qual-deles button[data-cor]{display:flex;align-items:center;gap:var(--s8);min-height:var(--h64);padding:var(--s4);border:0;border-radius:var(--r16);background:var(--superficie);color:inherit;font:inherit;font-weight:600;line-height:1.2;text-align:left;cursor:pointer}
-.qual-deles .btn.sec{background:var(--superficie)}
+.qual-deles button[data-cor]{display:flex;align-items:center;gap:var(--s8);min-height:var(--h64);padding:var(--s4);border:0;border-radius:var(--r16);background:var(--fundo);color:inherit;font:inherit;font-weight:600;line-height:1.2;text-align:left;cursor:pointer}
+.qual-deles .btn.sec{background:var(--fundo)}
 .escolher-exercicio li > button{width:100%;border:0;background:none;font:inherit;text-align:left;cursor:pointer}
 .hoje-ou-depois{display:grid;grid-template-columns:1fr 1fr;gap:var(--s4);padding:var(--s4);border-radius:var(--r24);background:var(--superficie-2)}
 .hoje-ou-depois button{min-height:var(--h48);padding:0 var(--s4);border:0;border-radius:var(--r16);background:none;color:inherit;font:inherit;font-weight:700;cursor:pointer}
 .hoje-ou-depois button[aria-pressed="true"]{background:var(--texto);color:var(--fundo)}
+/* o texto só do leitor de tela é absoluto: sem isto, ele sairia da faixa que corre de lado e alargaria a página */
+.musculos-do-treino{position:relative;flex:none}
 .corpos{flex:none}
+.musculos-do-treino ~ .pilha{gap:var(--s8)}
+.musculos-do-treino ~ .pilha > :is(h2,p){margin:0}
 .musculos-do-treino .pouco{box-shadow:inset 0 0 0 2px var(--alerta)}
 .musculos-do-treino .chip[aria-pressed="true"],.funciona .chip[aria-pressed="true"]{background:var(--texto);color:var(--fundo)}
 .o-que-diz{margin:0;min-height:3em}
@@ -1413,3 +1420,6 @@ html:has(.semana-noite){background:#0B2F2A}
   .ajuste-ligavel .miniatura{display:none}
 }
 @media (prefers-reduced-motion:reduce){.ajuste-ligavel > i::after{transition:none}}
+/* o corpo fora da tela "Semana" (lá, as cores dele vêm do body) */
+:root{--corpo-pele:var(--superficie-2);--corpo-vazio:var(--linha)}
+:root[data-palco]{--corpo-pele:#2B5B51;--corpo-vazio:#3D7063}

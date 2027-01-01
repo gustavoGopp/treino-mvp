@@ -221,11 +221,10 @@ function Contar({ r, aoMudar, aoEscolher, aoSeguir }: { r: Rascunho; aoMudar: (t
           Escolher da lista
         </button>
       </div>
-      <p role="status" className="ajuda">
-        {falar && !r.texto ? 'Toque no microfone do teclado e fale o treino inteiro.' : ''}
-      </p>
       <div role="status">
-        {sabe ? (
+        {falar && !r.texto ? (
+          <p className="ajuda">Toque no microfone do teclado e fale o treino inteiro.</p>
+        ) : sabe ? (
           <p>
             <b>
               {plural(exercicios.length, 'exercício', 'exercícios')} em {plural(dias.length, 'treino', 'treinos')}
