@@ -873,6 +873,8 @@ body:has(.invertida){background:var(--inv-fundo)}
 .palco-btn .stage{position:absolute;inset:0;aspect-ratio:auto;display:block}
 /* o Boneco fica sobre a cor, com um círculo claro atrás */
 .guia-do-treino .stage{background:radial-gradient(circle closest-side,var(--halo) 96%,transparent 97%) center/contain no-repeat;--stage:var(--halo-solido)}
+/* o desenho é refeito a cada quadro: se a peça embaixo do ponteiro some antes de soltar, o navegador não conta o clique */
+.palco-btn .stage svg{pointer-events:none}
 .palco-btn .stage.esperando{animation:espera 1.2s ease-in-out infinite alternate}
 /* na tela da série o desenho é só o movimento: os nomes e as setas ficam no "Como fazer" */
 .palco-repouso :is(.n-rot-fio,.n-rot-p,.n-rot-t){display:none}
