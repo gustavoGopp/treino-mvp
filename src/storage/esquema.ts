@@ -109,7 +109,7 @@ export const programaSchema = z.object({
   porque: z.array(porque),
   regioesExcluidas: z.array(articulacao),
   /** A margem pessoal de tempo com que o programa foi estimado (versão 8; tempo.calibracao). */
-  margemTempo: z.number().min(-0.1).max(0.5).optional(),
+  margemTempo: z.number().min(-0.4).max(0.5).optional(),
 }) satisfies z.ZodType<Programa, z.ZodTypeDef, unknown>;
 
 const carga = z.discriminatedUnion('tipo', [
@@ -230,7 +230,7 @@ export const estadoSchema = z.object({
     })
     .optional(),
   /** Margem pessoal do tempo estimado (tempo.calibracao), só com o aceite: substitui os 10% de tempo.colchao. */
-  margemTempo: z.number().min(-0.1).max(0.5).optional(),
+  margemTempo: z.number().min(-0.4).max(0.5).optional(),
 });
 
 export type Estado = z.infer<typeof estadoSchema>;

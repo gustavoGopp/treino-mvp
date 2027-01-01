@@ -2918,3 +2918,15 @@ A nota de dor, as quedas do drop set e a marca de "acertando o peso" ficam na s�
 **Decisões.** Nenhuma regra e nenhuma pergunta de saúde mudou.
 
 **Rascunho de post.** "A tela de ajustes escondia as respostas: era preciso abrir cada linha para lembrar o que você tinha escolhido. Agora a resposta é o botão."
+
+## As séries da volta e o tempo do treino (01/01/2027)
+
+**De onde veio.** O Gustavo viu quase tudo com 2 séries, às vezes 1, e fez um treino em menos tempo que o previsto. As séries vinham da volta de pausa, que cortava pela metade cada exercício. O ajuste do tempo parava em 10% para menos (`revisoes/series-e-tempo`).
+
+**O que mudou para quem usa.** Quem já treinava volta de uma pausa com pelo menos 2 séries por exercício. A tela diz que a semana leve é mais curta de propósito e quando ela acaba. O tempo aparece como uma faixa até o app conhecer o ritmo da pessoa, e o ajuste vai até 40% para menos sem acrescentar exercícios.
+
+![A volta leve e o tempo no celular](revisoes/series-e-tempo/feito-celular.png)
+
+**Decisões.** O programa completo não muda. O iniciante também não: quase todo o programa dele é de 2 séries, e a volta deixaria de ser leve. O mínimo de 2 na volta é consenso, sem estudo que o teste.
+
+**Rascunho de post.** "Meu app previa o tempo do treino com um número exato. Comparei a conta com dois estudos: num deu 5 minutos a mais, no outro, 10 a menos. Agora ele mostra uma faixa até aprender o seu ritmo."

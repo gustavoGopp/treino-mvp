@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { POR_ID } from '../../src/domain/biblioteca';
-import { aplicarFase, fasesDeReadaptacao, gerarPrograma, minutos, prescricaoDaSemana, type Programa } from '../../src/domain/gerador';
+import { aplicarFase, fasesDeReadaptacao, gerarPrograma, minutos, prescricaoDaSemana, textoDaFase, type Programa } from '../../src/domain/gerador';
+import type { Nivel } from '../../src/domain/regras';
 import { proximaCarga, type Carga } from '../../src/domain/progressao';
 import {
   cargaDaVolta,
@@ -260,6 +261,39 @@ describe('guia com a prescrição da pessoa (R1)', () => {
     const bruno = programaDe(PERSONAS.bruno);
     expect([1, 2, 3].map((s) => faseDaSemana(bruno, s)?.regraId)).toEqual(['readaptacao.semana1', 'readaptacao.semana2', 'readaptacao.semana3']);
     expect(faseDaSemana(bruno, 1)?.texto).not.toContain('última registrada');
+  });
+});
+
+// 01/01/2027 (aprovado pelo Gustavo): na volta de uma pausa, 2 séries viravam 1 para quem já treinava.
+describe('readaptacao.semana1: pelo menos 2 séries por exercício para quem já treinava', () => {
+  const { bruno } = PERSONAS;
+  const daSemana = (nivel: Nivel, dias: 3 | 5, min: number, semana: number) => {
+    const g = gerarPrograma({ ...bruno.perfil, nivel, diasSemana: dias, minutosSessao: min, semanasParado: 12 }, bruno.inventario);
+    if (g.status !== 'ok') throw new Error('bloqueado');
+    const total = (ds: { exercicios: { series: number }[] }[]) => ds.flatMap((d) => d.exercicios).reduce((t, x) => t + x.series, 0);
+    const leve = prescricaoDaSemana(g.programa, semana);
+    return { menor: Math.min(...leve.flatMap((d) => d.exercicios.map((x) => x.series))), fracao: total(leve) / total(g.programa.dias), cheio: g.programa, leve };
+  };
+  it('intermediário e avançado: nenhum exercício com 1 série, e a semana 1 continua mais leve', () => {
+    for (const nivel of ['intermediario', 'avancado'] as const)
+      for (const dias of [3, 5] as const)
+        for (const min of [45, 60, 90]) {
+          const s1 = daSemana(nivel, dias, min, 1);
+          expect(s1.menor, `${nivel} ${dias}x${min}`).toBe(2);
+          expect(s1.fracao, `${nivel} ${dias}x${min}`).toBeLessThanOrEqual(0.85);
+          s1.leve.forEach((d, i) => d.exercicios.forEach((x, k) => expect(x.series).toBeLessThanOrEqual(s1.cheio.dias[i]!.exercicios[k]!.series + 1)));
+          expect(daSemana(nivel, dias, min, 2).menor).toBe(2);
+        }
+  });
+  it('o iniciante fica como estava: a volta dele continua com cerca de metade das séries', () => {
+    const s1 = daSemana('iniciante', 3, 60, 1);
+    expect(s1.menor).toBe(1);
+    expect(s1.fracao).toBeLessThan(0.67);
+  });
+  it('o texto da fase acompanha o nível', () => {
+    const f = fasesDeReadaptacao()[0]!;
+    expect(textoDaFase(f, 'intermediario')).toMatch(/^Menos séries, com pelo menos 2 por exercício, RIR 3–4/);
+    expect(textoDaFase(f, 'iniciante')).toBe(f.texto);
   });
 });
 

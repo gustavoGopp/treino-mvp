@@ -861,17 +861,19 @@
   },
   {
     "id": "readaptacao.semana1",
-    "regra": "Semana 1 após pausa ≥ 3 semanas (revista no R2: o −15% de 8 a 26 semanas é o meio da faixa de 10–20% aprovada no T5). **Conferência regra por regra de 22/11/2026:** na volta declarada no cadastro, sem histórico, o texto da fase diz \"10–20% abaixo da que você usava antes da pausa\"; os 10% ou 15% valem sobre a última carga do histórico **Desde 31/12/2026 (aprovado pelo Gustavo, `docs/revisoes/seguranca-do-treino`):** quem para com menos sobrando do que o pedido ouve \"Pare antes na próxima\", e não \"Carga certa\"",
+    "regra": "Semana 1 após pausa ≥ 3 semanas (revista no R2: o −15% de 8 a 26 semanas é o meio da faixa de 10–20% aprovada no T5). **Conferência regra por regra de 22/11/2026:** na volta declarada no cadastro, sem histórico, o texto da fase diz \"10–20% abaixo da que você usava antes da pausa\"; os 10% ou 15% valem sobre a última carga do histórico **Desde 31/12/2026 (aprovado pelo Gustavo, `docs/revisoes/seguranca-do-treino`):** quem para com menos sobrando do que o pedido ouve \"Pare antes na próxima\", e não \"Carga certa\" **Desde 01/01/2027 (aprovado pelo Gustavo, `docs/revisoes/series-e-tempo`):** quem já treinava (intermediário e avançado) faz pelo menos 2 séries por exercício; antes, 2 séries viravam 1. Preferir 2 a 1 vem de `krieger2010`; o mínimo na volta de uma pausa não foi testado por nenhum estudo achado. O iniciante fica como estava: com o mínimo, a semana 1 dele subiria a ~85% do programa",
     "valores": {
       "iniciante": "~50–60% das séries; RIR 3–4; carga −10% (pausa de 3 a 8 semanas) ou −15% (8 a 26 semanas) sobre a última carga do exercício no histórico (nas máquinas, a do local de hoje), arredondada para baixo no inventário; na máquina, para baixo de 5 em 5 kg; no peso do corpo e no elástico, um degrau abaixo; no contrapeso, 5 kg de ajuda a mais; sem registro, a calibração na 1ª série, que só desce; pausa dita no cadastro, sem histórico: começar leve; nas semanas 1 e 2, uma série com menos sobrando do que o pedido: a tela pede para parar antes na próxima, a carga fica, e o treino não conta para subir",
-      "intermediario": "~50–60% das séries; RIR 3–4; carga −10% (pausa de 3 a 8 semanas) ou −15% (8 a 26 semanas) sobre a última carga do exercício no histórico (nas máquinas, a do local de hoje), arredondada para baixo no inventário; na máquina, para baixo de 5 em 5 kg; no peso do corpo e no elástico, um degrau abaixo; no contrapeso, 5 kg de ajuda a mais; sem registro, a calibração na 1ª série, que só desce; pausa dita no cadastro, sem histórico: começar leve; nas semanas 1 e 2, uma série com menos sobrando do que o pedido: a tela pede para parar antes na próxima, a carga fica, e o treino não conta para subir",
-      "avancado": "~50–60% das séries; RIR 3–4; carga −10% (pausa de 3 a 8 semanas) ou −15% (8 a 26 semanas) sobre a última carga do exercício no histórico (nas máquinas, a do local de hoje), arredondada para baixo no inventário; na máquina, para baixo de 5 em 5 kg; no peso do corpo e no elástico, um degrau abaixo; no contrapeso, 5 kg de ajuda a mais; sem registro, a calibração na 1ª série, que só desce; pausa dita no cadastro, sem histórico: começar leve; nas semanas 1 e 2, uma série com menos sobrando do que o pedido: a tela pede para parar antes na próxima, a carga fica, e o treino não conta para subir"
+      "intermediario": "~55% das séries, com pelo menos 2 por exercício (em geral, ~60–80% do programa); RIR 3–4; carga −10% (pausa de 3 a 8 semanas) ou −15% (8 a 26 semanas) sobre a última carga do exercício no histórico (nas máquinas, a do local de hoje), arredondada para baixo no inventário; na máquina, para baixo de 5 em 5 kg; no peso do corpo e no elástico, um degrau abaixo; no contrapeso, 5 kg de ajuda a mais; sem registro, a calibração na 1ª série, que só desce; pausa dita no cadastro, sem histórico: começar leve; nas semanas 1 e 2, uma série com menos sobrando do que o pedido: a tela pede para parar antes na próxima, a carga fica, e o treino não conta para subir",
+      "avancado": "~55% das séries, com pelo menos 2 por exercício (em geral, ~60–80% do programa); RIR 3–4; carga −10% (pausa de 3 a 8 semanas) ou −15% (8 a 26 semanas) sobre a última carga do exercício no histórico (nas máquinas, a do local de hoje), arredondada para baixo no inventário; na máquina, para baixo de 5 em 5 kg; no peso do corpo e no elástico, um degrau abaixo; no contrapeso, 5 kg de ajuda a mais; sem registro, a calibração na 1ª série, que só desce; pausa dita no cadastro, sem histórico: começar leve; nas semanas 1 e 2, uma série com menos sobrando do que o pedido: a tela pede para parar antes na próxima, a carga fica, e o treino não conta para subir"
     },
     "selo": "consenso",
     "fontes": [
       "chen2012",
       "damas2016",
-      "bosquet2013"
+      "bosquet2013",
+      "krieger2010",
+      "nosaka2001"
     ]
   },
   {
@@ -879,8 +881,8 @@
     "regra": "Semana 2 após pausa ≥ 3 semanas",
     "valores": {
       "iniciante": "~75% das séries; RIR 2–3",
-      "intermediario": "~75% das séries; RIR 2–3",
-      "avancado": "~75% das séries; RIR 2–3"
+      "intermediario": "~75% das séries, com pelo menos 2 por exercício; RIR 2–3",
+      "avancado": "~75% das séries, com pelo menos 2 por exercício; RIR 2–3"
     },
     "selo": "consenso",
     "fontes": [
@@ -1971,15 +1973,17 @@
   },
   {
     "id": "tempo.calibracao",
-    "regra": "Ajuste pessoal do tempo estimado com o tempo real registrado (pesquisa-v2/05, seção 5; aprovada no T4, entra no R2): medição da própria pessoa, não um estudo **Desde 31/12/2026 (versão 11 dos dados, aprovado pelo Gustavo; `docs/revisoes/nao-tropeca`):** o tempo real acaba na última série feita, e não no toque em \"Terminar\" (um treino esquecido aberto já contou 2.880 minutos); nos treinos de antes, sem a hora das séries, vale o fim anotado",
+    "regra": "Ajuste pessoal do tempo estimado com o tempo real registrado (pesquisa-v2/05, seção 5; aprovada no T4, entra no R2): medição da própria pessoa, não um estudo **Desde 31/12/2026 (versão 11 dos dados, aprovado pelo Gustavo; `docs/revisoes/nao-tropeca`):** o tempo real acaba na última série feita, e não no toque em \"Terminar\" (um treino esquecido aberto já contou 2.880 minutos); nos treinos de antes, sem a hora das séries, vale o fim anotado **Desde 01/01/2027 (aprovado pelo Gustavo, `docs/revisoes/series-e-tempo`):** a margem desce até −40% (antes, −10%, e quem treina 30% mais rápido nunca via o tempo certo); abaixo dos 10% da fila, só os minutos mostrados mudam, e o treino não ganha exercícios; até conhecer o ritmo, a tela mostra uma faixa. A faixa de ±20% é escolha do projeto: a conta deu 45 min onde `schoenfeld2019b` mediu cerca de 40, e 46 onde `mohan2026` mediu 56",
     "valores": {
-      "iniciante": "depois de 3 sessões terminadas com ≥ 80% das séries feitas, a mediana de real ÷ estimado (sem a margem) vira a margem pessoal proposta, de −10% a +50%; só oferece se a diferença for de 5 min ou mais; entra só com o aceite, no lugar dos 10% de `tempo.colchao`",
-      "intermediario": "depois de 3 sessões terminadas com ≥ 80% das séries feitas, a mediana de real ÷ estimado (sem a margem) vira a margem pessoal proposta, de −10% a +50%; só oferece se a diferença for de 5 min ou mais; entra só com o aceite, no lugar dos 10% de `tempo.colchao`",
-      "avancado": "depois de 3 sessões terminadas com ≥ 80% das séries feitas, a mediana de real ÷ estimado (sem a margem) vira a margem pessoal proposta, de −10% a +50%; só oferece se a diferença for de 5 min ou mais; entra só com o aceite, no lugar dos 10% de `tempo.colchao`"
+      "iniciante": "depois de 3 sessões terminadas com ≥ 80% das séries feitas, a mediana de real ÷ estimado (sem a margem) vira a margem pessoal proposta, de −40% a +50%; só oferece se a diferença for de 5 min ou mais; entra só com o aceite, no lugar dos 10% de `tempo.colchao`; abaixo de 10%, os exercícios não mudam; olha os 20 treinos mais recentes; o treino com menos de 40% do tempo estimado não conta; até o aceite, ou 3 treinos sem diferença a ajustar, a tela mostra de −20% a +20%, de 5 em 5 min; com descanso mediano abaixo de 70% do pedido, em 10 descansos ou mais, a proposta diz isso",
+      "intermediario": "depois de 3 sessões terminadas com ≥ 80% das séries feitas, a mediana de real ÷ estimado (sem a margem) vira a margem pessoal proposta, de −40% a +50%; só oferece se a diferença for de 5 min ou mais; entra só com o aceite, no lugar dos 10% de `tempo.colchao`; abaixo de 10%, os exercícios não mudam; olha os 20 treinos mais recentes; o treino com menos de 40% do tempo estimado não conta; até o aceite, ou 3 treinos sem diferença a ajustar, a tela mostra de −20% a +20%, de 5 em 5 min; com descanso mediano abaixo de 70% do pedido, em 10 descansos ou mais, a proposta diz isso",
+      "avancado": "depois de 3 sessões terminadas com ≥ 80% das séries feitas, a mediana de real ÷ estimado (sem a margem) vira a margem pessoal proposta, de −40% a +50%; só oferece se a diferença for de 5 min ou mais; entra só com o aceite, no lugar dos 10% de `tempo.colchao`; abaixo de 10%, os exercícios não mudam; olha os 20 treinos mais recentes; o treino com menos de 40% do tempo estimado não conta; até o aceite, ou 3 treinos sem diferença a ajustar, a tela mostra de −20% a +20%, de 5 em 5 min; com descanso mediano abaixo de 70% do pedido, em 10 descansos ou mais, a proposta diz isso"
     },
     "selo": "consenso",
     "fontes": [
-      "consenso-projeto"
+      "consenso-projeto",
+      "schoenfeld2019b",
+      "mohan2026"
     ]
   },
   {

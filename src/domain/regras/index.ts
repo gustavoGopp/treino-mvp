@@ -111,6 +111,7 @@ export const READAPTACAO = {
   semanasProtocolo: 3,
   semana1: { fatorSeries: 0.55, rir: [3, 4] as [number, number], reducaoCarga: [0.1, 0.2] as [number, number] },
   semana2: { fatorSeries: 0.75, rir: [2, 3] as [number, number] },
+  seriesMin: 2, // nas semanas 1 e 2 da volta, para o intermediário e o avançado (o iniciante pode ficar com 1)
   // readaptacao.durante-uso: cada uma das 2 semanas da volta dura 7 dias e uma vez cada treino, ou 14 dias
   passoDaVolta: { diasMin: 7, diasMax: 14, semanas: 2 },
   // readaptacao.durante-uso: dias sem treinar (do fim da última sessão terminada até hoje) e a carga da volta.

@@ -233,11 +233,11 @@
   },
   "readaptacao.semana1": {
     "titulo": "Semana 1 da volta de pausa",
-    "frase": "Na 1ª semana depois de uma pausa de 3 semanas ou mais: cerca de 50 a 60% das séries, com 3 a 4 repetições de reserva. A carga parte da última do exercício no histórico (nas máquinas, a do local de hoje), 10% menor (pausa de 3 a 8 semanas) ou 15% menor (de 8 a 26 semanas), arredondada para baixo até uma carga que você tem. Na máquina, arredondada para baixo de 5 em 5 kg. No peso do corpo e no elástico: um degrau abaixo. No graviton: 5 kg de ajuda a mais. Sem registro: acerto da carga na 1ª série, em que a carga só desce. Pausa informada no cadastro, sem histórico: comece leve. Se você parar com menos sobrando do que o pedido, a carga fica, e o treino não conta para subir."
+    "frase": "Na 1ª semana depois de uma pausa de 3 semanas ou mais: cerca de 50 a 60% das séries, com 3 a 4 repetições de reserva. Quem já treinava (nível intermediário ou avançado) faz pelo menos 2 séries por exercício, e em geral fica com cerca de 60 a 80%. A carga parte da última do exercício no histórico (nas máquinas, a do local de hoje), 10% menor (pausa de 3 a 8 semanas) ou 15% menor (de 8 a 26 semanas), arredondada para baixo até uma carga que você tem. Na máquina, arredondada para baixo de 5 em 5 kg. No peso do corpo e no elástico: um degrau abaixo. No graviton: 5 kg de ajuda a mais. Sem registro: acerto da carga na 1ª série, em que a carga só desce. Pausa informada no cadastro, sem histórico: comece leve. Se você parar com menos sobrando do que o pedido, a carga fica, e o treino não conta para subir."
   },
   "readaptacao.semana2": {
     "titulo": "Semana 2 da volta de pausa",
-    "frase": "Depois de uma pausa de 3 semanas ou mais, a semana 2 tem cerca de 75% das séries, com 2 a 3 repetições de reserva."
+    "frase": "Depois de uma pausa de 3 semanas ou mais, a semana 2 tem cerca de 75% das séries, com 2 a 3 repetições de reserva. Quem já treinava faz pelo menos 2 séries por exercício."
   },
   "readaptacao.semana3": {
     "titulo": "Semana 3 da volta de pausa",
@@ -529,7 +529,7 @@
   },
   "tempo.calibracao": {
     "titulo": "Ajuste do tempo estimado ao seu ritmo",
-    "frase": "Após 3 treinos terminados com 80% ou mais das séries, o app compara o tempo real (até a última série) com o estimado e, se a diferença for de 5 min ou mais, propõe uma margem pessoal de −10% a +50%. Se você aceitar, substitui os 10% da fila."
+    "frase": "Até conhecer o seu ritmo, o app mostra o tempo como uma faixa (20% para menos e para mais). Após 3 treinos com 80% das séries, se o real diferir 5 min ou mais, propõe uma margem pessoal de −40% a +50%, no lugar dos 10% da fila. Abaixo de 10%, só os minutos mudam, não os exercícios. Treino com menos de 40% do tempo previsto não conta. A proposta avisa se o descanso ficou abaixo de 70% do pedido."
   },
   "tempo.exercicios-por-sessao": {
     "titulo": "Quantos exercícios cabem no treino",

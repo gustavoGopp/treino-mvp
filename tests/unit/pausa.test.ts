@@ -91,7 +91,7 @@ describe('os casos P1 a P9 do T6', () => {
     expect(h2.dias.find((d) => d.id === SUP)!.exercicios[0]!.rir).toEqual([1, 2]);
   });
 
-  it('P3 (critério 6): Bruno, 22 dias → volta gradual com carga −10%: semana 1 com ~55% das séries, RIR 3–4 e 9 kg; semana 2 com ~75% e RIR 2–3; semana 3 normal', () => {
+  it('P3 (critério 6): Bruno, 22 dias → volta gradual com carga −10%: semana 1 com ~55% das séries e pelo menos 2 por exercício, RIR 3–4 e 9 kg; semana 2 com ~75% e RIR 2–3; semana 3 normal', () => {
     const n = ULTIMO + 22;
     const h = hojeDoEstado(e, dia(n))!;
     expect(h.faixa).toBe('volta');
@@ -101,11 +101,11 @@ describe('os casos P1 a P9 do T6', () => {
     const normal = e.programa!.programa.dias.find((d) => d.id === SUP)!.exercicios;
     const sup = h.dias.find((d) => d.id === SUP)!.exercicios;
     sup.forEach((x, i) => {
-      expect(x.series).toBe(Math.max(1, Math.round(normal[i]!.series * 0.55)));
+      expect(x.series).toBe(Math.max(2, Math.round(normal[i]!.series * 0.55)));
       expect(x.rir).toEqual([3, 4]);
     });
     expect(seriesNormais(e, SUP)).toBe(28);
-    expect(totalSeries(e, n, SUP)).toBe(16);
+    expect(totalSeries(e, n, SUP)).toBe(18); // 16 até 01/01/2027, quando 2 séries viravam 1 (readaptacao.semana1)
     const { sug, carga } = cargaDeHoje(e, n, SUP, 'supino-reto');
     expect(carga).toEqual({ tipo: 'kg', kg: 9 });
     expect(sug.motivo).toBe('Última vez: 10 kg. Volta da pausa: 10% mais leve, para o corpo se readaptar sem dor.');
