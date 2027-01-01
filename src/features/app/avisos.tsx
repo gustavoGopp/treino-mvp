@@ -1,9 +1,9 @@
-import { lazy, Suspense, useId, useState } from 'react';
+import { lazy, Suspense, useState, type ComponentType } from 'react';
 import { avisarInstalar, lembrarCopia } from '../../domain/dados';
 import type { Estado } from '../../storage/esquema';
 import { baixarCopia } from './copia';
 import { agoraIso, useApp } from './estado';
-import { gravarLocal, lerLocal, LOCAL } from './local';
+import { lerLocal, LOCAL } from './local';
 
 // Avisos que protegem os dados (R5c): instalar no iPhone (dados.instalar-iphone) e o lembrete de cópia (dados.copia).
 
@@ -32,37 +32,24 @@ export function AvisoSalvar() {
   );
 }
 
+const Instalar = lazy<ComponentType<{ aoEntender: () => void }>>(() =>
+  import('./InstalarIphone').then(
+    (m) => ({ default: m.InstalarIphone }),
+    () => ({ default: () => null }),
+  ),
+);
+
 /** dados.instalar-iphone: no iPhone ou iPad aberto no navegador, os passos para instalar, até a pessoa tocar em "Entendi". */
 export function AvisoInstalar() {
-  const id = useId();
   const [visto, setVisto] = useState(() => !!lerLocal(LOCAL.avisoInstalar));
   const [mostrar] = useState(() =>
     avisarInstalar({ userAgent: navigator.userAgent, maxTouchPoints: navigator.maxTouchPoints ?? 0, instalado: estaInstalado() }),
   );
   if (visto || !mostrar) return null;
   return (
-    <section className="aviso-instalar" aria-labelledby={id}>
-      <h2 id={id} className="secao">
-        Instale o app para não perder seus dados
-      </h2>
-      <p>O Safari apaga os dados de um site que fica 7 dias sem ser aberto.</p>
-      <ol>
-        <li>Toque em Compartilhar (o quadrado com a seta para cima).</li>
-        <li>Toque em “Adicionar à Tela de Início”.</li>
-        <li>Abra o app pelo ícone novo.</li>
-      </ol>
-      <p className="ajuda">Já tem treinos aqui? Exporte uma cópia antes, em “Ajustes”.</p>
-      <button
-        type="button"
-        className="btn sec pequeno"
-        onClick={() => {
-          gravarLocal(LOCAL.avisoInstalar, agoraIso());
-          setVisto(true);
-        }}
-      >
-        Entendi
-      </button>
-    </section>
+    <Suspense fallback={null}>
+      <Instalar aoEntender={() => setVisto(true)} />
+    </Suspense>
   );
 }
 

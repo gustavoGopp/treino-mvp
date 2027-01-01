@@ -133,3 +133,61 @@ export function CuidadosPressao() {
     </section>
   );
 }
+
+/** O tempo real dos treinos (tempo.calibracao): a proposta de ajustar a estimativa. */
+export function TempoProposto({ texto, soOTempo, aceitar, recusar }: { texto: string; soOTempo: boolean; aceitar: () => void; recusar: () => void }) {
+  return (
+    <section className="box volta" aria-labelledby="tempo-real">
+      <h2 id="tempo-real">O tempo dos seus treinos</h2>
+      <p>
+        {texto}
+      </p>
+      <p className="ajuda">
+        {soOTempo
+          ? 'Só o tempo mostrado muda; os exercícios ficam. Para treinar mais, aumente os minutos na rotina.'
+          : 'Com o ajuste, o que cabe nos seus minutos pode mudar; o programa só muda quando você atualizar.'}
+      </p>
+      <div className="opcoes linha">
+        <button
+          type="button"
+          className="btn sec pequeno"
+          onClick={aceitar}
+        >
+          Ajustar
+        </button>
+        <button type="button" className="btn sec pequeno" onClick={recusar}>
+          Não
+        </button>
+      </div>
+    </section>
+  );
+}
+
+/** Os lugares e as trocas do lugar de hoje (local.treino-do-dia), abertos pela linha discreta do cartão. */
+export function OndeHoje({ locais, hoje, escolher, trocas }: { locais: { id: string; nome: string }[]; hoje: string | undefined; escolher: (id: string) => void; trocas: { vaga: string; motivo: string }[] }) {
+  return (
+    <fieldset className="campo">
+      <legend className="sr">Onde vou treinar hoje?</legend>
+      <div className="opcoes">
+        {locais.map((l) => (
+          <button key={l.id} type="button" className="btn sec pequeno" aria-pressed={l.id === hoje} onClick={() => escolher(l.id)}>
+            {l.nome}
+          </button>
+        ))}
+      </div>
+      {trocas.length > 0 && (
+        <>
+          <ul className="trocas-local" aria-label={`Trocas em ${locais.find((l) => l.id === hoje)?.nome}`}>
+            {trocas.map((t) => (
+              <li key={t.vaga}>{t.motivo.charAt(0).toUpperCase() + t.motivo.slice(1)}.</li>
+            ))}
+          </ul>
+          <p className="ajuda">Séries, reserva e descanso continuam os mesmos. Num aparelho novo, a 1ª série acerta a carga.</p>
+        </>
+      )}
+      <Link className="link-sec" to="/locais">
+        Meus locais
+      </Link>
+    </fieldset>
+  );
+}

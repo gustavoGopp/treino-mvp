@@ -32,6 +32,8 @@ const QuadroSemAnimacao = lazy(() => import('./SemAnimacao').then((m) => ({ defa
 const Volta = lazy(() => import('./PartesDoPrograma').then((m) => ({ default: m.Volta })));
 const PelaTriagem = lazy(() => import('./PartesDoPrograma').then((m) => ({ default: m.PelaTriagem })));
 const CuidadosPressao = lazy(() => import('./PartesDoPrograma').then((m) => ({ default: m.CuidadosPressao })));
+const TempoProposto = lazy(() => import('./PartesDoPrograma').then((m) => ({ default: m.TempoProposto })));
+const OndeHoje = lazy(() => import('./PartesDoPrograma').then((m) => ({ default: m.OndeHoje })));
 const Ajustes = lazy(() => import('./PartesDoPrograma').then((m) => ({ default: m.Ajustes })));
 const FolhaDoExercicio = lazy(() => import('./FolhaDoExercicio').then((m) => ({ default: m.FolhaDoExercicio })));
 // A pergunta aparece uma vez na vida, e só a quem já anotou placa: fica fora do pacote inicial.
@@ -262,32 +264,17 @@ export function Programa() {
         id: 'tempo',
         linha: <b>O tempo dos seus treinos</b>,
         bloco: (
-          <section className="box volta" aria-labelledby="tempo-real">
-            <h2 id="tempo-real">O tempo dos seus treinos</h2>
-            <p>
-              {tempoProposto.texto}
-            </p>
-            <p className="ajuda">
-              {tempoProposto.soOTempo || estado.treinoProprio
-                ? 'Só o tempo mostrado muda; os exercícios ficam. Para treinar mais, aumente os minutos na rotina.'
-                : 'Com o ajuste, o que cabe nos seus minutos pode mudar; o programa só muda quando você atualizar.'}
-            </p>
-            <div className="opcoes linha">
-              <button
-                type="button"
-                className="btn sec pequeno"
-                onClick={() => {
-                  atualizar((s) => aceitarMargemTempo(s, tempoProposto.margem, agoraIso()));
-                  setAviso('Estimativa ajustada ao seu tempo real.');
-                }}
-              >
-                Ajustar
-              </button>
-              <button type="button" className="btn sec pequeno" onClick={() => atualizar((s) => recusarMargemTempo(s, agoraIso()))}>
-                Não
-              </button>
-            </div>
-          </section>
+          <Suspense fallback={null}>
+            <TempoProposto
+              texto={tempoProposto.texto}
+              soOTempo={tempoProposto.soOTempo || !!estado.treinoProprio}
+              aceitar={() => {
+                atualizar((s) => aceitarMargemTempo(s, tempoProposto.margem, agoraIso()));
+                setAviso('Estimativa ajustada ao seu tempo real.');
+              }}
+              recusar={() => atualizar((s) => recusarMargemTempo(s, agoraIso()))}
+            />
+          </Suspense>
         ),
       });
     if (opcoes.length > 0 && !estado.ajustes?.recolhido)
@@ -389,29 +376,11 @@ export function Programa() {
                   </span>
                   <Icone nome="chevron-down" />
                 </summary>
-                <fieldset className="campo">
-                  <legend className="sr">Onde vou treinar hoje?</legend>
-                  <div className="opcoes">
-                    {locais.map((l) => (
-                      <button key={l.id} type="button" className="btn sec pequeno" aria-pressed={l.id === localHoje} onClick={() => setLocalHoje(l.id)}>
-                        {l.nome}
-                      </button>
-                    ))}
-                  </div>
-                  {noLocal && !noLocal.noLocalDoPrograma && noLocal.trocas.length > 0 && (
-                    <>
-                      <ul className="trocas-local" aria-label={`Trocas em ${nomeLocal}`}>
-                        {noLocal.trocas.map((t) => (
-                          <li key={t.vaga}>{t.motivo.charAt(0).toUpperCase() + t.motivo.slice(1)}.</li>
-                        ))}
-                      </ul>
-                      <p className="ajuda">Séries, reserva e descanso continuam os mesmos. Num aparelho novo, a 1ª série acerta a carga.</p>
-                    </>
-                  )}
-                  <Link className="link-sec" to="/locais">
-                    Meus locais
-                  </Link>
-                </fieldset>
+                {ondeAberto && (
+                  <Suspense fallback={null}>
+                    <OndeHoje locais={locais} hoje={localHoje} escolher={setLocalHoje} trocas={noLocal && !noLocal.noLocalDoPrograma ? noLocal.trocas : []} />
+                  </Suspense>
+                )}
               </details>
             )}
           </section>
