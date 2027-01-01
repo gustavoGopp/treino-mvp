@@ -3,7 +3,7 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { POR_ID } from '../../domain/biblioteca';
 import { noticiaDoTreino } from '../../domain/acompanhamento/noticia';
 import { compromissoDoTreino, proximaDataSugerida } from '../../domain/acompanhamento/agenda';
-import { cartaoDaSemana, semanasSeguidas, treinoNaSemanaEmPalavras } from '../../domain/acompanhamento/semana';
+import { cartaoDaSemana, semanasSeguidas, treinoNaSemanaEmPalavras } from '../../domain/acompanhamento/resumo-da-semana';
 import { paradaAnterior, proximoDia, resumoSessao, sugestaoDoExercicio, textoCarga } from '../../domain/sessao';
 import { aCarga, metaDoExercicio, paraCarga } from '../../domain/sessao/meta';
 import { localDaSessao, programaDe } from '../../storage/esquema';

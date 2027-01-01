@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { MensagemDeVolta } from '../../domain/acompanhamento/volta';
 import type { DiaPrograma } from '../../domain/gerador';
@@ -9,7 +10,9 @@ import { EFEITO_DA_DOR, NOME_ARTICULACAO } from '../onboarding/articulacoes';
 import { treinoFeito } from '../../domain/sessao';
 import { agoraIso, useApp } from '../app/estado';
 import { Folha } from '../app/Folha';
+import { AvisoSalvar } from '../app/avisos';
 import { Icone } from '../app/icones';
+import { Marcar, Titulo, Topo } from '../app/ui';
 import type { AvisoDaFila } from './Programa';
 
 // Partes da tela do programa que aparecem de vez em quando: só baixam quando são precisas (o limite de peso da 1ª tela).
@@ -234,5 +237,41 @@ export function OndeHoje({ locais, hoje, escolher, trocas }: { locais: { id: str
         Meus locais
       </Link>
     </fieldset>
+  );
+}
+
+/** O programa parado pela triagem, ou sem nenhum exercício possível com a dor de hoje: o motivo e o caminho. */
+export function Pausado({ texto }: { texto: string }) {
+  return (
+    <div className="wrap app">
+      <Topo direita={<Link to="/dados">Ajustes</Link>} />
+      <main className="conteudo">
+        <AvisoSalvar />
+        <Titulo>Programa pausado</Titulo>
+        <div className="warnbox seguranca">
+          <p>{texto}</p>
+        </div>
+        <Link className="btn" to="/comecar/triagem">
+          Rever a triagem
+        </Link>
+      </main>
+    </div>
+  );
+}
+
+/** seguranca.alerta.cardiovascular: o treino só volta com a confirmação da avaliação. */
+export function BloqueioDoAlerta({ aoVoltar }: { aoVoltar: () => void }) {
+  const [avaliado, setAvaliado] = useState(false);
+  return (
+    <section className="caixa-erro pilha" aria-labelledby="bloqueio-alerta">
+      <h2 id="bloqueio-alerta">Treino pausado por segurança</h2>
+      <p>O último treino foi encerrado por um sinal de alerta do coração. Só volte a treinar depois de uma avaliação.</p>
+      <Marcar marcado={avaliado} aoMudar={setAvaliado}>
+        Confirmo que fui avaliado e liberado por um médico
+      </Marcar>
+      <button type="button" className="btn" disabled={!avaliado} onClick={aoVoltar}>
+        Voltar a treinar
+      </button>
+    </section>
   );
 }
