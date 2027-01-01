@@ -8,6 +8,8 @@ export async function mudarDiasEAtualizar(page: Page, dias = '4') {
   await page.goto('/programa');
   await page.getByRole('button', { name: 'Atualizar', exact: true }).click();
   await expect(page.getByText('Programa atualizado com as regras novas.')).toBeVisible();
+  // a frase aparece antes de a gravação terminar; quem grava direto no aparelho logo depois perdia o programa novo
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('treino-mvp:estado-pendente'))).toBeNull();
 }
 
 /** O que está guardado numa chave do aparelho. */
