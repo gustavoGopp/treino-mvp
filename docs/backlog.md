@@ -433,7 +433,6 @@ O que sobrou da reconstrução na direção "Placar" (`devlog.md`, "Frontend nov
 
 **Para conciliar com a `main`**
 - `package.json` ganhou o comando `conferir:tokens`; `vite.config.ts` trocou a cor de fundo do app instalado e incluiu o arquivo de licença dos ícones; `index.html` pré-carrega a letra nova. Os três ficam fora da lista do que a sessão podia alterar e foram mudados no mínimo necessário.
-- `scripts/icones-app.mjs` (fora da lista) continua gerando o ícone índigo; o ícone novo sai de `scripts/design/frontend-novo/icone-app.mjs`. Na junção, vale ficar com um só.
 
 **Estudo dos textos (13/11/2026): etapa 1 aplicada, etapas 2 a 5 abertas**
 - O estudo, as referências e as 10 regras estão em `revisoes/frontend-novo/textos/estudo-dos-textos.md`. A etapa 1 (as 11 telas do exemplo) foi aprovada e aplicada em 13/11/2026: de 6.311 para 5.019 palavras à vista nas 41 telas medidas, de 55 para 30 blocos longos e de 63 para 16 selos à vista.
