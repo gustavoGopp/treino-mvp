@@ -81,15 +81,13 @@ export function Triagem() {
     Object.fromEntries((salva?.dores ?? []).map((d) => [d.articulacao, d.nota])),
   );
   // M6 (pedido 11): quem guardou respostas que pausam o programa volta direto para a tela da pausa, sem refazer as perguntas.
-  const [bloqueio, setBloqueio] = useState<Resposta | null>(() =>
+  const [deAntes] = useState<Resposta | null>(() =>
     salva && avaliarTriagem(salva).bloqueado ? { respostas: salva.respostas, dores: salva.dores ?? [], ...(salva.pressao ? { pressao: salva.pressao } : {}) } : null,
   );
-  const [revisando, setRevisando] = useState(!bloqueio);
+  const [revisando, setRevisando] = useState(!deAntes);
   const [liberado, setLiberado] = useState(false);
   const [guardado, setGuardado] = useState(false);
   const [completas, setCompletas] = useState(false);
-  // A tela dos cuidados, antes de seguir (seguranca.triagem.pressao).
-  const [cuidados, setCuidados] = useState<Resposta | null>(null);
 
   const osteo = marcadas.includes('osteoarticular');
   const regioes = ARTICULACOES.filter((a) => a in dores);
@@ -98,7 +96,39 @@ export function Triagem() {
   const comRemedio = marcadas.includes('medicamento');
   const faltaPressao = comPressao && (pressao.controlada === undefined || pressao.restricao === undefined);
   const faltaRemedio = comPressao && comRemedio && pressao.soRemedioDaPressao === undefined;
-  const marcar = (id: PerguntaId, v: boolean) => setMarcadas((m) => (v ? [...m, id] : m.filter((x) => x !== id)));
+
+  /** As marcadas são "sim", as outras "não". Nada enquanto falta responder alguma coisa. */
+  const montar = (): Resposta | null => {
+    if (!marcadas.length || (osteo && (!regioes.length || semNota.length)) || faltaPressao || faltaRemedio) return null;
+    const p: Pressao | undefined = comPressao
+      ? { controlada: pressao.controlada!, restricao: pressao.restricao!, ...(comRemedio ? { soRemedioDaPressao: pressao.soRemedioDaPressao! } : {}) }
+      : undefined;
+    return {
+      respostas: Object.fromEntries(RESPOSTA_IDS.map((id) => [id, marcadas.includes(id)])) as Respostas,
+      dores: osteo ? regioes.map((a) => ({ articulacao: a, nota: dores[a]! })) : [],
+      ...(p ? { pressao: p } : {}),
+    };
+  };
+  // A pausa e os cuidados saem sempre do que está marcado agora, nunca de uma cópia: pelo "voltar" e "avançar" do celular, a
+  // pessoa mudava uma resposta e chegava de novo à tela de antes, que liberava pelas respostas antigas (01/01/2027).
+  const agora = montar();
+  const conta = agora && avaliarTriagem(agora);
+  const bloqueio = !revisando ? deAntes : conta?.bloqueado ? agora : null;
+  const cuidados = !conta?.bloqueado && conta?.cuidadosPressao ? agora : null;
+  /** Mudar qualquer resposta desfaz a liberação marcada para as respostas de antes. */
+  const mudou = () => {
+    setRevisando(true);
+    setLiberado(false);
+    setGuardado(false);
+  };
+  const marcar = (id: PerguntaId, v: boolean) => {
+    mudou();
+    setMarcadas((m) => (v ? [...m, id] : m.filter((x) => x !== id)));
+  };
+  const responderPressao = (r: Partial<Pressao>) => {
+    mudou();
+    setPressao((x) => ({ ...x, ...r }));
+  };
 
   const nenhuma = () => {
     const respostas = respostasNenhuma();
@@ -113,31 +143,20 @@ export function Triagem() {
     else concluir();
   };
 
-  /** As marcadas são "sim", as outras "não"; o resto (bloqueio, liberação, dor, pressão) segue as regras. */
+  /** O resto (bloqueio, liberação, dor, pressão) segue as regras. */
   const concluir = () => {
-    const respostas = Object.fromEntries(RESPOSTA_IDS.map((id) => [id, marcadas.includes(id)])) as Respostas;
-    const ds: DorRegiao[] = osteo ? regioes.map((a) => ({ articulacao: a, nota: dores[a]! })) : [];
-    const p: Pressao | undefined = comPressao
-      ? { controlada: pressao.controlada!, restricao: pressao.restricao!, ...(comRemedio ? { soRemedioDaPressao: pressao.soRemedioDaPressao! } : {}) }
-      : undefined;
-    const resposta: Resposta = { respostas, dores: ds, ...(p ? { pressao: p } : {}) };
-    const r = avaliarTriagem(resposta);
-    if (r.bloqueado) {
-      setBloqueio(resposta);
-      setLiberado(false);
-      setGuardado(false);
+    if (!agora || !conta) return;
+    if (conta.bloqueado) {
+      mudou();
       // Ao refazer a triagem com um programa já montado, as respostas antigas (sem "sim") continuavam salvas, e bastava
       // sair desta tela para o programa seguir como se nada tivesse mudado. As novas ficam salvas, sem a liberação, e o
       // programa aparece pausado até a pessoa confirmar. No 1º cadastro nada é salvo, como antes.
-      atualizar((s) => (s.triagem ? { ...s, triagem: paraGuardar(resposta) } : s));
+      atualizar((s) => (s.triagem ? { ...s, triagem: paraGuardar(agora) } : s));
       return abrir('pausa');
     }
     // Liberado com cuidados: a pessoa lê os cuidados antes de seguir; as respostas só são guardadas no "Entendi".
-    if (r.cuidadosPressao) {
-      setCuidados(resposta);
-      return abrir('cuidados');
-    }
-    atualizar((s) => ({ ...s, triagem: paraGuardar(resposta) }));
+    if (conta.cuidadosPressao) return abrir('cuidados');
+    atualizar((s) => ({ ...s, triagem: paraGuardar(agora) }));
     navigate('/comecar/nivel');
   };
 
@@ -235,9 +254,14 @@ export function Triagem() {
   if (tela === 'corpo')
     return (
       <Etapa id="triagem" tela={tela} n={1} titulo="Quais regiões?" voltar={() => abrir('')} depois={DEPOIS}>
-        <RegioesDoCorpo dores={dores} aoMudar={setDores} />
-        <p className="ajuda">Dor forte, que piora ou que dura mais de 1 a 2 semanas pede avaliação profissional.</p>
-        <Continuar desligado={!regioes.length || !!semNota.length} aoTocar={() => seguir('corpo')} />
+        <RegioesDoCorpo
+          dores={dores}
+          aoMudar={(d) => {
+            mudou();
+            setDores(d);
+          }}
+          aoSeguir={() => seguir('corpo')}
+        />
       </Etapa>
     );
 
@@ -249,20 +273,20 @@ export function Triagem() {
           ajuda={SEGUIMENTO_PRESSAO.controladaAjuda}
           opcoes={SIM_NAO_NAO_SEI}
           valor={pressao.controlada}
-          aoEscolher={(v) => setPressao((x) => ({ ...x, controlada: v }))}
+          aoEscolher={(v) => responderPressao({ controlada: v })}
         />
         <Pergunta
           texto={SEGUIMENTO_PRESSAO.restricao}
           opcoes={SIM_NAO}
           valor={simNao(pressao.restricao)}
-          aoEscolher={(v) => setPressao((x) => ({ ...x, restricao: v === 'sim' }))}
+          aoEscolher={(v) => responderPressao({ restricao: v === 'sim' })}
         />
         {comRemedio && (
           <Pergunta
             texto={SEGUIMENTO_PRESSAO.remedio}
             opcoes={SIM_NAO}
             valor={simNao(pressao.soRemedioDaPressao)}
-            aoEscolher={(v) => setPressao((x) => ({ ...x, soRemedioDaPressao: v === 'sim' }))}
+            aoEscolher={(v) => responderPressao({ soRemedioDaPressao: v === 'sim' })}
           />
         )}
         <Continuar desligado={faltaPressao || faltaRemedio} aoTocar={() => seguir('pressao')} />

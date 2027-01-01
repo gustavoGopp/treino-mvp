@@ -494,7 +494,7 @@ footer ul{margin:0;padding-left:var(--s24);font-size:var(--t-apoio);display:flex
 .palco .ajuda{color:var(--texto-2);font-size:1rem}
 .palco .acao-fixa{margin-top:auto}
 /* sem barra embaixo, a última resposta não encosta na beira da tela */
-.palco-tela:not(:has(> .acao-fixa,> form .acao-fixa)){padding-bottom:max(var(--s16),env(safe-area-inset-bottom,0px))}
+.palco-tela:not(:has(> .acao-fixa,> form .acao-fixa,> .abertura-tela)){padding-bottom:max(var(--s16),env(safe-area-inset-bottom,0px))}
 /* a tela entra por baixo e só aceita toque depois de assentar: o 2º toque de um toque duplo cairia na resposta seguinte */
 .palco-tela{animation:palco-entra .45s cubic-bezier(.2,.9,.3,1),palco-espera .5s}
 @keyframes palco-entra{from{opacity:0;transform:translateY(16px)}}
@@ -519,6 +519,10 @@ footer ul{margin:0;padding-left:var(--s24);font-size:var(--t-apoio);display:flex
 .heroi canvas{position:absolute;inset:0;width:100%;height:100%;animation:acende 1.5s .1s both}
 @keyframes acende{0%{filter:brightness(0)}28%{filter:brightness(.12)}34%{filter:brightness(.7)}40%{filter:brightness(.2)}60%,100%{filter:none}}
 .abertura-alto{display:flex;justify-content:space-between;margin-bottom:auto;padding-top:max(var(--s8),env(safe-area-inset-top,0px))}
+.abertura-tela{display:flex;flex-direction:column;gap:inherit;min-height:100dvh}
+.abertura:has(.aviso-instalar) .abertura-tela{min-height:calc(100dvh - var(--h64) - var(--s24))}
+.abertura .aviso-instalar{margin-bottom:var(--s24);border-bottom:0}
+.abertura-alto > a{margin-left:auto}
 .abertura-alto > *{display:inline-flex;align-items:center;justify-content:center;min-width:var(--h48);min-height:var(--h48);padding:0;border:0;background:none;color:inherit;font-weight:700;text-decoration:none;cursor:pointer}
 .abertura-alto .icone{width:var(--s16);height:var(--s16)}
 .abertura .titulo{font-size:clamp(1.875rem,13.4vw,3.625rem);line-height:.92;letter-spacing:-.04em;font-weight:900}

@@ -137,11 +137,20 @@ test('boas-vindas com movimento reduzido: a pessoa aparece parada', async ({ pag
   const quadro = await cenaPintada(page);
   await page.evaluate(() => new Promise((ok) => setTimeout(ok, 700)));
   expect(await cenaPintada(page)).toBe(quadro);
+  await expect(page.getByRole('button', { name: /o movimento$/ })).toHaveCount(0);
 });
 
 test('boas-vindas sem as imagens: a tela segue inteira e o "Começar" funciona', async ({ page }) => {
-  await page.route('**/abertura/*.webp', (r) => r.abort());
+  let pedidos = 0;
+  await page.route('**/abertura/hero.webp', (r) => {
+    pedidos++;
+    return r.abort();
+  });
   await page.goto('/');
+  await expect.poll(() => pedidos).toBeGreaterThan(0);
+  // a que não baixou não é pedida de novo a cada quadro
+  await page.evaluate(() => new Promise((ok) => setTimeout(ok, 1000)));
+  expect(pedidos).toBeLessThanOrEqual(2);
   await page.getByRole('button', { name: 'Começar', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Alguma destas vale para você?' })).toBeVisible();
 });
@@ -190,6 +199,12 @@ test.describe('iPhone no Safari, sem instalar', () => {
     await expect(aviso).toBeVisible();
     await expect(aviso).toContainText('Adicionar à Tela de Início');
     await conferir(page);
+    // ele vem depois da 1ª tela, sem cobrir a pessoa: o "Começar" à vista, e o começo do aviso também
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(page.getByRole('button', { name: 'Começar', exact: true })).toBeInViewport({ ratio: 1 });
+    await expect(aviso).toBeInViewport();
+    const [acaba, comeca] = [(await page.locator('.termos-linha').boundingBox())!, (await aviso.boundingBox())!];
+    expect(comeca.y).toBeGreaterThanOrEqual(acaba.y + acaba.height - 1);
     await aviso.getByRole('button', { name: 'Entendi' }).click();
     await expect(aviso).toBeHidden();
     await page.reload();

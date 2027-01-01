@@ -249,9 +249,14 @@ test('"sim" só no osteoarticular pede as regiões e a dor de hoje, e o aviso di
       await p.getByRole('button', { name: 'Ombro' }).click();
       await p.getByRole('button', { name: 'Voltar ao corpo' }).click();
       await expect(continuar).toBeDisabled();
-      // uma região a mais, tirada, não fica
+      // uma região a mais, tirada, não fica; e uma aberta sem nota segura o "Continuar" mesmo com outra já respondida
       await p.getByRole('button', { name: 'Joelho' }).click();
       await p.getByRole('group', { name: /E hoje, dói no joelho/ }).getByRole('button', { name: '4', exact: true }).click();
+      await expect(continuar).toBeEnabled();
+      await p.getByRole('button', { name: 'Punho' }).click();
+      await expect(continuar).toBeDisabled();
+      await p.getByRole('button', { name: 'Voltar ao corpo' }).click();
+      await expect(continuar).toBeEnabled();
       await p.getByRole('button', { name: 'Joelho, dor 4' }).click();
       await p.getByRole('button', { name: 'Tirar esta região' }).click();
       await expect(continuar).toBeDisabled();
@@ -726,4 +731,45 @@ test('cadastro: o "voltar" do celular volta uma pergunta, com a resposta guardad
   await expect(page.getByRole('button', { name: 'Pernas', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Continuar' }).click();
   await expect(page.getByRole('heading', { name: 'Onde você treina?' })).toBeVisible();
+});
+
+// 01/01/2027 (revisão do começo novo): a tela dos cuidados guardava uma cópia das respostas, e o "voltar" do celular a reabria.
+test('saúde: mudar uma resposta e voltar pelo celular não libera pelas respostas de antes', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Começar', exact: true }).click();
+  await triagem(page, { simEm: ['Pressão alta'] });
+  const controlada = page.getByRole('group', { name: 'A sua pressão está controlada?' });
+  await controlada.getByRole('button', { name: 'Sim', exact: true }).click();
+  await page.getByRole('group', { name: /limitar exercício/ }).getByRole('button', { name: 'Não', exact: true }).click();
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await expect(page.getByRole('heading', { name: 'Pode seguir, com estes cuidados' })).toBeVisible();
+  await page.getByRole('button', { name: 'Voltar' }).click();
+  await controlada.getByRole('button', { name: 'Não', exact: true }).click();
+  await page.goBack(); // a tela dos cuidados, no histórico: as respostas de agora pausam, e ela não abre mais
+  await expect(page.getByRole('heading', { name: 'Alguma destas vale para você?' })).toBeVisible();
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await expect(page.getByRole('heading', { name: 'Vamos pausar o programa automático' })).toBeVisible();
+  // a liberação marcada vale só para as respostas que estavam na tela
+  await page.getByLabel('Confirmo que fui avaliado e liberado').check();
+  await page.getByRole('button', { name: 'Revisar respostas' }).click();
+  await page.getByRole('checkbox', { name: 'Dor no peito' }).check();
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Vamos pausar o programa automático' })).toBeVisible();
+  await expect(page.getByText('Você sente dor no peito em repouso')).toBeVisible();
+  await expect(page.getByLabel('Confirmo que fui avaliado e liberado')).not.toBeChecked();
+});
+
+test('"Seu treino está pronto" diz o que foi montado, e não o que foi pedido', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Começar', exact: true }).click();
+  await triagemNenhuma(page);
+  await experiencia(page);
+  await rotina(page, '3', '90', ['Costas']);
+  await page.getByRole('button', { name: 'Corpo livre' }).click();
+  await page.getByRole('button', { name: 'Gerar meu programa' }).click();
+  await expect(page.getByRole('heading', { name: 'Seu treino está pronto' })).toBeVisible();
+  // sem nada para puxar, não há exercício de costas, e o treino é mais curto que os 90 minutos pedidos
+  await expect(page.locator('.frase')).toHaveText(/^3 treinos por semana, de \d+ a \d+ min cada\.$/);
+  await expect(page.locator('.frase')).not.toContainText('90');
 });

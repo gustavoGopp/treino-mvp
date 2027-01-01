@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ARTICULACOES, type Articulacao } from '../../domain/biblioteca';
 import { efeitoDaDor } from '../../domain/triagem';
 import { arquivo } from './Cena';
+import { Continuar } from './Etapa';
 import { EFEITO_DA_DOR, NOME_ARTICULACAO } from './articulacoes';
 
 // "Quais regiões?" (seguranca.triagem.osteoarticular): o corpo com as 7 articulações. Tocar numa aproxima o corpo e pede a
@@ -21,7 +22,7 @@ const ZOOM = 1.9;
 
 type Dores = Partial<Record<Articulacao, number | undefined>>;
 
-export function RegioesDoCorpo({ dores, aoMudar }: { dores: Dores; aoMudar: (d: Dores) => void }) {
+export function RegioesDoCorpo({ dores, aoMudar, aoSeguir }: { dores: Dores; aoMudar: (d: Dores) => void; aoSeguir: () => void }) {
   const [aberta, setAberta] = useState<Articulacao | undefined>();
   const volta = useRef<ReturnType<typeof setTimeout>>(undefined);
   const painel = useRef<HTMLDivElement>(null);
@@ -52,6 +53,8 @@ export function RegioesDoCorpo({ dores, aoMudar }: { dores: Dores; aoMudar: (d: 
   };
 
   const marcadas = ARTICULACOES.filter((a) => a in dores);
+  // uma região aberta e sem nota não some calada: ou ganha a nota, ou a pessoa volta ao corpo
+  const falta = !marcadas.length || marcadas.some((a) => dores[a] === undefined) || (!!aberta && dores[aberta] === undefined);
   const p = aberta && LUGAR[aberta];
   return (
     <>
@@ -120,6 +123,8 @@ export function RegioesDoCorpo({ dores, aoMudar }: { dores: Dores; aoMudar: (d: 
           </div>
         )}
       </div>
+      <p className="ajuda">Dor forte, que piora ou que dura mais de 1 a 2 semanas pede avaliação profissional.</p>
+      <Continuar desligado={falta} aoTocar={aoSeguir} />
     </>
   );
 }

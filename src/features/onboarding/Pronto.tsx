@@ -1,5 +1,7 @@
 import { Link, Navigate } from 'react-router-dom';
+import { GRUPOS } from '../../domain/gerador';
 import { NOME_GRUPO } from '../../domain/gerador/opcoes';
+import { tempoPorExtenso } from '../../domain/acompanhamento/tempo';
 import { inventarioPrincipal, programaDe } from '../../storage/esquema';
 import { useApp } from '../app/estado';
 import { Titulo } from '../app/ui';
@@ -16,7 +18,9 @@ export function Pronto() {
   // possível, ela diz o motivo
   if (!programa?.dias.length || estado.sessaoAtual) return <Navigate to="/programa" replace />;
   const dias = programa.dias.length;
-  const foco = (estado.rotina?.prioridades ?? []).map((g) => NOME_GRUPO[g]);
+  // o que saiu do gerador, e não o que foi pedido: sem equipamento para um grupo, ele não aparece; e o tempo é o do treino mais longo
+  const foco = (estado.rotina?.prioridades ?? []).filter((g) => GRUPOS[g].some((m) => (programa.volumeSemanal[m] ?? 0) > 0)).map((g) => NOME_GRUPO[g]);
+  const tempo = tempoPorExtenso(Math.max(...programa.dias.map((d) => d.minutosEstimados)), false);
   const emLista = foco.length > 1 ? `${foco.slice(0, -1).join(', ')} e ${foco.at(-1)}` : foco[0];
   return (
     <div className="wrap app palco pronto">
@@ -26,7 +30,7 @@ export function Pronto() {
           <Cena nome={cenaDoLugar(inventarioPrincipal(estado))} />
         </div>
         <p className="frase">
-          {dias} {dias === 1 ? 'treino' : 'treinos'} por semana, {estado.rotina!.minutosSessao} minutos cada{emLista ? `, com prioridade em ${emLista}` : ''}.
+          {dias} {dias === 1 ? 'treino' : 'treinos'} por semana, {tempo} cada{emLista ? `, com prioridade em ${emLista}` : ''}.
         </p>
         <div className="acao-fixa">
           <Link className="btn" to="/programa">

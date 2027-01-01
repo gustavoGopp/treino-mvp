@@ -18,7 +18,7 @@ O Gustavo pediu para refazer por completo o início, as boas-vindas e a triagem,
 | Tempo de treino | três perguntas que apareciam na mesma tela | uma por tela; o toque já leva à seguinte |
 | Dias, minutos, prioridade | uma tela comprida | uma por tela: uma pessoa a mais por dia, um anel que enche, o corpo que acende |
 | Lugar | desenhos pequenos | a pessoa no aparelho daquele lugar |
-| Fim | corpo e lista dos dias | a tela inteira verde e uma frase: dias, minutos e prioridade |
+| Fim | corpo e lista dos dias | a tela inteira verde e uma frase: dias, tempo e prioridade do que foi montado |
 
 Nenhuma regra de treino, pergunta de saúde, bloqueio ou formato de dado guardado mudou. Nenhum pacote novo.
 
@@ -48,3 +48,14 @@ A mesma pessoa e os mesmos movimentos dos exercícios do app (`docs/animacao-3d.
 - Os caminhos do cadastro nos testes de tela seguem as telas novas. O texto que saiu da abertura é conferido nos termos e em "Entenda o treino".
 - O limite de peso da abertura desceu de 243 para 175 kB (medido: 168), porque ela não baixa mais o motor do Boneco.
 - Dois testes de `seguranca.spec.ts` falhavam às vezes, por pressa do próprio teste: um lia a lista do treino ainda fechando; outro voltava antes de o guia abrir. Agora esperam a folha sair da tela (24 de 24, com 4 em paralelo).
+
+## Revisão por quem não escreveu o código (01/01/2027)
+
+Seis achados, todos corrigidos, cada um com teste:
+
+1. **Saúde.** A tela dos cuidados da pressão (e a da pausa) guardava uma cópia das respostas. Mudando uma resposta e usando o "voltar" do celular, a pessoa chegava de novo a ela e era liberada pelas respostas antigas. Agora as duas saem sempre do que está marcado na hora, e mudar uma resposta desmarca a liberação.
+2. **Saúde.** Uma região aberta e sem nota sumia calada se outra já tivesse nota. Agora o "Continuar" espera a nota ou o "Voltar ao corpo".
+3. Uma imagem que não baixasse era pedida de novo a cada quadro. Agora, uma vez a cada 10 segundos.
+4. No iPhone, o aviso de instalar ficava por cima da pessoa. Agora vem depois da primeira tela, com o começo à vista.
+5. "Seu treino está pronto" repetia o que foi pedido, mesmo quando o programa saía mais curto ou sem o grupo escolhido. Agora diz o que foi montado, com a mesma faixa de tempo da tela seguinte.
+6. Com "reduzir movimento" ligado, o botão de pausa da abertura não fazia nada. Agora ele não aparece.

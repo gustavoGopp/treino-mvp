@@ -6,7 +6,7 @@ import { ana, marcarItem, verOTreino } from './jornada';
 test('o fim do cadastro diz o que foi montado, e leva ao treino de hoje', async ({ page }) => {
   await ana(page);
   await page.goto('/pronto');
-  await expect(page.getByText('3 treinos por semana, 45 minutos cada, com prioridade em pernas e glúteos.')).toBeVisible();
+  await expect(page.getByText(/^3 treinos por semana, de \d+ a \d+ min cada, com prioridade em pernas e glúteos\.$/)).toBeVisible();
   await verOTreino(page);
 });
 

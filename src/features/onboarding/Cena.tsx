@@ -20,9 +20,15 @@ type Imagem = NomeCena | 'elenco' | 'liso-f' | 'liso-t' | 'claro-f' | 'claro-t';
 
 export const arquivo = (nome: string) => `/abertura/${nome}.webp`;
 const guardadas: Partial<Record<Imagem, HTMLImageElement>> = {};
+const ESPERA = 10_000;
 function imagem(nome: Imagem) {
-  const img = (guardadas[nome] ??= Object.assign(new Image(), { src: arquivo(nome) }));
-  if (img.complete && !img.naturalWidth) delete guardadas[nome]; // não baixou: tenta de novo na próxima
+  let img = guardadas[nome];
+  if (!img) {
+    img = guardadas[nome] = new Image();
+    // não baixou: tenta de novo daqui a 10 s, e não a cada quadro
+    img.onerror = () => setTimeout(() => delete guardadas[nome], ESPERA);
+    img.src = arquivo(nome);
+  }
   return img;
 }
 /** A imagem pronta para desenhar, ou nada enquanto ela não chega. */

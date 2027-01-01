@@ -17,7 +17,7 @@ const Cena = lazy(() => import('./Cena').then((m) => ({ default: m.Cena })));
 export function BoasVindas() {
   const { estado, carregado, erroCarga, atualizar } = useApp();
   const navigate = useNavigate();
-  const [parada, setParada] = useState(semMovimento);
+  const [parada, setParada] = useState(false);
   // quem acabou de apagar tudo em "Ajustes" chega aqui: a tela diz que apagou (pacote D2, 22/11/2026)
   const apagou = !!(useLocation().state as { apagou?: boolean } | null)?.apagou;
   const jaTem = !!estado.programa && !primeiroPassoPendente(estado);
@@ -43,34 +43,40 @@ export function BoasVindas() {
         </Suspense>
       </div>
       <main className="conteudo palco-tela">
-        <div className="abertura-alto">
-          <button type="button" aria-label={parada ? 'Continuar o movimento' : 'Parar o movimento'} onClick={() => setParada((p) => !p)}>
-            <Icone nome={parada ? 'play' : 'pause'} />
-          </button>
-          <Link to="/dados">Ajustes</Link>
-        </div>
-        {erroCarga && (
-          <div className="caixa-erro" role="alert">
-            {erroCarga} Em <Link to="/dados">Ajustes</Link> você pode importar um backup.
+        {/* a 1ª tela inteira; o aviso do iPhone vem depois dela, fora do desenho, com o começo dele à vista */}
+        <div className="abertura-tela">
+          <div className="abertura-alto">
+            {/* com "reduzir movimento" no celular, a pessoa já está parada */}
+            {!semMovimento() && (
+              <button type="button" aria-label={parada ? 'Continuar o movimento' : 'Parar o movimento'} onClick={() => setParada((p) => !p)}>
+                <Icone nome={parada ? 'play' : 'pause'} />
+              </button>
+            )}
+            <Link to="/dados">Ajustes</Link>
           </div>
-        )}
-        <AvisoSalvar />
-        {apagou && (
-          <p className="status" role="status">
-            Dados apagados deste aparelho.
-          </p>
-        )}
-        <AvisoInstalar />
-        <Titulo>Treine onde estiver, com o que tiver</Titulo>
-        {/* a única ação da tela fica presa embaixo, à vista em qualquer altura de celular; o aceite vem logo abaixo dela */}
-        <div className="acao-fixa acao-boas">
-          <button type="button" className="btn" onClick={comecar}>
-            Começar
-          </button>
-          <p className="ajuda termos-linha">
-            Ao começar, você concorda com os <Link to="/termos">termos de uso e o aviso de privacidade</Link>.
-          </p>
+          {erroCarga && (
+            <div className="caixa-erro" role="alert">
+              {erroCarga} Em <Link to="/dados">Ajustes</Link> você pode importar um backup.
+            </div>
+          )}
+          <AvisoSalvar />
+          {apagou && (
+            <p className="status" role="status">
+              Dados apagados deste aparelho.
+            </p>
+          )}
+          <Titulo>Treine onde estiver, com o que tiver</Titulo>
+          {/* a única ação da tela fica presa embaixo, à vista em qualquer altura de celular; o aceite vem logo abaixo dela */}
+          <div className="acao-fixa acao-boas">
+            <button type="button" className="btn" onClick={comecar}>
+              Começar
+            </button>
+            <p className="ajuda termos-linha">
+              Ao começar, você concorda com os <Link to="/termos">termos de uso e o aviso de privacidade</Link>.
+            </p>
+          </div>
         </div>
+        <AvisoInstalar />
       </main>
     </div>
   );
