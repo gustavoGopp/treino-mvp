@@ -7,8 +7,7 @@ import { ana, escolherPeso, seguirDoDescanso, terminarTreino } from './jornada';
 test('o "sim" da triagem refeita fica guardado mesmo se a página recarrega no mesmo instante do toque', async ({ page }) => {
   await ana(page);
   await page.goto('/comecar/triagem');
-  await page.getByRole('button', { name: 'Sim, alguma (ou não tenho certeza)' }).click();
-  await page.locator('label.opcao', { hasText: 'coração' }).first().getByRole('checkbox').check();
+  await page.getByRole('checkbox', { name: /coração/ }).check();
   // desde o lote M6 não há a folha de confirmação: o toque que conclui a triagem é o "Continuar"
   const confirma = page.getByRole('button', { name: 'Continuar' });
   await expect(confirma).toBeVisible();

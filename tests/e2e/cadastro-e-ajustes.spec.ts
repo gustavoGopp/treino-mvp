@@ -3,11 +3,10 @@ import { ana, marcarItem, verOTreino } from './jornada';
 
 // Visual novo, parte C (01/01/2027): o cadastro, "Ajustes" em blocos e "O que evitar" desenhado.
 
-test('o fim do cadastro mostra o corpo e os dias, e leva ao treino de hoje', async ({ page }) => {
+test('o fim do cadastro diz o que foi montado, e leva ao treino de hoje', async ({ page }) => {
   await ana(page);
   await page.goto('/pronto');
-  await expect(page.getByText('3 treinos por semana')).toBeVisible();
-  await expect(page.locator('.pronto li')).toHaveCount(3);
+  await expect(page.getByText('3 treinos por semana, 45 minutos cada, com prioridade em pernas e glúteos.')).toBeVisible();
   await verOTreino(page);
 });
 

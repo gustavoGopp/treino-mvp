@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
-import { abrirExercicio, abrirLista, abrirTrocar, ana, detalhesDo, entenda, folhaPronta, escolherPeso, listaDoTreino, pesoSeFaltar, seguirDoDescanso, marcarItem, minutosPorTreino, terminarTreino, triagem, triagemNenhuma, verAvisos, verOTreino } from '../../tests/e2e/jornada';
+import { abrirExercicio, abrirLista, abrirTrocar, ana, detalhesDo, entenda, folhaPronta, escolherPeso, listaDoTreino, pesoSeFaltar, seguirDoDescanso, marcarItem, noTempoDeTreino, regioes, terminarTreino, triagem, triagemNenhuma, verAvisos, verOTreino } from '../../tests/e2e/jornada';
 import { comHistorico, estadoDaPersona, estadoGuardado, Roteiro, semear, type Fluxo, type SessaoSemeada } from './colher';
 
 // Inventário dos textos do app (16/11/2026): percorre o app inteiro e grava todo texto que cada tela, folha, bloco que
@@ -30,8 +30,6 @@ const nomeDeArquivo = (s: string) =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
-/** Envia o formulário da tela sem o botão (que só aparece com as respostas dadas): é como as mensagens de "falta" são vistas. */
-const forcarEnvio = (page: Page) => page.locator('main form').evaluate((f: HTMLFormElement) => f.requestSubmit());
 // Sessão de textos (16/11/2026, decisão do Gustavo): o selo de evidência e o "por quê?" saíram das telas e moram em
 // "Entenda o treino" (Ajustes). Os passos que abriam uma folha de selo ou de "por quê?" numa tela só rodam se o alvo
 // ainda existir nela; as telas que mudaram de lugar guardam o nome de antes, para a comparação com a medida de 16/11.
@@ -65,70 +63,33 @@ roteiro('cadastro-ana', 10, 'cadastro', 'ana', async (r, page) => {
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Começar', exact: true })).toBeVisible();
   await r.foto('boas-vindas', { titulo: 'Boas-vindas', comoChegar: 'Abrir o app pela 1ª vez.' });
-  await r.folha('boas-vindas-folha-o-que-o-app-nao-faz', () => page.getByRole('button', { name: 'o que o app não faz' }).click(), {
-    titulo: 'Folha "O que o app não faz"',
-    comoChegar: 'Boas-vindas → toque em "o que o app não faz".',
-  });
-  await r.passo('boas-vindas, a privacidade', async () => {
-    await page.getByRole('button', { name: /Seus dados ficam só neste celular/ }).click();
-    await folhaPronta(page);
-    await r.foto('boas-vindas-folha-seus-dados', { titulo: 'Folha "Seus dados ficam no aparelho"', comoChegar: 'Boas-vindas → toque em "Seus dados ficam só neste celular. Sem login."', tipo: 'folha' });
-    await folhaDoSelo(r, 'boas-vindas-folha-selo-da-foto', page.getByRole('dialog').getByRole('button', { name: 'ver de onde vem' }), {
-      titulo: 'Folha "De onde vem isto" (o selo "fonte" do texto da foto)',
-      comoChegar: 'Boas-vindas → "Seus dados ficam só neste celular" → toque no selo "fonte".',
-    });
-    await r.fecharFolha();
-  });
-
   // ---- saúde ----
   await page.getByRole('button', { name: 'Começar', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Alguma destas vale para você?' })).toBeVisible();
-  await r.foto('saude', { titulo: 'Saúde: a pergunta geral, com as 9 condições', comoChegar: 'Boas-vindas → "Começar".' });
+  await r.foto('saude', { titulo: 'Saúde: a pergunta, com as 10 condições', comoChegar: 'Boas-vindas → "Começar".' });
   await folhaSeHouver(r, 'saude-folha-por-que-perguntamos', page.getByRole('button', { name: 'por que perguntamos' }), {
     titulo: 'Folha "Por que esta pergunta"',
     comoChegar: 'Saúde → toque em "por que perguntamos".',
   });
   await r.folha('saude-folha-perguntas-completas', () => page.getByRole('button', { name: 'Ver as perguntas completas' }).click(), {
-    titulo: 'Folha "As 9 perguntas completas"',
+    titulo: 'Folha "As 10 perguntas completas"',
     comoChegar: 'Saúde → toque em "Ver as perguntas completas".',
   });
-  await r.passo('saúde, quais valem', async () => {
-    await page.getByRole('button', { name: 'Sim, alguma (ou não tenho certeza)' }).click();
-    await expect(page.getByRole('heading', { name: 'Quais valem para você?' })).toBeVisible();
-    await r.foto('saude-quais-valem', { titulo: 'Saúde: quais valem (as 9 perguntas para marcar)', comoChegar: 'Saúde → "Sim, alguma (ou não tenho certeza)".' });
+  // 01/01/2027: a saúde numa tela só; as regiões e a pressão têm a tela delas
+  await r.passo('saúde, com condições', async () => {
+    await triagem(page, { simEm: ['osso, articulação', 'Pressão alta', 'Dor no peito'] });
+    await expect(page.getByRole('heading', { name: 'Quais regiões?' })).toBeVisible();
+    await r.foto('saude-regioes', { titulo: 'Saúde: as regiões do corpo', comoChegar: 'Saúde → marcar "Problema em osso, articulação, músculo ou tendão" → "Continuar".' });
+    await page.getByRole('button', { name: 'Joelho' }).click();
+    await r.foto('saude-regioes-nota', { titulo: 'Saúde: a nota da dor de hoje numa região', comoChegar: 'Quais regiões? → "Joelho".' });
+    await page.getByRole('button', { name: 'Voltar ao corpo' }).click();
+    await regioes(page, { Ombro: 7, Joelho: 4, Punho: 1 });
+    await expect(page.getByRole('heading', { name: 'Sobre a pressão' })).toBeVisible();
+    for (const nome of [/está controlada/, /limitar exercício/]) await grupo(page, nome).getByRole('button', { name: 'Não sei' }).click();
+    await r.foto('saude-pressao', { titulo: 'Saúde: as perguntas sobre a pressão', comoChegar: 'Saúde → marcar "Pressão alta" → "Continuar".' });
     await page.getByRole('button', { name: 'Continuar' }).click();
-    await expect(page.getByRole('alert')).toBeVisible();
-    await r.foto('saude-quais-valem-erro-nenhuma-marcada', { titulo: 'Saúde: quais valem, sem nenhuma marcada', comoChegar: 'Quais valem → "Continuar" sem marcar nada.', tipo: 'erro' });
-    // a pergunta dos ossos e articulações abre as regiões e a nota de dor de hoje
-    await page.locator('label.opcao', { hasText: 'osso, articulação' }).first().getByRole('checkbox').check();
-    await page.getByRole('button', { name: 'Continuar' }).click();
-    await expect(page.getByText('Marque pelo menos uma região com problema.')).toBeVisible();
-    await r.foto('saude-quais-valem-regioes-erro-sem-regiao', { titulo: 'Saúde: quais valem, com "Quais regiões?" e nenhuma região marcada', comoChegar: 'Quais valem → marcar "Problema em osso, articulação, músculo ou tendão" → "Continuar".', tipo: 'erro' });
-    const regioes = grupo(page, 'Quais regiões?');
-    await regioes.getByLabel('Ombro').check();
-    await regioes.getByLabel('Joelho').check();
-    await regioes.getByLabel('Punho').check();
-    await page.getByRole('button', { name: 'Continuar' }).click();
-    await expect(page.getByText('Dê a nota da dor de hoje em cada região marcada.')).toBeVisible();
-    await r.foto('saude-quais-valem-regioes-erro-sem-notas', { titulo: 'Saúde: 3 regiões marcadas, sem as notas de dor', comoChegar: 'Quais regiões? → marcar Ombro, Joelho e Punho → "Continuar" sem dar as notas.', tipo: 'erro' });
-    await grupo(page, /E hoje, dói no ombro/).getByLabel('7', { exact: true }).check();
-    await grupo(page, /E hoje, dói no punho/).getByLabel('1', { exact: true }).check();
-    await page.getByRole('button', { name: 'Continuar' }).click();
-    await expect(page.getByText('Dê a nota da dor de hoje na região marcada.')).toBeVisible();
-    await r.foto('saude-quais-valem-regioes-erro-sem-uma-nota', { titulo: 'Saúde: 3 regiões marcadas, faltando 1 nota de dor', comoChegar: 'Quais regiões? → dar a nota do ombro (7) e do punho (1), sem a do joelho → "Continuar".', tipo: 'erro' });
-    await grupo(page, /E hoje, dói no joelho/).getByLabel('4', { exact: true }).check();
-    await page.getByRole('button', { name: 'Continuar' }).click();
-    await folhaPronta(page);
-    await r.foto('saude-folha-confirmar-nao-marcadas', { titulo: 'Folha "Nenhuma destas vale para você?" (8 não marcadas)', comoChegar: 'Quais valem → só "osso, articulação" marcada, com regiões e notas → "Continuar".', tipo: 'folha' });
-    await page.getByRole('button', { name: 'Voltar e marcar' }).click();
-    // 8 marcadas: a confirmação fala de uma só
-    for (const p of ['coração', 'Dor no peito', 'tontura', 'Outra doença crônica', 'Remédio', 'acompanhamento', 'Gravidez']) await page.locator('label.opcao', { hasText: p }).first().getByRole('checkbox').check();
-    await page.getByRole('button', { name: 'Continuar' }).click();
-    await folhaPronta(page);
-    await r.foto('saude-folha-confirmar-nao-marcada-uma', { titulo: 'Folha "Nenhuma destas vale para você?" (1 não marcada)', comoChegar: 'Quais valem → marcar 8 das 9 → "Continuar".', tipo: 'folha' });
-    await page.getByRole('button', { name: 'Isso, nenhuma destas' }).click();
     await expect(page.getByRole('heading', { name: 'Vamos pausar o programa automático' })).toBeVisible();
-    await r.foto('saude-pausa', { titulo: 'Saúde: "Vamos pausar o programa automático" (8 respostas "sim")', comoChegar: 'Quais valem → 8 marcadas → confirmar as não marcadas.', tipo: 'aviso' });
+    await r.foto('saude-pausa', { titulo: 'Saúde: "Vamos pausar o programa automático"', comoChegar: 'Saúde → marcar "Dor no peito" → "Continuar".', tipo: 'aviso' });
     await folhaDoSelo(r, 'saude-pausa-folha-selo', page.locator('main button.selo').first(), { titulo: 'Folha "De onde vem isto" (o selo da pausa da triagem)', comoChegar: 'Vamos pausar → toque no selo.' });
     await page.getByLabel('Confirmo que fui avaliado e liberado').check();
     await r.foto('saude-pausa-liberacao-marcada', { titulo: 'Saúde: a pausa, com a liberação marcada', comoChegar: 'Vamos pausar → marcar "Confirmo que fui avaliado e liberado…".', tipo: 'aviso' });
@@ -137,87 +98,61 @@ roteiro('cadastro-ana', 10, 'cadastro', 'ana', async (r, page) => {
   await page.goto('/comecar/triagem');
   await triagemNenhuma(page);
 
-  // ---- experiência ----
-  await expect(page.getByRole('heading', { name: 'Experiência', exact: true })).toBeVisible();
-  await r.foto('experiencia-vazia', { titulo: 'Experiência: a 1ª pergunta, sem resposta', comoChegar: 'Saúde → "Não, nenhuma".', tipo: 'estado vazio' });
-  await r.passo('experiência, envio sem resposta', async () => {
-    await forcarEnvio(page);
-    await expect(page.getByRole('alert')).toBeVisible();
-    await r.foto('experiencia-erro-sem-resposta', {
-      titulo: 'Experiência: as mensagens de "falta" sem nenhuma resposta',
-      comoChegar: 'Só forçando o envio do formulário: sem as 3 respostas, o botão "Continuar" não aparece, e por toque estas mensagens não são vistas.',
-      tipo: 'erro',
-    });
-    await page.reload();
-    await expect(page.getByRole('heading', { name: 'Experiência', exact: true })).toBeVisible();
-  });
-  const nivel = async (tempo: string, pausa: RegExp, tecnica: RegExp | string) => {
-    await grupo(page, /sem parar/).getByLabel(tempo).check();
-    await grupo(page, /treinando agora/).getByLabel(pausa).check();
-    await grupo(page, /confiança na técnica/).getByLabel(tecnica).check();
+  // ---- tempo de treino (uma pergunta por tela) ----
+  await noTempoDeTreino(page);
+  await r.foto('tempo-de-treino', { titulo: 'Há quanto tempo você treina', comoChegar: 'Saúde → "Não, nenhuma".' });
+  const nivel = async (tempo: string, parou: RegExp, tecnica: string) => {
+    await page.goto('/comecar/nivel');
+    await page.getByRole('button', { name: tempo }).click();
+    await page.getByRole('button', { name: parou }).click();
+    await page.getByRole('button', { name: tecnica, exact: true }).click();
+    await expect(page.getByRole('heading', { name: /^Seu nível:/ })).toBeVisible();
   };
-  await r.passo('experiência, uma pergunta por vez', async () => {
-    await grupo(page, /sem parar/).getByLabel('Mais de 2 anos').check();
-    await r.foto('experiencia-2a-pergunta', { titulo: 'Experiência: a 2ª pergunta aparece ("Você está treinando agora?")', comoChegar: 'Experiência → responder a 1ª pergunta.' });
-    await grupo(page, /treinando agora/).getByLabel(/^Estou treinando/).check();
-    await r.foto('experiencia-3a-pergunta', { titulo: 'Experiência: a 3ª pergunta aparece (confiança na técnica)', comoChegar: 'Experiência → responder a 2ª pergunta.' });
-    await grupo(page, /confiança na técnica/).getByLabel(/^Sim/).check();
-    await expect(page.getByRole('heading', { name: 'Seu nível: Avançado' })).toBeVisible();
-    await r.foto('experiencia-nivel-avancado', { titulo: 'Experiência respondida: "Seu nível: Avançado", com "Quer começar num nível mais leve?"', comoChegar: 'Experiência → "Mais de 2 anos", "Estou treinando", "Sim".' });
-    await nivel('De 6 meses a 2 anos', /^Estou treinando/, /^Sim/);
-    await expect(page.getByRole('heading', { name: 'Seu nível: Intermediário' })).toBeVisible();
-    await r.foto('experiencia-nivel-intermediario', { titulo: 'Experiência respondida: "Seu nível: Intermediário"', comoChegar: 'Experiência → "De 6 meses a 2 anos", "Estou treinando", "Sim".' });
-    await nivel('Mais de 2 anos', /^Parei há mais de 6 meses/, /^Sim/);
-    await expect(page.getByRole('heading', { name: 'Seu nível: Iniciante' })).toBeVisible();
-    await r.foto('experiencia-nivel-iniciante-pela-pausa', { titulo: 'Experiência respondida: iniciante por mais de 6 meses parado', comoChegar: 'Experiência → "Mais de 2 anos", "Parei há mais de 6 meses", "Sim".' });
+  await r.passo('tempo de treino, as outras perguntas e os níveis', async () => {
+    await page.getByRole('button', { name: 'Mais de 2 anos' }).click();
+    await expect(page.getByRole('heading', { name: /treinando agora/ })).toBeVisible();
+    await r.foto('tempo-treinando-agora', { titulo: 'Você está treinando agora?', comoChegar: 'Há quanto tempo → "Mais de 2 anos".' });
+    await page.getByRole('button', { name: /^Estou treinando/ }).click();
+    await expect(page.getByRole('heading', { name: /confiança na técnica/ })).toBeVisible();
+    await r.foto('tempo-tecnica', { titulo: 'Tem confiança na técnica?', comoChegar: 'Treinando agora → "Estou treinando".' });
+    await nivel('Mais de 2 anos', /^Estou treinando/, 'Sim');
+    await r.foto('nivel-avancado', { titulo: '"Seu nível: Avançado"', comoChegar: '"Mais de 2 anos", "Estou treinando", "Sim".' });
+    await nivel('De 6 meses a 2 anos', /^Estou treinando/, 'Sim');
+    await r.foto('nivel-intermediario', { titulo: '"Seu nível: Intermediário"', comoChegar: '"De 6 meses a 2 anos", "Estou treinando", "Sim".' });
+    await nivel('Mais de 2 anos', /^Parei há mais de 6 meses/, 'Sim');
+    await r.foto('nivel-iniciante-pela-pausa', { titulo: 'Iniciante por mais de 6 meses parado', comoChegar: '"Mais de 2 anos", "Parei há mais de 6 meses", "Sim".' });
     await nivel('Mais de 2 anos', /^Estou treinando/, 'Mais ou menos');
-    await r.foto('experiencia-nivel-iniciante-pela-tecnica', { titulo: 'Experiência respondida: iniciante por falta de confiança na técnica', comoChegar: 'Experiência → "Mais de 2 anos", "Estou treinando", "Mais ou menos".' });
+    await r.foto('nivel-iniciante-pela-tecnica', { titulo: 'Iniciante por falta de confiança na técnica', comoChegar: '"Mais de 2 anos", "Estou treinando", "Mais ou menos".' });
   });
-  await nivel('Menos de 6 meses', /^Estou treinando/, /^Sim/);
-  await expect(page.getByRole('heading', { name: 'Seu nível: Iniciante' })).toBeVisible();
-  await r.foto('experiencia-respondida', { titulo: 'Experiência respondida (a Ana: "Seu nível: Iniciante")', comoChegar: 'Experiência → "Menos de 6 meses", "Estou treinando", "Sim".' });
-  // sessão de textos (16/11/2026): o motivo do nível e a regra dele ficam atrás do "por quê?" (antes: o selo ao lado do motivo)
-  await folhaSeHouver(r, 'experiencia-folha-selo-do-nivel', page.locator('main .resultado').getByRole('button', { name: 'por quê?' }), { titulo: 'Folha "Como o nível é definido" (por quê?)', comoChegar: 'Experiência respondida → "por quê?" ao lado de "Seu nível".' });
+  await nivel('Menos de 6 meses', /^Estou treinando/, 'Sim');
+  await r.foto('nivel-iniciante', { titulo: '"Seu nível: Iniciante" (a Ana)', comoChegar: '"Menos de 6 meses", "Estou treinando", "Sim".' });
   await page.getByRole('button', { name: 'Continuar' }).click();
 
-  // ---- rotina ----
-  await expect(page.getByRole('heading', { name: 'Rotina', exact: true })).toBeVisible();
-  await r.foto('rotina-vazia', { titulo: 'Rotina: a 1ª pergunta, sem resposta', comoChegar: 'Experiência → "Continuar".', tipo: 'estado vazio' });
-  await folhaSeHouver(r, 'rotina-folha-por-que-dias', grupo(page, /Quantos dias/).getByRole('button', { name: 'por quê?' }), { titulo: 'Folha "Quantos dias" (por quê?)', comoChegar: 'Rotina → "por quê?" em "Quantos dias por semana você pode treinar?".' });
-  await r.passo('rotina, envio sem resposta', async () => {
-    await forcarEnvio(page);
-    await expect(page.getByRole('alert')).toBeVisible();
-    await r.foto('rotina-erro-sem-resposta', {
-      titulo: 'Rotina: as mensagens de "falta" sem nenhuma resposta',
-      comoChegar: 'Só forçando o envio do formulário: sem os dias e os minutos, o botão "Continuar" não aparece, e por toque estas mensagens não são vistas.',
-      tipo: 'erro',
-    });
-    await page.reload();
-    await expect(page.getByRole('heading', { name: 'Rotina', exact: true })).toBeVisible();
+  // ---- rotina (uma pergunta por tela) ----
+  await expect(page.getByRole('heading', { name: /Quantos dias/ })).toBeVisible();
+  await r.foto('dias', { titulo: 'Quantos dias por semana', comoChegar: 'Seu nível → "Continuar".', tipo: 'estado vazio' });
+  await page.getByRole('button', { name: '3 dias' }).click();
+  await expect(page.getByRole('heading', { name: /Quantos minutos/ })).toBeVisible();
+  await r.passo('minutos, outro valor', async () => {
+    await page.getByRole('button', { name: 'Outro' }).click();
+    await r.foto('minutos-outro', { titulo: 'Quantos minutos, em "Outro"', comoChegar: 'Quantos dias → "3 dias" → "Outro".' });
   });
-  await grupo(page, /Quantos dias/).getByLabel('3 dias').check();
-  await r.foto('rotina-2a-pergunta', { titulo: 'Rotina: a 2ª pergunta aparece ("Quantos minutos por treino?")', comoChegar: 'Rotina → "3 dias".' });
-  await r.passo('rotina, outro valor de minutos', async () => {
-    await minutosPorTreino(page, '');
-    await r.foto('rotina-minutos-outro', { titulo: 'Rotina: minutos em "Outro", com o campo vazio', comoChegar: 'Rotina → "3 dias" → "Outro".' });
-    await page.getByRole('button', { name: 'Continuar' }).click();
-    await expect(page.getByRole('alert')).toBeVisible();
-    await r.foto('rotina-minutos-outro-erro', { titulo: 'Rotina: "Outro" sem número válido', comoChegar: 'Rotina → "Outro" → "Continuar" com o campo vazio.', tipo: 'erro' });
+  await page.getByRole('button', { name: '45 min' }).click();
+  await r.foto('minutos-respondido', { titulo: 'Quantos minutos, com a resposta', comoChegar: 'Quantos dias → "3 dias" → "45 min".' });
+  await expect(page.getByRole('heading', { name: 'Priorizar algum grupo?' })).toBeVisible();
+  await r.passo('prioridade, as notas', async () => {
+    const tocar = async (...nomes: string[]) => {
+      for (const g of nomes) await page.getByRole('button', { name: g, exact: true }).click();
+    };
+    await tocar('Peito', 'Costas', 'Ombros');
+    await r.foto('prioridade-3-grupos', { titulo: 'Prioridade: 3 grupos (a nota "Com mais de 2 grupos…")', comoChegar: 'Priorizar → Peito, Costas e Ombros.', tipo: 'aviso' });
+    await tocar('Costas', 'Ombros', 'Braços');
+    await r.foto('prioridade-bracos', { titulo: 'Prioridade: Peito e Braços (a nota "Braços conta como 2")', comoChegar: 'Priorizar → Peito e Braços.', tipo: 'aviso' });
+    await tocar('Peito', 'Braços');
   });
-  await minutosPorTreino(page, '45');
-  await r.foto('rotina-3a-pergunta', { titulo: 'Rotina: a 3ª pergunta aparece (grupos a priorizar)', comoChegar: 'Rotina → "3 dias" → "45 min".' });
-  await folhaSeHouver(r, 'rotina-folha-por-que-grupos', page.locator('fieldset', { hasText: 'Priorizar algum grupo' }).getByRole('button', { name: 'por quê?' }), { titulo: 'Folha "Grupos prioritários" (por quê?)', comoChegar: 'Rotina → "por quê?" em "Priorizar algum grupo?".' });
-  await r.passo('rotina, as notas do foco', async () => {
-    for (const g of ['Peito', 'Costas', 'Ombros']) await page.getByLabel(g, { exact: true }).check();
-    await r.foto('rotina-foco-3-grupos', { titulo: 'Rotina: 3 grupos marcados (a nota "Com mais de 2 grupos…")', comoChegar: 'Rotina → marcar Peito, Costas e Ombros.', tipo: 'aviso' });
-    for (const g of ['Costas', 'Ombros']) await page.getByLabel(g, { exact: true }).uncheck();
-    await page.getByLabel('Braços', { exact: true }).check();
-    await r.foto('rotina-foco-bracos', { titulo: 'Rotina: Peito e Braços marcados (a nota "Braços conta como 2")', comoChegar: 'Rotina → marcar Peito e Braços.', tipo: 'aviso' });
-    for (const g of ['Peito', 'Braços']) await page.getByLabel(g, { exact: true }).uncheck();
-  });
-  await page.getByLabel('Pernas', { exact: true }).check();
-  await page.getByLabel('Glúteos', { exact: true }).check();
-  await r.foto('rotina-respondida', { titulo: 'Rotina respondida (a Ana: 3 dias, 45 min, Pernas e Glúteos)', comoChegar: 'Rotina → "3 dias", "45 min", Pernas e Glúteos.' });
+  await page.getByRole('button', { name: 'Pernas', exact: true }).click();
+  await page.getByRole('button', { name: 'Glúteos', exact: true }).click();
+  await r.foto('prioridade-respondida', { titulo: 'Prioridade respondida (a Ana: Pernas e Glúteos)', comoChegar: 'Priorizar → Pernas e Glúteos.' });
   await page.getByRole('button', { name: 'Continuar' }).click();
 
   // ---- equipamento ----
@@ -499,14 +434,7 @@ roteiro('inicio-ana-saude', 30, 'inicio', 'ana + saúde', async (r, page) => {
   await ana(page, {
     passarTriagem: async (p) => {
       await triagem(p, { simEm: ['osso, articulação'] });
-      const regioes = grupo(p, 'Quais regiões?');
-      for (const x of ['Ombro', 'Joelho', 'Punho']) await regioes.getByLabel(x).check();
-      await grupo(p, /E hoje, dói no ombro/).getByLabel('7', { exact: true }).check();
-      await grupo(p, /E hoje, dói no joelho/).getByLabel('4', { exact: true }).check();
-      await grupo(p, /E hoje, dói no punho/).getByLabel('1', { exact: true }).check();
-      await p.getByRole('button', { name: 'Continuar' }).click();
-      await folhaPronta(p);
-      await p.getByRole('dialog').getByRole('button', { name: 'Isso, nenhuma destas' }).click();
+      await regioes(p, { Ombro: 7, Joelho: 4, Punho: 1 });
     },
   });
   await r.foto('inicio-ana-saude', { titulo: 'Início da Ana com dor no ombro (7), no joelho (4) e no punho (1): o aviso "Pela triagem"', comoChegar: 'Cadastro com "sim" só em osso e articulação, 3 regiões e as notas de hoje → "Gerar meu programa".' });
@@ -524,12 +452,10 @@ roteiro('inicio-ana-saude', 30, 'inicio', 'ana + saúde', async (r, page) => {
   });
   await r.passo('refazer a triagem com resposta que pausa', async () => {
     await page.goto('/comecar/triagem');
-    await expect(page.getByRole('heading', { name: 'Quais valem para você?' })).toBeVisible();
-    await r.foto('refazer-a-triagem-com-sim', { titulo: 'Refazer a triagem (quem tinha um "sim": abre em "Quais valem", com as marcas, as regiões e as notas)', comoChegar: 'Ajustes → "Refazer a triagem".', fluxo: 'dados-e-locais' });
-    await page.locator('label.opcao', { hasText: 'coração' }).first().getByRole('checkbox').check();
-    await page.getByRole('button', { name: 'Continuar' }).click();
-    await folhaPronta(page);
-    await page.getByRole('dialog').getByRole('button', { name: 'Isso, nenhuma destas' }).click();
+    await expect(page.getByRole('heading', { name: 'Alguma destas vale para você?' })).toBeVisible();
+    await r.foto('refazer-a-triagem-com-sim', { titulo: 'Refazer a triagem, com a marca de antes', comoChegar: 'Ajustes → "Refazer as perguntas de saúde".', fluxo: 'dados-e-locais' });
+    await triagem(page, { simEm: ['coração'] });
+    await page.getByRole('button', { name: 'Continuar' }).click(); // as regiões, já respondidas
     await expect(page.getByRole('heading', { name: 'Vamos pausar o programa automático' })).toBeVisible();
     await r.foto('refazer-a-triagem-pausa', { titulo: 'Refazer a triagem: "Vamos pausar o programa automático" (com o programa já feito)', comoChegar: 'Refazer a triagem → marcar "coração" → "Continuar" → confirmar.', fluxo: 'dados-e-locais', tipo: 'aviso' });
     await page.goto('/programa');
@@ -1257,7 +1183,7 @@ roteiro('volta-e-semana-leve', 30, 'fim-e-semana', 'ana', async (r, page) => {
     await r.foto('inicio-volta-200-dias-agora-nao', { titulo: 'Início na volta de 200 dias, depois de "Agora não"', comoChegar: 'Início na volta de 200 dias → "Agora não".', tipo: 'aviso' });
     await comTreinos(page, [{ dia: 0, quando: em('04-17') }, { dia: 1, quando: em('04-18') }, { dia: 2, quando: em('04-19') }]);
     await page.getByRole('button', { name: 'Refazer o nível' }).click();
-    await expect(page.getByRole('heading', { name: 'Experiência', exact: true })).toBeVisible();
+    await noTempoDeTreino(page);
     await r.foto('refazer-o-nivel', { titulo: 'Experiência aberta por "Refazer o nível" (a pausa e o nível vêm sem resposta)', comoChegar: 'Início na volta de 200 dias → "Refazer o nível".', fluxo: 'dados-e-locais' });
   });
   const pesados: SessaoSemeada[] = [{ dia: 2, quando: em('10-20') }, { dia: 1, quando: em('10-27') }, { dia: 0, quando: em('11-02'), hojeFoi: 'pesado' }, { dia: 1, quando: em('11-03'), hojeFoi: 'pesado' }];
@@ -1516,7 +1442,7 @@ roteiro('dados-edicao', 20, 'dados-e-locais', 'ana', async (r, page) => {
   });
   await r.passo('as telas do cadastro com o programa feito', async () => {
     await page.goto('/comecar/nivel');
-    await expect(page.getByRole('heading', { name: 'Experiência', exact: true })).toBeVisible();
+    await noTempoDeTreino(page);
     await r.foto('experiencia-com-o-programa-feito', { titulo: 'Experiência de quem já tem programa (as respostas guardadas e "Meu programa" no alto)', comoChegar: 'Refazer a triagem → "Não, nenhuma".' });
     await page.goto('/comecar/inventario');
     await expect(page.getByRole('heading', { name: 'Onde você treina?' })).toBeVisible();

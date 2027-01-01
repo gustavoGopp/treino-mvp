@@ -9,7 +9,7 @@ import { DOR, r } from '../regras';
 
 /**
  * As 10 perguntas (desde o lote M6, 22/11/2026: coração e pressão alta são duas; seguranca.triagem.pressao). `curta` é o texto da pergunta geral da triagem (lote 3 do redesign; seguranca.triagem.nenhuma): a
- * condição em poucas palavras, sem mudar o conteúdo; a pergunta inteira fica a um toque e reaparece na tela do "sim".
+ * condição em poucas palavras, sem mudar o conteúdo; a pergunta inteira fica a um toque ("Ver as perguntas completas").
  */
 export const PERGUNTAS = [
   { id: 'coracao', curta: 'Problema no coração', texto: 'Algum médico já disse que você tem problema no coração?' },

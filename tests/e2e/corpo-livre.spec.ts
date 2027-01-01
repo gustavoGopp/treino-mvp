@@ -1,25 +1,16 @@
-import { expect, test, type Page } from './base';
-import { marcarItem, minutosPorTreino, seguirDoDescanso, sobreOPrograma, triagemNenhuma, verOTreino } from './jornada';
+import { expect, test } from './base';
+import { marcarItem, experiencia, rotina, seguirDoDescanso, sobreOPrograma, triagemNenhuma, verOTreino } from './jornada';
 
 // Sessão de equipamento mínimo: o caminho de quem não tem nada, do cadastro ao 1º treino. Persona fictícia Elisa
 // (tests/personas): iniciante, 3 dias de 30 min, sem prioridade, "Corpo livre" (nenhum equipamento).
-const grupo = (page: Page, nome: string | RegExp) => page.getByRole('group', { name: nome });
 
 test('Corpo livre: sem nada marcado, o programa sai só com o peso do corpo, diz o que falta sem sugerir compra e o 1º treino registra por degrau', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Começar', exact: true }).click();
   await triagemNenhuma(page);
 
-  await expect(page.getByRole('heading', { name: 'Experiência', exact: true })).toBeVisible();
-  await grupo(page, /sem parar/).getByLabel('Menos de 6 meses').check();
-  await grupo(page, /treinando agora/).getByLabel(/^Estou treinando/).check();
-  await grupo(page, /confiança na técnica/).getByLabel(/^Sim/).check();
-  await page.getByRole('button', { name: 'Continuar' }).click();
-
-  await expect(page.getByRole('heading', { name: 'Rotina', exact: true })).toBeVisible();
-  await grupo(page, /Quantos dias/).getByLabel('3 dias').check();
-  await minutosPorTreino(page, '30');
-  await page.getByRole('button', { name: 'Continuar' }).click();
+  await experiencia(page);
+  await rotina(page, '3', '30', []);
 
   // O 4º atalho: a escolha explícita de treinar sem equipamento (equipamento.atalhos). Nada vem pré-marcado.
   await expect(page.getByRole('heading', { name: 'Onde você treina?' })).toBeVisible();

@@ -18,26 +18,29 @@ for (const [id, nome] of Object.entries(ATALHOS)) {
     window.__toques = 0;
     addEventListener('pointerdown', () => window.__toques++, true);
   });
-  const grupo = (n) => page.getByRole('group', { name: n });
   await page.goto('/');
   await page.getByRole('button', { name: 'Começar', exact: true }).waitFor();
   if (id === 'academia') await page.screenshot({ path: `${pasta}/abertura.png` });
   await page.getByRole('button', { name: 'Começar', exact: true }).click();
   await page.getByRole('button', { name: 'Não, nenhuma' }).click();
-  if (nunca) await grupo(/sem parar|Há quanto tempo/).getByLabel('Nunca treinei').check();
+  // uma pergunta por tela; dias e minutos seguem sozinhos depois do toque
+  const toque = (nome) => page.getByRole('button', { name: nome, exact: typeof nome === 'string' }).click();
+  if (nunca) await toque('Nunca treinei');
   else {
-    await grupo(/sem parar/).getByLabel('Menos de 6 meses').check();
-    await grupo(/treinando agora/).getByLabel(/^Estou treinando/).check();
-    await grupo(/confiança na técnica/).getByLabel(/^Sim/).check();
+    await toque('Menos de 6 meses');
+    await toque(/^Estou treinando/);
+    await toque('Sim');
   }
-  await page.getByRole('button', { name: 'Continuar' }).click();
-  await grupo(/Quantos dias/).getByLabel('3 dias').check();
-  await grupo(/Quantos minutos/).getByLabel('45 min', { exact: true }).check();
-  await page.getByLabel('Pernas', { exact: true }).check();
-  await page.getByLabel('Glúteos', { exact: true }).check();
-  await page.getByRole('button', { name: 'Continuar' }).click();
+  await toque('Continuar');
+  await toque('3 dias');
+  await toque('45 min');
+  await page.getByRole('heading', { name: 'Priorizar algum grupo?' }).waitFor();
+  await toque('Pernas');
+  await toque('Glúteos');
+  await toque('Continuar');
   await page.getByRole('button', { name: nome }).click();
   await page.getByRole('button', { name: 'Gerar meu programa' }).click();
+  await page.getByRole('link', { name: 'Ver o treino de hoje' }).click();
   const chegou = await page.getByRole('heading', { name: 'Seu treino', exact: true }).waitFor({ timeout: 4000 }).then(() => true, () => false);
   await page.waitForTimeout(400);
   const toques = await page.evaluate(() => window.__toques);

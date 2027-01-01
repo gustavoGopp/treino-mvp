@@ -4,12 +4,14 @@ import { useNavigate } from 'react-router-dom';
 import { ITENS, type Inventario as InventarioDados, type ItemId } from '../../domain/taxonomia/equipamentos';
 import { comInventario, localPrincipal } from '../../storage/esquema';
 import { agoraIso, comProgramaNovo, useApp } from '../app/estado';
-import { Erros, Escolha, focoInteiro, Marcar, Numero, Passo } from '../app/ui';
+import { Erros, Escolha, focoInteiro, Marcar, Numero } from '../app/ui';
 import { Icone } from '../app/icones';
 import { FOTO_LIGADA } from '../app/contato';
 import { FotoEquipamento } from './FotoEquipamento';
 import { IconeEquipamento } from './icones';
-import { IconeLugar } from './lugares';
+import { Cena } from './Cena';
+import { Etapa } from './Etapa';
+import { cenaDoLugar, IconeLugar } from './lugares';
 import { Folha } from '../app/Folha';
 import { ALTURAS_POLIA, ESTACOES_MULTIFUNCIONAL } from '../../domain/taxonomia/equipamentos';
 import { ATALHO, ITENS_DE_ANILHA, type Atalho } from '../../domain/taxonomia/atalhos';
@@ -209,10 +211,16 @@ export function Inventario() {
   // 01/01/2027: quem treina em mais de um lugar diz aqui, e cadastra o outro na tela seguinte
   const [maisUm, setMaisUm] = useState(false);
   const perguntar = (estado.locais?.length ?? 0) < 2;
+  const salvo = localPrincipal(estado)?.inventario;
   return (
-    <Passo id="inventario" titulo="Onde você treina?">
+    <Etapa id="inventario" n={6} titulo="Onde você treina?" voltar="/comecar/rotina?passo=foco">
       <FormularioInventario
-        inicial={localPrincipal(estado)?.inventario}
+        inicial={salvo}
+        cena={(lugar) => (
+          <div className="cena">
+            <Cena nome={lugar ?? (salvo && cenaDoLugar(salvo))} />
+          </div>
+        )}
         textoBotao={maisUm ? 'Continuar' : 'Gerar meu programa'}
         perguntaNoTitulo
         depoisDosLugares={
@@ -236,7 +244,7 @@ export function Inventario() {
           navigate(maisUm ? '/locais/novo?de=cadastro' : '/pronto');
         }}
       />
-    </Passo>
+    </Etapa>
   );
 }
 
@@ -249,7 +257,10 @@ export function FormularioInventario({
   semMenorAnilha = false,
   depoisDosLugares,
   aoTocarLugar,
+  cena,
 }: {
+  /** No cadastro, a pessoa treinando no lugar tocado, acima da lista. */
+  cena?: (lugar: Atalho['id'] | undefined) => ReactNode;
   /** Uma pergunta a mais, logo abaixo dos lugares, à vista sem rolar (no cadastro, "Você treina em mais algum lugar?"). */
   depoisDosLugares?: ReactNode;
   /** Avisa qual lugar típico foi tocado (em "Novo local", ele sugere o nome). */
@@ -539,6 +550,7 @@ export function FormularioInventario({
       {tentou && nErros > 0 && <Erros erros={[nErros === 1 ? 'Há 1 detalhe para completar.' : `Há ${nErros} detalhes para completar.`]} />}
       <fieldset className="campo atalhos">
         <legend className={perguntaNoTitulo ? 'sr' : undefined}>Onde você treina?</legend>
+        {cena?.(atalho)}
         <div className="lugares-lista">
           {ORDEM_LUGAR.map((id) => {
             const a = ATALHO[id];

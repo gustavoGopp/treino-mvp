@@ -1,7 +1,7 @@
 import { ordemFixa } from '../ordem';
 import { BIBLIOTECA, ehEmpurrar, ehPuxar, MUSCULOS, MUSCULOS_INFERIORES, PADROES_EMPURRAR, PADROES_PUXAR, POR_ID, regiaoDoMusculo, type Articulacao, type Exercicio, type Musculo, type Padrao } from '../biblioteca';
 import { faixaTexto, porCento, tempoPorExtenso } from '../numero';
-import { DESCANSO, LIMITE_DO_DIA, OBJETIVO_FORCA, READAPTACAO, RIR, TEMPO, VOLUME, NIVEL_COMPLEXIDADE_MAX, OBRIGATORIO_CURTO, exerciciosPorSessao, r, type Nivel } from '../regras';
+import { DESCANSO, LIMITE_DO_DIA, OBJETIVO_FORCA, READAPTACAO, RIR, TEMPO, VOLUME, NIVEL_COMPLEXIDADE_MAX, OBRIGATORIO_CURTO, exerciciosPorSessao, r, temLimiteDoIniciante, type Nivel } from '../regras';
 import { capacidades, cargaMaxHalter, cargasCaneleiras, cargasHalter, cargasKettlebell, ITENS, type Capacidade, type Inventario, type ItemId } from '../taxonomia/equipamentos';
 import { avaliarTriagem, efeitoDaDor, type ResultadoTriagem, type Triagem } from '../triagem';
 import { CORPO_TODO_SEM_PUXAR, DIVISOES, divisaoEscolhida, OPCOES_POR_DIAS, temDiaDeTronco, type DiasSemana, type Divisao, type DivisaoId, type Vaga } from './divisoes';
@@ -535,10 +535,7 @@ function gerarProgramaCom(perfil: Perfil, inventarioOriginal: Inventario, op: Op
  * tempo.exercicios-do-iniciante (18/11/2026): o iniciante de 3 dias de até 60 min fica com até 6 exercícios por treino,
  * quando no tempo caberiam mais. Só vale se não custar outra coisa (a comparação fica em `gerarNaDivisao`).
  */
-const temLimiteDoIniciante = (perfil: Perfil) => {
-  const { maximo, dias, ateMinutos } = TEMPO.exerciciosDoIniciante;
-  return perfil.nivel === 'iniciante' && perfil.diasSemana === dias && perfil.minutosSessao <= ateMinutos && exerciciosPorSessao(perfil.minutosSessao) > maximo;
-};
+const temLimite = (perfil: Perfil) => temLimiteDoIniciante(perfil.nivel, perfil.diasSemana, perfil.minutosSessao);
 
 function gerarNaDivisao(perfil: Perfil, inventarioOriginal: Inventario, aceitaRecuo = false, op: OpcaoDoInclinado = { comoAntes: false, mudou: false }): Resultado {
   const triagem = avaliarTriagem(perfil.triagem);
@@ -576,7 +573,7 @@ function gerarNaDivisao(perfil: Perfil, inventarioOriginal: Inventario, aceitaRe
     const fracosDe = (p: Programa) => p.dias.filter((d) => d.exercicios.length < 3 || !d.exercicios.some((x) => x.tipo === 'composto')).length;
     const seriesDe = (p: Programa, ps: Padrao[]) => p.dias.flatMap((d) => d.exercicios).filter((x) => ps.includes(x.padrao)).reduce((t, x) => t + seriesDeVolume(x), 0);
     const empurra = (p: Programa) => seriesDe(p, PADROES_PUXAR) > 0 && seriesDe(p, PADROES_EMPURRAR) > EMPURRAR_PUXAR_MAX * seriesDe(p, PADROES_PUXAR);
-    const limite = temLimiteDoIniciante(perfil);
+    const limite = temLimite(perfil);
     const zerados = (p: Programa) => MUSCULOS_COM_META.filter((m) => !(p.volumeSemanal[m] ?? 0)).length;
     const soltos = (p: Programa) => MUSCULOS_COM_META.filter((m) => (p.volumeSemanal[m] ?? 0) < VOLUME.minimoEficazPiso).length;
     // Sem nenhum desses custos no programa com as regras, não há o que comparar: a 2ª montagem só é feita quando há.
@@ -651,7 +648,7 @@ function montarPrograma(perfil: Perfil, inventarioOriginal: Inventario, triagem:
   // 4. Preenchimento das vagas por função
   // tempo.exercicios-do-iniciante: com o limite (que a 2ª montagem, `semPratica`, desliga), N é 6, e o 2º exercício do
   // foco pode ser o 7º.
-  const limiteDoIniciante = !semPratica && temLimiteDoIniciante(perfil);
+  const limiteDoIniciante = !semPratica && temLimite(perfil);
   const N = limiteDoIniciante ? TEMPO.exerciciosDoIniciante.maximo : exerciciosPorSessao(perfil.minutosSessao);
   const ativaPeloFoco = (v: Vaga) => !v.prioridade || v.prioridade.some((g) => grupos.has(g));
   // selecao.gluteo (R5a): numa semana sem vaga de extensão de quadril valendo (o Corpo todo A/B sem foco em glúteo), a

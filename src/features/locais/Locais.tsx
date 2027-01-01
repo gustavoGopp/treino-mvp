@@ -5,7 +5,9 @@ import { Folha } from '../app/Folha';
 import { kitTipicoDe } from '../../domain/taxonomia/atalhos';
 import { agoraIso, useApp } from '../app/estado';
 import { NavInferior, Titulo, Topo } from '../app/ui';
+import { Cena } from '../onboarding/Cena';
 import { FormularioInventario } from '../onboarding/Inventario';
+import { cenaDoLugar } from '../onboarding/lugares';
 import { comArtigo, montarPor, NOME_DO_LUGAR, porOnde, sugestaoDeBase } from './base';
 
 // Vários locais de treino (R1b; local.treino-do-dia). Cada local tem um nome que a pessoa escolhe e o seu
@@ -157,6 +159,8 @@ export function EditarLocal() {
   const local = novo ? undefined : localPorId(estado, id);
   const de = busca.get('de');
   const origem = ORIGEM[novo && (de === 'cadastro' || de === 'treino') ? de : 'locais'];
+  // o segundo passo do cadastro continua no palco dele, com os dois lugares lado a lado
+  const noCadastro = origem === ORIGEM.cadastro;
   const [nome, setNome] = useState(local?.nome ?? '');
   /** O nome que o toque num lugar pôs: muda com o lugar, até a pessoa escrever o dela. */
   const [nomeSugerido, setNomeSugerido] = useState('');
@@ -233,16 +237,27 @@ export function EditarLocal() {
     </>
   );
   return (
-    <div className="wrap app">
+    <div className={`wrap app${noCadastro ? ' palco' : ''}`}>
       <Topo voltar={origem} />
-      <main className="conteudo">
-        <Titulo>{novo ? 'Novo local' : `Editar: ${local!.nome}`}</Titulo>
+      <main className={`conteudo${noCadastro ? ' palco-tela' : ''}`}>
+        <Titulo>{noCadastro ? 'Qual é o outro lugar?' : novo ? 'Novo local' : `Editar: ${local!.nome}`}</Titulo>
         {!novo && nomes}
         {!novo && <h2 className="secao">Equipamento</h2>}
         <FormularioInventario
           inicial={local?.inventario}
           aoSalvar={salvar}
           textoBotao="Salvar local"
+          perguntaNoTitulo={noCadastro}
+          cena={
+            noCadastro
+              ? (lugar) => (
+                  <div className="cena dupla">
+                    <Cena nome={cenaDoLugar(localPrincipal(estado)?.inventario)} />
+                    <Cena nome={lugar} />
+                  </div>
+                )
+              : undefined
+          }
           // num local novo, o toque no lugar já sugere o nome: o nome vem logo depois
           depoisDosLugares={novo && nomes}
           semMenorAnilha={origem !== ORIGEM.locais}

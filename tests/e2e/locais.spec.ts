@@ -145,6 +145,7 @@ test('no cadastro: quem treina em mais um lugar já sai com os dois', async ({ p
       await p.getByLabel('Sim, em mais um').check();
       await expect(p.getByRole('button', { name: 'Gerar meu programa' })).toHaveCount(0);
       await p.getByRole('button', { name: 'Continuar' }).click();
+      await expect(p.getByRole('heading', { name: 'Qual é o outro lugar?' })).toBeVisible();
       await p.getByRole('button', { name: 'Academia completa' }).click();
       await p.getByRole('button', { name: 'Salvar local' }).click();
       await p.getByRole('dialog').getByRole('button', { name: 'Agora não' }).click();

@@ -70,13 +70,15 @@ export default defineConfig({
         // lote 5: os 49 desenhos do equipamento (cerca de 860 kB) ficam fora da instalação; são guardados quando aparecem
         // o trecho que recebe o aviso de fim do descanso (lote M4, passo 2): public/sw-descanso.js
         importScripts: ['sw-descanso.js'],
-        globIgnores: ['equipamento/**', 'miniaturas/**', 'sw-descanso.js'],
+        globIgnores: ['equipamento/**', 'miniaturas/**', 'abertura/**', 'sw-descanso.js'],
         runtimeCaching: [
           { urlPattern: /\/equipamento\/[a-z_]+\.svg$/, handler: 'CacheFirst', options: { cacheName: 'equipamento' } },
           // o movimento em 3D (o corpo, 1,2 MB, e cerca de 17 kB por exercício) e as imagens paradas: guardados quando
           // aparecem. O nome do .bin muda com o conteúdo; o da imagem não, daí ela ser conferida a cada uso.
           { urlPattern: /\/assets\/[^/]+\.bin$/, handler: 'CacheFirst', options: { cacheName: 'movimento-3d', expiration: { maxEntries: 220 } } },
           { urlPattern: /\/miniaturas\/[a-z0-9-]+\.webp$/, handler: 'StaleWhileRevalidate', options: { cacheName: 'miniaturas-3d' } },
+          // a pessoa em 3D da abertura e do cadastro (2,6 MB no total, uma cena por vez)
+          { urlPattern: /\/abertura\/[a-z-]+\.webp$/, handler: 'StaleWhileRevalidate', options: { cacheName: 'abertura' } },
         ],
       },
       manifest: {

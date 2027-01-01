@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { expect, test, type Page } from './base';
 import { ana } from './jornada';
@@ -50,7 +50,9 @@ async function jsDaTela(page: Page, abrir: () => Promise<unknown>) {
 // 01/01/2027 (a pessoa em 3D): estes testes medem o aparelho sem placa de vídeo, que continua com o desenho do motor e
 // paga só a escolha entre os dois. Medido: 242,1 kB o total e 262,1 o guia; o pacote inicial, 161,5. Os limites sobem de
 // 242 para 243 e de 260 para 264. O peso do 3D em si é medido em boneco-3d.spec.ts.
-test('a boas-vindas espera só o pacote inicial, de menos de 163 kB comprimidos; o motor do Boneco chega depois, e o total fica abaixo de 243 kB', async ({ page }) => {
+// 01/01/2027 (a abertura nova): a pessoa da abertura é uma folha de quadros pronta, e a tela não baixa mais o motor do Boneco.
+// O total da boas-vindas é o pacote inicial mais a tela seguinte, pedida antes para o "Começar" responder na hora.
+test('a boas-vindas espera só o pacote inicial, de menos de 163 kB comprimidos, e o total com a tela seguinte fica abaixo de 175 kB', async ({ page }) => {
   const { kB, arquivos } = await jsDaTela(page, () => page.goto('/'));
   const inicial = arquivos.filter((f) => /^assets\/index-/.test(f));
   expect(inicial, 'o pacote inicial é um arquivo só').toHaveLength(1);
@@ -58,13 +60,15 @@ test('a boas-vindas espera só o pacote inicial, de menos de 163 kB comprimidos;
   // o motor não entra no pacote inicial, e as outras telas e os textos do guia não vêm junto
   expect(readFileSync('dist/index.html', 'utf8')).not.toMatch(/boneco|ponte|movimento/);
   expect(arquivos.some((f) => /\/(Guia|Treino|Inventario|Dados|Programa)-/.test('/' + f)), arquivos.join(', ')).toBe(false);
-  expect(kB, `JS da boas-vindas: ${arquivos.join(', ')}`).toBeLessThan(243);
+  expect(kB, `JS da boas-vindas: ${arquivos.join(', ')}`).toBeLessThan(175);
 });
 
-test('no celular mais baixo (320 × 568) a boas-vindas não mostra o Boneco e não baixa o motor', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 568 });
-  const { arquivos } = await jsDaTela(page, () => page.goto('/'));
-  expect(arquivos, arquivos.join(', ')).toHaveLength(1);
+// As cenas da abertura e do cadastro: cada uma é pedida perto da hora, e a instalação do app não as leva.
+test('as imagens da abertura somam menos de 2,8 MB, a 1ª menos de 650 kB, e ficam fora da instalação', () => {
+  const pesos = Object.fromEntries(readdirSync('dist/abertura').map((f) => [f, statSync(`dist/abertura/${f}`).size / 1000]));
+  expect(pesos['hero.webp']).toBeLessThan(650);
+  expect(Object.values(pesos).reduce((a, b) => a + b, 0)).toBeLessThan(2800);
+  expect(readFileSync('dist/sw.js', 'utf8')).not.toContain('url:"abertura/');
 });
 
 // 16/11/2026, com o motor novo como único motor do app: o limite do programa passou de 220 para 285 kB. O motor novo

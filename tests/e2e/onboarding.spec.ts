@@ -1,5 +1,5 @@
 import { expect, test, type Page } from './base';
-import { abrirExercicio, abrirLista, ana, detalhesDo, escolherPeso, esperaPeso, folhaPronta, marcarItem, minutosPorTreino, pesoDaSerie, porQueDaSugestao, pronto, sobreOPrograma, terminarTreino, triagem, triagemNenhuma, verAvisos, verOTreino } from './jornada';
+import { abrirExercicio, abrirLista, ana, detalhesDo, escolherPeso, esperaPeso, folhaPronta, marcarItem, noTempoDeTreino, experiencia, regioes, rotina, pesoDaSerie, porQueDaSugestao, pronto, sobreOPrograma, terminarTreino, triagem, triagemNenhuma, verAvisos, verOTreino } from './jornada';
 
 test('do zero ao programa em menos de 5 minutos (persona Ana)', async ({ page }) => {
   const inicio = Date.now();
@@ -101,17 +101,24 @@ for (const [width, height] of [[206, 420], [360, 640], [412, 839]] as const)
     await page.goto('/');
     await page.getByRole('button', { name: 'Começar', exact: true }).click();
     await triagemNenhuma(page);
-    await page.getByLabel('Menos de 6 meses').check();
-    await page.getByLabel(/^Estou treinando/).check();
-    await page.getByLabel('Sim', { exact: true }).check();
-    await expect(page.getByRole('button', { name: 'Continuar' })).toBeVisible();
-    const lugares = await page.evaluate(() => {
+    await experiencia(page);
+    await rotina(page);
+    // a tela do lugar é a que rola no cadastro novo (01/01/2027)
+    await page.getByRole('button', { name: 'Academia completa' }).click();
+    await expect(page.getByRole('button', { name: 'Gerar meu programa' })).toBeVisible();
+    const { rola, presa, lugares } = await page.evaluate(() => {
       const fim = document.documentElement.scrollHeight - window.innerHeight;
-      return [fim - 120, fim - 24, fim].map((y) => {
+      const barra = document.querySelector('.acao-fixa')!;
+      const presa = getComputedStyle(barra).position === 'sticky';
+      const lugares = [fim - 120, fim - 24, fim].map((y) => {
         window.scrollTo({ top: y, behavior: 'instant' });
-        return Math.round(document.querySelector('.acao-fixa button')!.getBoundingClientRect().top);
+        // com zoom de 200% (206 × 420) a barra presa cobriria as respostas: ela fica no fim da página e anda só o que se rola
+        return Math.round(barra.querySelector('button')!.getBoundingClientRect().top + (presa ? 0 : window.scrollY));
       });
+      return { rola: fim, presa, lugares };
     });
+    expect(rola, 'a tela rola').toBeGreaterThan(120);
+    expect(presa).toBe(width > 279);
     expect(new Set(lugares).size, `o botão andou: ${lugares.join(', ')}`).toBe(1);
   });
 
@@ -129,7 +136,7 @@ test('triagem com "sim" bloqueia, e confirmar a liberação desbloqueia', async 
   await triagem(page, { simEm: ['coração'] });
   await page.getByLabel('Confirmo que fui avaliado e liberado').check();
   await continuar.click();
-  await expect(page.getByRole('heading', { name: 'Experiência', exact: true })).toBeVisible();
+  await noTempoDeTreino(page);
 });
 
 // M6, pedido 11: antes, quem tinha um "sim" e ainda não tinha a liberação só podia marcar a caixinha ou mudar as respostas.
@@ -150,7 +157,7 @@ test('M6: quem ainda não foi avaliado guarda as respostas, e ao voltar cai na p
   // com a liberação, segue como sempre
   await page.getByLabel('Confirmo que fui avaliado e liberado').check();
   await page.getByRole('button', { name: 'Continuar com a liberação' }).click();
-  await expect(page.getByRole('heading', { name: 'Experiência', exact: true })).toBeVisible();
+  await noTempoDeTreino(page);
 });
 
 // M6 (seguranca.triagem.pressao): a persona fictícia de 55 anos, com a pressão alta controlada por remédio e sem
@@ -160,16 +167,16 @@ test('M6: quem tem pressão alta controlada responde a verdade e chega ao progra
     passarTriagem: async (p) => {
       await triagem(p, { simEm: ['Pressão alta', 'Remédio para doença crônica'] });
       // sem as respostas do seguimento, não segue
-      await expect(p.getByRole('alert')).toContainText('Responda às perguntas sobre a pressão.');
-      await p.getByRole('group', { name: 'A sua pressão está controlada?' }).getByLabel('Sim', { exact: true }).check();
-      await p.getByRole('group', { name: 'Algum médico pediu para você evitar ou limitar exercício?' }).getByLabel('Não', { exact: true }).check();
-      await p.getByRole('group', { name: 'O remédio é só o da pressão?' }).getByLabel('Sim', { exact: true }).check();
+      await expect(p.getByRole('button', { name: 'Continuar' })).toBeDisabled();
+      await p.getByRole('group', { name: 'A sua pressão está controlada?' }).getByRole('button', { name: 'Sim', exact: true }).click();
+      await p.getByRole('group', { name: 'Algum médico pediu para você evitar ou limitar exercício?' }).getByRole('button', { name: 'Não', exact: true }).click();
+      await p.getByRole('group', { name: 'O remédio é só o da pressão?' }).getByRole('button', { name: 'Sim', exact: true }).click();
       await p.getByRole('button', { name: 'Continuar' }).click();
       await expect(p.getByRole('heading', { name: 'Pode seguir, com estes cuidados' })).toBeVisible();
       await expect(p.locator('.cuidados-pressao').getByRole('listitem')).toHaveCount(4);
       await expect(p.locator('.cuidados-pressao')).toContainText('Não prenda o ar para fazer força.');
       await p.getByRole('button', { name: 'Entendi, continuar' }).click();
-      await expect(p.getByRole('heading', { name: 'Experiência', exact: true })).toBeVisible();
+      await noTempoDeTreino(p);
     },
   });
   await expect(page.getByRole('button', { name: /^Começar o treino/ })).toBeVisible();
@@ -190,16 +197,17 @@ test('M6: pressão alta não controlada, "não sei" ou com restrição do médic
   const restricao = page.getByRole('group', { name: 'Algum médico pediu para você evitar ou limitar exercício?' });
   const pausa = page.getByRole('heading', { name: 'Vamos pausar o programa automático' });
   for (const [c, r] of [['Não sei', 'Não'], ['Não', 'Não'], ['Sim', 'Sim']] as const) {
-    await controlada.getByLabel(c, { exact: true }).check();
-    await restricao.getByLabel(r, { exact: true }).check();
+    await controlada.getByRole('button', { name: c, exact: true }).click();
+    await restricao.getByRole('button', { name: r, exact: true }).click();
     await page.getByRole('button', { name: 'Continuar' }).click();
     await expect(pausa).toBeVisible();
     await expect(page.locator('.warnbox')).toContainText('Algum médico já disse que você tem pressão alta?');
     await page.getByRole('button', { name: 'Revisar respostas' }).click();
+    await triagem(page);
   }
 });
 
-test('lote 3: a saúde em uma pergunta mostra as perguntas inteiras a um toque, e "sim" sem nada marcado pede para voltar', async ({ page }) => {
+test('a saúde numa tela só: as perguntas inteiras a um toque, "Não tem certeza? Marque.", e marcar uma troca o "Não, nenhuma" por "Continuar"', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Começar', exact: true }).click();
   // sessão de textos (16/11/2026): a explicação da pergunta saiu da tela ("por que perguntamos") e está em "Entenda o
@@ -213,17 +221,20 @@ test('lote 3: a saúde em uma pergunta mostra as perguntas inteiras a um toque, 
   await expect(completas).toContainText('Algum médico já disse que você tem pressão alta?');
   await expect(completas).toContainText('Você está grávida ou teve bebê nos últimos 6 meses?');
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Sim, alguma (ou não tenho certeza)' }).click();
-  await page.getByRole('button', { name: 'Continuar' }).click();
-  await expect(page.getByRole('alert')).toContainText('Nenhuma marcada. Se nenhuma vale, volte e toque em “Não, nenhuma”.');
-  // M6: a folha "Você não marcou estas" saiu (era a 3ª passada pelas mesmas perguntas); marcar uma e continuar leva
-  // direto à pausa; "Revisar respostas" volta com a marca; nada é salvo no 1º cadastro
-  await page.locator('label.opcao', { hasText: 'Dor no peito' }).getByRole('checkbox').check();
+  await expect(page.getByText('Não tem certeza? Marque.')).toBeVisible();
+  // a resposta do botão é sempre a das marcas: com uma marcada não há "Não, nenhuma", e sem nenhuma ele volta
+  const peito = page.getByRole('checkbox', { name: 'Dor no peito' });
+  await peito.check();
+  await expect(page.getByRole('button', { name: 'Não, nenhuma' })).toHaveCount(0);
+  await peito.uncheck();
+  await expect(page.getByRole('button', { name: 'Não, nenhuma' })).toBeVisible();
+  // marcar uma e continuar leva direto à pausa; "Revisar respostas" volta com a marca; nada é salvo no 1º cadastro
+  await peito.check();
   await page.getByRole('button', { name: 'Continuar' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Vamos pausar o programa automático' })).toBeVisible();
   await page.getByRole('button', { name: 'Revisar respostas' }).click();
-  await expect(page.locator('label.opcao', { hasText: 'Dor no peito' }).getByRole('checkbox')).toBeChecked();
+  await expect(peito).toBeChecked();
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Alguma destas vale para você?' })).toBeVisible();
 });
@@ -232,13 +243,20 @@ test('"sim" só no osteoarticular pede as regiões e a dor de hoje, e o aviso di
   await ana(page, {
     passarTriagem: async (p) => {
       await triagem(p, { simEm: ['osso, articulação'] });
-      await expect(p.getByText('Marque pelo menos uma região com problema.')).toBeVisible();
-      await p.getByRole('group', { name: 'Quais regiões?' }).getByLabel('Ombro').check();
-      await p.getByRole('button', { name: 'Continuar' }).click();
-      await expect(p.getByText('Dê a nota da dor de hoje na região marcada.')).toBeVisible();
-      await p.getByRole('group', { name: /E hoje, dói no ombro/ }).getByLabel('7', { exact: true }).check();
-      await p.getByRole('button', { name: 'Continuar' }).click();
-      await expect(p.getByRole('heading', { name: 'Experiência', exact: true })).toBeVisible();
+      // sem região não segue; uma região aberta e sem nota também não conta
+      const continuar = p.getByRole('button', { name: 'Continuar' });
+      await expect(continuar).toBeDisabled();
+      await p.getByRole('button', { name: 'Ombro' }).click();
+      await p.getByRole('button', { name: 'Voltar ao corpo' }).click();
+      await expect(continuar).toBeDisabled();
+      // uma região a mais, tirada, não fica
+      await p.getByRole('button', { name: 'Joelho' }).click();
+      await p.getByRole('group', { name: /E hoje, dói no joelho/ }).getByRole('button', { name: '4', exact: true }).click();
+      await p.getByRole('button', { name: 'Joelho, dor 4' }).click();
+      await p.getByRole('button', { name: 'Tirar esta região' }).click();
+      await expect(continuar).toBeDisabled();
+      await regioes(p, { Ombro: 7 });
+      await noTempoDeTreino(p);
     },
   });
   // lote 3 do redesign: o resumo da dor da triagem é o 1º aviso do programa novo, com o selo, até o 1º treino
@@ -269,24 +287,13 @@ const contarToques = async (page: Page) => {
   });
 };
 /** Da abertura até a tela de equipamento, sem nenhuma condição de saúde: 3 dias de 45 min, com dois grupos de foco. */
-const ateOEquipamento = async (page: Page, experiencia: 'treina' | 'nunca') => {
+const ateOEquipamento = async (page: Page, quem: 'treina' | 'nunca') => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Começar', exact: true }).click();
   await triagemNenhuma(page);
-  const grupo = (nome: RegExp) => page.getByRole('group', { name: nome });
-  if (experiencia === 'nunca') await grupo(/sem parar/).getByLabel('Nunca treinei').check();
-  else {
-    await grupo(/sem parar/).getByLabel('Menos de 6 meses').check();
-    await grupo(/treinando agora/).getByLabel(/^Estou treinando/).check();
-    await grupo(/confiança na técnica/).getByLabel(/^Sim/).check();
-  }
-  await expect(page.getByRole('heading', { name: 'Seu nível: Iniciante' })).toBeVisible();
-  await page.getByRole('button', { name: 'Continuar' }).click();
-  await grupo(/Quantos dias/).getByLabel('3 dias').check();
-  await minutosPorTreino(page, '45');
-  await page.getByLabel('Pernas', { exact: true }).check();
-  await page.getByLabel('Glúteos', { exact: true }).check();
-  await page.getByRole('button', { name: 'Continuar' }).click();
+  if (quem === 'nunca') await experiencia(page, 'Nunca treinei', null);
+  else await experiencia(page);
+  await rotina(page);
   await expect(page.getByRole('heading', { name: 'Onde você treina?' })).toBeVisible();
 };
 
@@ -319,9 +326,10 @@ test('"Nunca treinei" não pergunta da pausa nem da técnica, chega ao programa 
   for (const t of series) expect(t).not.toMatch(/(^|\D)1\s*×/);
   // na volta ao cadastro, a resposta está lá e as duas perguntas continuam fora
   await page.goto('/comecar/nivel');
-  await expect(page.getByRole('group', { name: /sem parar/ }).getByLabel('Nunca treinei')).toBeChecked();
-  await expect(page.getByRole('group', { name: /treinando agora/ })).toHaveCount(0);
-  await expect(page.getByRole('group', { name: /confiança na técnica/ })).toHaveCount(0);
+  const nunca = page.getByRole('group', { name: /sem parar/ }).getByRole('button', { name: 'Nunca treinei' });
+  await expect(nunca).toHaveAttribute('aria-pressed', 'true');
+  await nunca.click();
+  await expect(page.getByRole('heading', { name: 'Seu nível: Iniciante' })).toBeVisible();
 });
 
 // Lote M1: o programa saiu de um kit que o app supôs. Ele diz isso, leva ao ajuste, e o erro do palpite se corrige na
@@ -668,4 +676,54 @@ test('lote 3: "o que evitar" fica em Ajustes e gera o programa de novo sem o exe
   await page.getByRole('button', { name: 'Salvar e gerar o programa' }).click();
   await expect(page.getByRole('heading', { name: 'Seu treino', exact: true })).toBeVisible();
   await expect(page.getByRole('tabpanel').getByRole('button', { name: /Agachamento goblet com calcanhar elevado/ })).toHaveCount(0);
+});
+
+// 01/01/2027: uma pergunta por tela, no endereço (?passo=...), para o "voltar" do celular valer.
+test('cadastro: o "voltar" do celular volta uma pergunta, com a resposta guardada, e recarregar no meio não trava', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Começar', exact: true }).click();
+  await triagemNenhuma(page);
+  await page.getByRole('button', { name: 'Mais de 2 anos' }).click();
+  await page.getByRole('button', { name: /^Estou treinando/ }).click();
+  await expect(page.getByRole('heading', { name: /confiança na técnica/ })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('button', { name: /^Estou treinando/ })).toHaveAttribute('aria-pressed', 'true');
+  await page.goBack();
+  await expect(page.getByRole('button', { name: 'Mais de 2 anos' })).toHaveAttribute('aria-pressed', 'true');
+  await page.goForward();
+  await page.reload(); // as respostas só são guardadas no "Continuar" do nível: volta à 1ª pergunta
+  await noTempoDeTreino(page);
+  await expect(page).toHaveURL(/\/comecar\/nivel$/);
+
+  // o nível pode baixar, um degrau por toque, e voltar ao sugerido
+  await page.getByRole('button', { name: 'Mais de 2 anos' }).click();
+  await page.getByRole('button', { name: /^Estou treinando/ }).click();
+  await page.getByRole('button', { name: 'Sim', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Seu nível: Avançado' })).toBeVisible();
+  const leve = page.getByRole('button', { name: 'Começar num nível mais leve' });
+  await leve.click();
+  await expect(page.getByRole('heading', { name: 'Seu nível: Intermediário' })).toBeVisible();
+  await leve.click();
+  await expect(page.getByRole('heading', { name: 'Seu nível: Iniciante' })).toBeVisible();
+  await page.getByRole('button', { name: 'Voltar ao sugerido: avançado' }).click();
+  await page.getByRole('button', { name: 'Continuar' }).click();
+
+  // dias e minutos seguem sozinhos na 1ª vez; já respondidos, esperam o "Continuar"
+  await page.getByRole('button', { name: '4 dias' }).click();
+  await page.getByRole('button', { name: '60 min' }).click();
+  await expect(page.getByText('Cerca de 8 exercícios por treino')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Priorizar algum grupo?' })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('button', { name: '60 min' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: '45 min' }).click();
+  await expect(page.getByText('Cerca de 6 exercícios por treino')).toBeVisible();
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  // a prioridade, tocando no corpo: a coxa de frente acende "Pernas"
+  await expect.poll(() => page.locator('.corpo-do-foco img').evaluateAll((l) => l.every((i) => (i as HTMLImageElement).complete))).toBe(true);
+  const frente = page.locator('.corpo-do-foco > div').first();
+  const { width, height } = (await frente.boundingBox())!;
+  await frente.click({ position: { x: width * 0.44, y: height * 0.6 } });
+  await expect(page.getByRole('button', { name: 'Pernas', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await expect(page.getByRole('heading', { name: 'Onde você treina?' })).toBeVisible();
 });

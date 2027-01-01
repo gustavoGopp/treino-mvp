@@ -1,9 +1,7 @@
 import { createContext, useContext, useEffect, useId, useRef, useState, type FocusEvent, type ReactNode } from 'react';
-import { Link, Navigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { SELOS, type Regra, type Selo as TipoSelo } from '../../domain/regras';
 import { carregarRegras } from '../../domain/regras/carregar';
-import { PASSOS, primeiroPassoPendente, type PassoId } from '../../storage/esquema';
-import { useApp } from './estado';
 import { Folha } from './Folha';
 import { Icone, type NomeIcone } from './icones';
 import { carregarFontes, TEXTO_LEITURA, type Fonte } from '../../conteudo/fontes';
@@ -290,84 +288,6 @@ export function Titulo({ children, soLeitor }: { children: ReactNode; soLeitor?:
     <h1 ref={ref} tabIndex={-1} className={soLeitor ? 'titulo sr' : 'titulo'}>
       {children}
     </h1>
-  );
-}
-
-/**
- * Moldura de um passo do onboarding: barra de progresso "Passo X de N" (padrão do GOV.UK) e guarda de rota.
- * Se um passo anterior está pendente, manda a pessoa para ele.
- */
-export function Passo({
-  id,
-  titulo,
-  children,
-  deDados,
-  aoVoltar,
-  tituloSoLeitor,
-}: {
-  id: PassoId;
-  titulo: string;
-  children: ReactNode;
-  deDados?: boolean;
-  /** uma subtela do passo (as perguntas completas da triagem): o "Voltar" volta à tela anterior do próprio passo */
-  aoVoltar?: () => void;
-  /** visual novo, parte C: nas telas de pergunta, o título à vista é a própria pergunta; o nome do passo fica para o leitor */
-  tituloSoLeitor?: boolean;
-}) {
-  const { estado, carregado } = useApp();
-  if (!carregado) return null;
-  const indice = PASSOS.findIndex((p) => p.id === id);
-  const pendente = primeiroPassoPendente(estado);
-  if (pendente && PASSOS.findIndex((p) => p.id === pendente.id) < indice) return <Navigate to={pendente.rota} replace />;
-  const anterior = PASSOS[indice - 1];
-  // lote 3 do redesign: "‹ Voltar" no alto e "Passo N de 4", sem contar a boas-vindas (que não é uma pergunta)
-  const total = PASSOS.length - 1;
-  // Aberto por "Ajustes" (com o programa já feito), o passo é uma tela de edição: sem "Passo N de 4" e com a volta
-  // para Ajustes, não para o passo anterior do cadastro.
-  if (deDados && estado.programa && !pendente)
-    return (
-      <div className="wrap app">
-        <Topo voltar={{ para: '/dados', rotulo: 'Ajustes' }} />
-        <main className="conteudo">
-          <Titulo soLeitor={tituloSoLeitor}>{titulo}</Titulo>
-          {children}
-        </main>
-      </div>
-    );
-  return (
-    <div className="wrap app">
-      <Topo direita={estado.programa && !pendente ? <Link to="/programa">Meu programa</Link> : undefined} />
-      <div className="progresso">
-        <div className="progresso-linha">
-          {aoVoltar ? (
-            <button type="button" className="volta-passo" onClick={aoVoltar}>
-              <Icone nome="chevron-left" />
-              Voltar
-            </button>
-          ) : (
-            anterior && (
-              <Link className="volta-passo" to={anterior.rota} aria-label={`Voltar para ${anterior.titulo.toLowerCase()}`}>
-                <Icone nome="chevron-left" />
-                Voltar
-              </Link>
-            )
-          )}
-          <span>
-            <span className="sr">Passo </span>
-            {indice} de {total}
-          </span>
-        </div>
-        <div className="barra" aria-hidden="true">
-          {Array.from({ length: total }, (_, i) => (
-            <i key={i} className={i < indice ? 'feito' : undefined} />
-          ))}
-        </div>
-      </div>
-      <main className="conteudo">
-        <Titulo soLeitor={tituloSoLeitor}>{titulo}</Titulo>
-        {children}
-      </main>
-    </div>
   );
 }
 
