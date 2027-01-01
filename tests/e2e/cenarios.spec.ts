@@ -238,6 +238,16 @@ const GRUPOS: Record<string, (page: Page) => Promise<void>> = {
     await page.goto('/locais');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await criterios(page);
+    // 01/01/2027: o 2º lugar, com a folha da base, e "Meus locais" com a sugestão
+    await page.goto('/locais/novo');
+    await page.getByRole('button', { name: 'Academia completa' }).click();
+    await criterios(page);
+    await page.getByRole('button', { name: 'Salvar local' }).click();
+    await folhaPronta(page);
+    await criterios(page);
+    await page.getByRole('button', { name: 'Agora não' }).click();
+    await expect(page.getByRole('heading', { name: 'Montar o treino pela Academia?' })).toBeVisible();
+    await criterios(page);
   },
   // sessão de textos (16/11/2026): a página que reúne as explicações, fechada, com cada bloco aberto e com uma regra aberta
   entenda: async (page) => {

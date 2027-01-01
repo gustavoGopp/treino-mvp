@@ -2930,3 +2930,15 @@ A nota de dor, as quedas do drop set e a marca de "acertando o peso" ficam na s�
 **Decisões.** O programa completo não muda. O iniciante também não: quase todo o programa dele é de 2 séries, e a volta deixaria de ser leve. O mínimo de 2 na volta é consenso, sem estudo que o teste.
 
 **Rascunho de post.** "Meu app previa o tempo do treino com um número exato. Comparei a conta com dois estudos: num deu 5 minutos a mais, no outro, 10 a menos. Agora ele mostra uma faixa até aprender o seu ritmo."
+
+## Treinar em duas academias (01/01/2027)
+
+**De onde veio.** O Gustavo treina ora na academia do prédio, ora na do bairro, e achava que precisava escolher uma. O app já alternava desde novembro, mas só para quem achasse "Meus locais". E o programa montado pelo prédio quase não usava os aparelhos da academia (`revisoes/duas-academias`).
+
+**O que mudou para quem usa.** O cadastro pergunta se a pessoa treina em mais algum lugar, e a tela do treino tem "Treinar em outro lugar". O segundo lugar se cadastra em poucos toques. Se ele for mais completo, o app sugere montar o treino por ele, e no outro troca o que faltar. A semana, a ordem dos treinos, o histórico e as cargas continuam.
+
+![O treino em duas academias, no celular](revisoes/duas-academias/telas-celular.png)
+
+**Decisões.** Um programa só, escolha do Gustavo: com dois, cada lugar teria a sua fila, e um músculo poderia se repetir ou ficar de fora. A base só muda com o toque da pessoa. Os dados guardados não mudam de formato.
+
+**Rascunho de post.** "Meu app já deixava alternar entre duas academias. Eu mesmo, que uso todo dia, não sabia. Função que ninguém acha não existe."

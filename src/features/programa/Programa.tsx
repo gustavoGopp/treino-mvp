@@ -385,6 +385,12 @@ export function Programa() {
                 {recepcao && <p className="ajuda recepcao">{recepcao}</p>}
               </>
             )}
+            {/* 01/01/2027: com um lugar só, nada dizia que dá para alternar */}
+            {!estado.sessaoAtual && locais.length === 1 && (
+              <Link className="link-sec" to="/locais/novo?de=treino">
+                Treinar em outro lugar
+              </Link>
+            )}
             {!estado.sessaoAtual && locais.length > 1 && (
               <fieldset className="campo onde-hoje">
                 <legend>Onde vou treinar hoje?</legend>
@@ -399,7 +405,7 @@ export function Programa() {
                   <div className="box">
                     <p>
                       <b>Em {nomeLocal}:</b>{' '}
-                      {noLocal.trocas.length ? 'o treino muda.' : 'o treino é o mesmo.'}
+                      {noLocal.trocas.length ? 'treino já ajustado ao que tem aqui.' : 'o treino é o mesmo.'}
                     </p>
                     {noLocal.trocas.length > 0 && (
                       <details className="dobra">

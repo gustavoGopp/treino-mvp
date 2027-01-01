@@ -367,6 +367,10 @@
     "titulo": "Treino do dia em outro local",
     "frase": "Num local que não é o do programa, cada exercício que não dá para fazer ali é trocado pelo equivalente possível da mesma função, com o motivo à mostra (“aqui não tem polia alta”); sem equivalente, vale a regra do dia que perdeu exercícios. As séries, as repetições de reserva e o descanso ficam, com as repetições do exercício que entrou. Dor, sinais de alerta e “pare e use a alternativa” valem igual, com as alternativas do local."
   },
+  "local.base": {
+    "titulo": "Base do programa com mais de um local",
+    "frase": "Quem treina em mais de um lugar tem um programa só. O app sugere montá-lo pelo lugar com mais exercícios possíveis para você, quando ele tem pelo menos 1,25 vez as opções do outro, porque esse treino se ajusta bem ao lugar mais simples. No sentido contrário, os aparelhos a mais quase não são usados. A mudança só acontece com o seu toque, e a semana, a ordem dos treinos, o histórico e as cargas continuam."
+  },
   "selecao.alongado": {
     "titulo": "Opção com o músculo mais alongado",
     "frase": "Quando há uma opção com o músculo mais alongado e evidência para aquele músculo, ela vem primeiro na função. Vale para o tríceps acima da cabeça, a flexão de joelho sentada, a panturrilha em pé e a extensora, para o reto femoral."

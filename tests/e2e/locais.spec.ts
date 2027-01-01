@@ -25,7 +25,7 @@ test('cadastra o 2º local, escolhe onde treinar hoje, vê a troca explicada e c
   await expect(page.getByRole('group', { name: 'Onde você treina?' })).toBeVisible();
   await page.getByRole('button', { name: 'Salvar local' }).click();
   await expect(page.getByText(/Dê um nome ao local/)).toBeVisible();
-  await page.getByRole('button', { name: 'Academia', exact: true }).click();
+  await page.getByRole('group', { name: 'Nome do local' }).getByRole('button', { name: 'Academia', exact: true }).click();
   for (const item of ['Leg press', 'Cadeira flexora', 'Barra fixa', 'Banco reto']) await marcarItem(page, item);
   await page.getByRole('button', { name: 'Salvar local' }).click();
   await expect(page.getByRole('heading', { name: 'Meus locais' })).toBeVisible();
@@ -44,7 +44,7 @@ test('cadastra o 2º local, escolhe onde treinar hoje, vê a troca explicada e c
   // Pacote 2 (15/11/2026): o exercício de agachar da Ana é o goblet (antes, o búlgaro); na Academia, sem halteres, ele
   // vira o leg press, com o mesmo motivo.
   // sessão de textos (16/11/2026): a lista das trocas fica a um toque (a lista do dia, logo abaixo, já mostra os exercícios)
-  await expect(onde).toContainText('Em Academia: o treino muda.');
+  await expect(onde).toContainText('Em Academia: treino já ajustado ao que tem aqui.');
   await onde.locator('summary', { hasText: /^\d+ trocas?$/ }).click();
   const trocas = page.getByRole('list', { name: 'Trocas em Academia' });
   await expect(trocas).toContainText('Aqui não tem halteres: agachamento goblet com calcanhar elevado → leg press.');
@@ -94,4 +94,59 @@ test('"prefiro este" nas alternativas: um toque marca, outro desfaz, e o program
   await cartao.getByRole('button', { name: `Você prefere ${nome} · desfazer` }).click();
   await expect(cartao.getByRole('button', { name: `Prefiro ${nome}` })).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByText('Versão nova do programa.')).toHaveCount(0);
+});
+
+// 01/01/2027 (docs/revisoes/duas-academias): alternar entre dois lugares sem recomeçar, à vista no cadastro e no treino.
+test('pela tela do treino: cadastra a academia em poucos toques, ela vira a base, e dá para ir e voltar', async ({ page }) => {
+  await ana(page);
+  await page.getByRole('link', { name: 'Treinar em outro lugar' }).click();
+  await expect(page.getByRole('heading', { name: 'Novo local' })).toBeVisible();
+  // o toque no lugar sugere o nome; o 1º lugar também ganha um
+  await page.getByRole('button', { name: 'Academia completa' }).click();
+  await expect(page.getByRole('textbox', { name: 'Nome do local' })).toHaveValue('Academia');
+  const primeiro = page.getByRole('textbox', { name: 'E o lugar que você já cadastrou?' });
+  await primeiro.fill('academia');
+  await page.getByRole('button', { name: 'Salvar local' }).click();
+  await expect(page.getByText('Os dois lugares estão com o mesmo nome.')).toBeVisible();
+  await primeiro.fill('Prédio');
+  await page.getByRole('button', { name: 'Salvar local' }).click();
+
+  const folha = page.getByRole('dialog', { name: 'Montar o treino pela Academia?' });
+  await expect(folha).toContainText('A Academia tem mais opções que o Prédio.');
+  await expect(folha.getByRole('button', { name: 'Agora não' })).toBeVisible();
+  await print(page, 'base');
+  await folha.getByRole('button', { name: 'Montar pela Academia' }).click();
+
+  const onde = page.getByRole('group', { name: 'Onde vou treinar hoje?' });
+  await expect(onde.getByRole('button', { name: 'Academia' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(onde).not.toContainText('ajustado');
+  await onde.getByRole('button', { name: 'Prédio' }).click();
+  await expect(onde).toContainText('Em Prédio: treino já ajustado ao que tem aqui.');
+  await print(page, 'predio');
+  await expect(page.getByText('Versão nova do programa.')).toHaveCount(0);
+
+  // trocar a base de volta, em Meus locais: muda na hora, e o app volta a sugerir a mais completa
+  await onde.getByRole('link', { name: 'Meus locais' }).click();
+  await expect(page.getByRole('list', { name: 'Locais' })).toContainText('o treino é montado por aqui');
+  await page.getByRole('button', { name: 'Montar o treino pelo Prédio' }).click();
+  await expect(page.getByText('Pronto: o treino agora é montado pelo Prédio.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Montar o treino pela Academia?' })).toBeVisible();
+});
+
+test('no cadastro: quem treina em mais um lugar já sai com os dois', async ({ page }) => {
+  await ana(page, {
+    equipamentoExtra: async (p) => {
+      await p.getByLabel('Sim, em mais um').check();
+      await expect(p.getByRole('button', { name: 'Gerar meu programa' })).toHaveCount(0);
+      await p.getByRole('button', { name: 'Continuar' }).click();
+      await p.getByRole('button', { name: 'Academia completa' }).click();
+      await p.getByRole('button', { name: 'Salvar local' }).click();
+      await p.getByRole('dialog').getByRole('button', { name: 'Agora não' }).click();
+      await expect(p.getByRole('heading', { name: 'Seu treino está pronto' })).toBeVisible();
+      // volta ao passo do equipamento, para a jornada seguir: com dois lugares, a pergunta não se repete
+      await p.goto('/comecar/inventario');
+      await expect(p.getByText('Você treina em mais algum lugar?')).toHaveCount(0);
+    },
+  });
+  await expect(page.getByRole('group', { name: 'Onde vou treinar hoje?' }).getByRole('button', { name: 'Academia' })).toBeVisible();
 });
