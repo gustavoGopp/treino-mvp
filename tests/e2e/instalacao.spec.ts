@@ -64,3 +64,32 @@ for (const semPacote of [false, true]) {
     }
   });
 }
+
+test('numa versão nova, com a maior parte no aparelho, o pacote não é baixado de novo', async ({ page }) => {
+  test.setTimeout(90_000);
+  const s = await servir();
+  try {
+    await page.goto(s.url);
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+    // como numa atualização: 3 em cada 10 arquivos mudaram, e a instalação roda outra vez
+    await page.evaluate(async () => {
+      const cofre = await caches.open((await caches.keys()).find((c) => c.includes('precache'))!);
+      const js = (await cofre.keys()).filter((q) => q.url.endsWith('.js'));
+      await Promise.all(js.filter((_, i) => i % 10 < 3).map((q) => cofre.delete(q)));
+      await (await navigator.serviceWorker.getRegistration())!.unregister();
+    });
+    s.pedidos.length = 0;
+    await page.reload();
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+    expect(s.pedidos).toContain('/instalacao.json');
+    expect(s.pedidos).not.toContain('/instalacao-pacote.json');
+    const faltam = await page.evaluate(async (lista) => {
+      const cofre = await caches.open((await caches.keys()).find((c) => c.includes('precache'))!);
+      const tem = new Set((await cofre.keys()).map((q) => new URL(q.url).pathname.slice(1)));
+      return lista.filter((a) => !tem.has(a));
+    }, JSON.parse(await readFile('dist/instalacao.json', 'utf8')) as string[]);
+    expect(faltam).toEqual([]);
+  } finally {
+    s.fechar();
+  }
+});

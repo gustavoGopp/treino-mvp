@@ -2974,9 +2974,9 @@ Três pedidos do Gustavo, feitos depois de ver o começo novo no ar.
 
 **De onde veio.** A conferência do app publicado, depois do PR 20: numa 1ª visita, ele só ficava pronto para abrir sem internet depois de 147 segundos. Quem abrisse o link, fechasse e fosse para a academia podia ficar sem o app.
 
-**O que mudou.** O app tem mais de mil arquivos pequenos, e o navegador os baixava um de cada vez. Agora a instalação traz todos num arquivo só (`public/sw-instalar.js`). Medido aqui, com 0,1 s por ida à rede: de 118 para 3,3 segundos, e cerca de 1,3 MB comprimidos em vez de 2,1 MB.
+**O que mudou.** O app tem mais de mil arquivos pequenos, e o navegador os baixava um de cada vez. Agora a instalação traz os `.js`, que são quase todos, num arquivo só (`public/sw-instalar.js`). Medido aqui, com 0,1 s por ida à rede: de 118 para 3,3 segundos, e cerca de 1,3 MB comprimidos em vez de 2,1 MB.
 
-**Decisões.** O Workbox segue dono da instalação: confere a lista e baixa o que faltar. Se o pacote falhar, só demora mais. Numa versão nova com menos de 200 arquivos a baixar, o pacote não é usado, para não gastar dados à toa. Pedir vários arquivos ao mesmo tempo foi medido antes e só chegou a 41 segundos. As telas não baixam nada a mais.
+**Decisões.** O Workbox segue dono da instalação: confere a lista e baixa o que faltar. Se o pacote falhar, só demora mais. Numa versão nova, com a maior parte já no aparelho, o pacote não é usado: gastaria mais dados, e a versão de antes segue funcionando enquanto a nova chega. A revisão por quem não escreveu o código pegou que a primeira conta deixava o pacote entrar em toda atualização. Pedir vários arquivos ao mesmo tempo foi medido antes e só chegou a 41 segundos. As telas não baixam nada a mais.
 
 **Rascunho de post.** "Meu app funcionava sem internet. Só que levava dois minutos e meio para ficar pronto, e ninguém avisava. Juntei mil arquivos em um: três segundos."
 
