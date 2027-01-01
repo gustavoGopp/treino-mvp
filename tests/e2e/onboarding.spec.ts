@@ -93,6 +93,28 @@ test('divisão sem nada para puxar: a recomendada é a de corpo todo, como o pro
   await expect(divisao.getByText('Recomendada', { exact: true })).toHaveCount(0);
 });
 
+// 01/01/2027, no GitHub (PR 13): havia um vão de 48 px embaixo da barra; quando a rolagem chegava ao fim, a barra subia e o
+// toque em "Continuar" caía fora do botão.
+for (const [width, height] of [[206, 420], [360, 640], [412, 839]] as const)
+  test(`"Continuar" fica no mesmo lugar até o fim da rolagem (${width} px)`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Começar', exact: true }).click();
+    await triagemNenhuma(page);
+    await page.getByLabel('Menos de 6 meses').check();
+    await page.getByLabel(/^Estou treinando/).check();
+    await page.getByLabel('Sim', { exact: true }).check();
+    await expect(page.getByRole('button', { name: 'Continuar' })).toBeVisible();
+    const lugares = await page.evaluate(() => {
+      const fim = document.documentElement.scrollHeight - window.innerHeight;
+      return [fim - 120, fim - 24, fim].map((y) => {
+        window.scrollTo({ top: y, behavior: 'instant' });
+        return Math.round(document.querySelector('.acao-fixa button')!.getBoundingClientRect().top);
+      });
+    });
+    expect(new Set(lugares).size, `o botão andou: ${lugares.join(', ')}`).toBe(1);
+  });
+
 test('triagem com "sim" bloqueia, e confirmar a liberação desbloqueia', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Começar', exact: true }).click();

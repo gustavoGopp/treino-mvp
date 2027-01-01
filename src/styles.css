@@ -210,6 +210,9 @@ header.top{position:sticky;top:0;z-index:4;background:var(--fundo);padding:var(-
 .iconbtn{width:var(--h48);height:var(--h48);border-radius:var(--r16);border:0;background:var(--superficie-2);cursor:pointer;display:grid;place-items:center;color:var(--texto);flex:none}
 .iconbtn:active{transform:scale(.94)}
 /* a ação principal da tela fica embaixo, ao alcance do polegar */
+/* sem vão embaixo da barra: com ele, a barra subia 48 px quando a rolagem chegava ao fim, e o toque em "Continuar" caía fora
+   do botão. A barra já tem o próprio respiro. */
+.app:not(.com-nav):has(.acao-fixa:not(.acao-boas)){padding-bottom:0}
 .acao-fixa{position:sticky;bottom:0;z-index:3;margin:0 calc(-1 * var(--s16));padding:var(--s16) var(--s16) calc(var(--s16) + env(safe-area-inset-bottom,0px));background:var(--fundo)}
 .dois{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--s8)}
 .dois .btn{min-width:0;padding-left:var(--s8);padding-right:var(--s8)}
