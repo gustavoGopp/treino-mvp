@@ -9,6 +9,9 @@ test.use({ launchOptions: { args: ['--use-gl=angle', '--use-angle=swiftshader', 
 
 // montar o corpo e o desenho das luzes no processador leva alguns segundos; num celular, a placa de vídeo faz
 const expect = esperar.configure({ timeout: 20_000 });
+// No GitHub, o teste que monta o palco duas vezes levou 30,5 s, com tudo certo, e estourou o limite de 30 s (01/01/2027; aqui, 11 s):
+// só tirar a placa esperou 10,9 s pelo desenho feito no processador. O rastro mostra cada passo andando até o fim.
+test.describe.configure({ timeout: 90_000 });
 
 const ligar3d = (page: Page) => page.addInitScript(() => localStorage.getItem('treino-mvp:boneco-3d') ?? localStorage.setItem('treino-mvp:boneco-3d', 'sempre'));
 const abrirTreino = async (page: Page) => {
@@ -36,7 +39,6 @@ const pintados = (page: Page, onde: string) =>
   });
 
 test('com placa de vídeo, a pessoa em 3D aparece na série, no "Como fazer" e no guia, sem nada barrado nem erro', async ({ page }) => {
-  test.setTimeout(90_000);
   const problemas: string[] = [];
   page.on('console', (m) => m.type() === 'error' && problemas.push(m.text()));
   page.on('pageerror', (e) => problemas.push(e.message));
