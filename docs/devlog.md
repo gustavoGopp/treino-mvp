@@ -2906,3 +2906,15 @@ A nota de dor, as quedas do drop set e a marca de "acertando o peso" ficam na s�
 **Decisões.** Nenhuma conta mudou: é o mesmo número de séries, desenhado. Os números continuam escritos, porque cor sozinha não informa todo mundo.
 
 **Rascunho de post.** "A tela da semana tinha dez barras, e ninguém lê dez barras. Virou um corpo que enche de cor. Em um segundo, dá para ver que faltou ombro."
+
+## O visual novo, parte C: o cadastro e os ajustes (01/01/2027)
+
+**De onde veio.** Última parte da "Ficha de treino". O Gustavo disse que a tela "Eu" estava básica e difícil de navegar (`revisoes/visual-novo`).
+
+**O que mudou para quem usa.** O cadastro pergunta uma coisa por vez, com botões grandes, e termina em "Seu treino está pronto", com o corpo que o programa trabalha. "Meus dados" virou "Ajustes": cada bloco já mostra a escolha de hoje e abre direto na pergunta. "O que evitar" ganhou desenho.
+
+![O cadastro, os ajustes e o que evitar no celular](revisoes/visual-novo/feito-parte-c.png)
+
+**Decisões.** Nenhuma regra e nenhuma pergunta de saúde mudou.
+
+**Rascunho de post.** "A tela de ajustes escondia as respostas: era preciso abrir cada linha para lembrar o que você tinha escolhido. Agora a resposta é o botão."

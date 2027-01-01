@@ -2,7 +2,7 @@
 
 Primeira de três partes do visual "Ficha de treino", junto com a entrega 3 do plano único (lista do treino e troca). O Gustavo escolheu este caminho em 31/12/2026, depois de recusar quatro mudanças suaves e de achar cinco protótipos criativos, mas pouco práticos. O que ele pediu: entender em segundos qual é o exercício, quanto pegar e como mudar; uma cor por grupo muscular; peso sempre em quilo; botão sem sublinhado.
 
-A parte B (semana, evolução, exercícios) está no fim desta página. A C (cadastro e ajustes) vem depois; enquanto isso, essas telas já usam as letras e as cores novas, com a montagem de antes.
+A parte B (semana, evolução, exercícios) e a C (cadastro e ajustes) estão no fim desta página.
 
 ## O que mudou
 
@@ -88,3 +88,26 @@ Nenhuma regra, conta, texto de saúde ou formato de dado mudou: os números são
 | "1 de 1 semanas com treino" na segunda-feira da segunda semana | a frase só aparece com duas semanas ou mais |
 | Evolução aberta pelo treino voltava para a Semana depois do guia | a origem é devolvida |
 | A aba Exercícios abria sempre no último ponto visitado | o lugar vale uma volta só |
+
+# Parte C: o cadastro e os ajustes (01/01/2027)
+
+![As telas da parte C no celular](feito-parte-c.png)
+
+| | Antes | Agora |
+|---|---|---|
+| Boas-vindas | o Boneco no meio do texto | o alto verde com o Boneco; o aviso de segurança continua inteiro à vista, acima do "Começar" |
+| Perguntas | formulário | a pergunta é o título, e os números são botões grandes |
+| Equipamento | uma lista do que foi marcado e outra para marcar | uma grade só, com fotos; "Marcados" é o primeiro filtro, e o cartão marcado diz o detalhe ("1 a 12 kg") |
+| Fim do cadastro | caía direto no programa | "Seu treino está pronto": o corpo que o programa trabalha e os dias |
+| Meus dados | linhas iguais, uma embaixo da outra | "Ajustes": o plano em blocos que já mostram a escolha de hoje e abrem na pergunta certa |
+| Algo a evitar | listas de nomes | "O que evitar": aparelhos e exercícios com desenho, e o marcado fica riscado |
+
+Nenhuma regra, conta, pergunta de saúde ou formato de dado mudou. Nos textos de saúde e de privacidade, só o nome do lugar que eles citam ("Meus dados" virou "Ajustes").
+
+## Decisões
+
+- **"Ver o treino de hoje" é um toque a mais no cadastro.** O caminho todo tem 14 toques, e o limite é 15. O programa já está salvo quando a tela aparece.
+- **"Não, nenhuma" continua no fim das perguntas de saúde**, para a pessoa passar por todas antes de responder.
+- **"O que evitar" começa pelos exercícios do programa.** Os outros ficam em "Outros exercícios", fechados.
+- **As cores e o estilo do Boneco ficam à vista em Ajustes**, sem abrir folha: são duas escolhas de um toque.
+- **O objetivo desceu para depois da divisão**, porque o bloco "Divisão e foco" abre as duas perguntas juntas.
