@@ -140,6 +140,8 @@ export async function andarNaLista(page: Page, passo: 1 | -1) {
   const abertos = await folha.getByRole('listitem').evaluateAll((l) => l.flatMap((e, k) => (e.querySelector('[aria-current]') ? [k] : [])));
   const de = passo > 0 ? Math.max(...abertos) : Math.min(...abertos);
   await folha.getByRole('listitem').nth(de + passo).getByRole('button').click();
+  // a folha ainda fechando mostra a marca do exercício de antes: uma 2ª chamada em seguida leria a lista velha
+  await expect(folha).toHaveCount(0);
 }
 /** O ladrilho do peso (ou da dificuldade) e o das repetições da série. */
 export const pesoDaSerie = (page: Page) => page.locator('.registro > .ladrilhos .peso-da-serie');
