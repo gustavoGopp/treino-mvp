@@ -2993,3 +2993,15 @@ Três pedidos do Gustavo, feitos depois de ver o começo novo no ar.
 **Decisões.** A leitura é por regras, sem IA: não custa nada e nada sai do aparelho. Os ajustes só põem, nunca tiram. Os dados guardados passam para a versão 12. Entrou uma regra nova, de um estudo só: peso subindo é um bom sinal de que o treino funciona.
 
 **Rascunho de post.** "Todo app de treino quer te dar um treino novo. O meu agora começa perguntando: você já tem um? Cola aqui que eu te digo o que falta."
+
+## "Não tem nesta academia" (01/01/2027)
+
+**De onde veio.** O Gustavo só descobre que uma máquina não existe quando chega nela, e trocar treino por treino cansa (`revisoes/nao-tem-aqui`).
+
+**O que mudou para quem usa.** Na folha do exercício e em "Trocar", um botão marca o aparelho que falta. O app mostra o que muda em cada treino, ajusta todos com um toque e deixa desfazer. Em "Meus locais", dá para marcar o aparelho de novo.
+
+![As telas no celular](revisoes/nao-tem-aqui/telas-celular.png)
+
+**Decisões.** Troca só o que depende do que falta; o resto do programa, a semana e as cargas ficam. A regra de escolha é a que já valia no segundo local. Os dados guardados passam para a versão 13.
+
+**Rascunho de post.** "A máquina do seu treino não existe na sua academia. Antes: trocar em cada dia. Agora: um toque, e o app acerta a semana."

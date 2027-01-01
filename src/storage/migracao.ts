@@ -93,6 +93,9 @@ export const MIGRACOES: Record<number, Migracao> = {
   // Nada é convertido. A versão sobe para um app antigo recusar o dado: ele jogaria o campo fora, e o "Atualizar" dele
   // trocaria o treino da pessoa por um do gerador.
   11: (anterior) => ({ ...anterior }),
+  // 12 → 13 ("Não tem nesta academia", 01/01/2027): cada local ganha `faltam`, opcional e ausente. Nada é convertido. A versão
+  // sobe para um app antigo recusar o dado: ele jogaria a lista fora, e a máquina que não existe voltaria ao treino.
+  12: (anterior) => ({ ...anterior }),
 };
 
 /** 8 → 9: grava no programa salvo o nível do cadastro, quando o programa foi gerado com o cadastro de agora. */

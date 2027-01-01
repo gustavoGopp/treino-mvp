@@ -20,7 +20,7 @@ import { alertaPendente } from '../../domain/sessao';
 import { agoraIso, comProgramaNovo, fusoDoAparelho, mesmoConteudo, resultadoDoEstado, useApp } from '../app/estado';
 import { Icone } from '../app/icones';
 import { AvisoInstalar, AvisoSalvar, LembreteCopia } from '../app/avisos';
-import { Marcar, NavInferior, Titulo, Topo } from '../app/ui';
+import { NavInferior, Titulo, Topo } from '../app/ui';
 import { Miniatura } from './Miniatura';
 import { FaixaSemana } from '../acompanhamento/FaixaSemana';
 import { SemanaLeve } from '../acompanhamento/SemanaLeve';
@@ -32,10 +32,13 @@ const QuadroSemAnimacao = lazy(() => import('./SemAnimacao').then((m) => ({ defa
 const Volta = lazy(() => import('./PartesDoPrograma').then((m) => ({ default: m.Volta })));
 const PelaTriagem = lazy(() => import('./PartesDoPrograma').then((m) => ({ default: m.PelaTriagem })));
 const CuidadosPressao = lazy(() => import('./PartesDoPrograma').then((m) => ({ default: m.CuidadosPressao })));
+const Pausado = lazy(() => import('./PartesDoPrograma').then((m) => ({ default: m.Pausado })));
+const BloqueioDoAlerta = lazy(() => import('./PartesDoPrograma').then((m) => ({ default: m.BloqueioDoAlerta })));
 const TempoProposto = lazy(() => import('./PartesDoPrograma').then((m) => ({ default: m.TempoProposto })));
 const FolhaDosAvisos = lazy(() => import('./PartesDoPrograma').then((m) => ({ default: m.FolhaDosAvisos })));
 const OndeHoje = lazy(() => import('./PartesDoPrograma').then((m) => ({ default: m.OndeHoje })));
 const Ajustes = lazy(() => import('./PartesDoPrograma').then((m) => ({ default: m.Ajustes })));
+const FolhaDaFalta = lazy(() => import('../treino/FolhaDaFalta').then((m) => ({ default: m.FolhaDaFalta })));
 const FolhaDoExercicio = lazy(() => import('./FolhaDoExercicio').then((m) => ({ default: m.FolhaDoExercicio })));
 // A pergunta aparece uma vez na vida, e só a quem já anotou placa: fica fora do pacote inicial.
 const MaquinasEmQuilo = lazy(() => import('./MaquinasEmQuilo').then((m) => ({ default: m.MaquinasEmQuilo })));
@@ -55,17 +58,17 @@ export function Programa() {
   const navigate = useNavigate();
   /** O exercício com a folha aberta, pela vaga do programa. */
   const [aberto, setAberto] = useState<string | null>(null);
+  /** O exercício em que a pessoa tocou "Não tem nesta academia". */
+  const [falta, setFalta] = useState<string | null>(null);
   const [diaSel, setDiaSel] = useState(() => {
     const p = estado.programa?.programa;
     return p ? Math.max(0, p.dias.findIndex((d) => d.id === proximoDia(p, estado.historico).id)) : 0;
   });
   // a folha dos avisos ("Ver" na linha do aviso, ou "Ver ajustes possíveis" em "Sobre o programa")
   const [verAvisos, setVerAvisos] = useState(false);
-  // a caixa "Confirmo que fui avaliado" do bloqueio depois de um sinal de alerta do coração
   // a pergunta dos números das máquinas (versão 11), uma vez; "Depois" a deixa para a próxima visita
   const [depois, setDepois] = useState(false);
   const maquinas = useMemo(() => maquinasAPerguntar(estado), [estado]);
-  const [avaliado, setAvaliado] = useState(false);
   // "Onde vou treinar hoje?" (R1b): o último local usado vem lembrado; o nome dele fica à vista.
   const [localHoje, setLocalHoje] = useState(() => localDoTreino(estado)?.id);
   const [ondeAberto, setOndeAberto] = useState(false);
@@ -86,27 +89,9 @@ export function Programa() {
   const semExercicio = gerado?.status === 'sem-exercicio' ? gerado.aviso : null;
   if (triagem.bloqueado || !salvo || semExercicio) {
     return (
-      <div className="wrap app">
-        <Topo direita={<Link to="/dados">Ajustes</Link>} />
-        <main className="conteudo">
-        <AvisoSalvar />
-          <Titulo>Programa pausado</Titulo>
-          <div className="warnbox seguranca">
-            {semExercicio && !triagem.bloqueado ? (
-              <p>
-                {semExercicio.texto}
-              </p>
-            ) : (
-              <p>
-                {triagem.mensagem}
-              </p>
-            )}
-          </div>
-          <Link className="btn" to="/comecar/triagem">
-            Rever a triagem
-          </Link>
-        </main>
-      </div>
+      <Suspense fallback={null}>
+        <Pausado texto={semExercicio && !triagem.bloqueado ? semExercicio.texto : triagem.mensagem} />
+      </Suspense>
     );
   }
 
@@ -154,7 +139,7 @@ export function Programa() {
   const diaDoPrograma = diasDaSemana[Math.min(diaSel, diasDaSemana.length - 1)]!;
   const locais = estado.locais ?? [];
   // O dia no local escolhido (local.treino-do-dia): as trocas e o motivo, antes de começar.
-  const noLocal = locais.length > 1 ? diaDoTreino(estado, { id: agora, inicio: agora, diaId: diaDoPrograma.id, ...(localHoje ? { localId: localHoje } : {}), ...(hoje.semanaLeve ? { semanaLeve: true } : {}) }, fuso) : null;
+  const noLocal = diaDoTreino(estado, { id: agora, inicio: agora, diaId: diaDoPrograma.id, ...(localHoje ? { localId: localHoje } : {}), ...(hoje.semanaLeve ? { semanaLeve: true } : {}) }, fuso);
   const semAjustes = noLocal && !noLocal.noLocalDoPrograma ? noLocal.dia : diaDoPrograma;
   // O que a pessoa mudou só para hoje, antes de começar: a lista já aparece assim, e o treino começa assim.
   const ajustes = lerAjustes(agora, fuso, semAjustes.id, localHoje);
@@ -398,16 +383,9 @@ export function Programa() {
         </div>
         <AvisoSalvar />
         {bloqueadoPorAlerta && (
-          <section className="caixa-erro pilha" aria-labelledby="bloqueio-alerta">
-            <h2 id="bloqueio-alerta">Treino pausado por segurança</h2>
-            <p>O último treino foi encerrado por um sinal de alerta do coração. Só volte a treinar depois de uma avaliação.</p>
-            <Marcar marcado={avaliado} aoMudar={setAvaliado}>
-              Confirmo que fui avaliado e liberado por um médico
-            </Marcar>
-            <button type="button" className="btn" disabled={!avaliado} onClick={() => atualizar((s) => confirmarAvaliacaoDoAlerta(s, agoraIso()))}>
-              Voltar a treinar
-            </button>
-          </section>
+          <Suspense fallback={null}>
+            <BloqueioDoAlerta aoVoltar={() => atualizar((s) => confirmarAvaliacaoDoAlerta(s, agoraIso()))} />
+          </Suspense>
         )}
 
         {resumoSemana && <FaixaSemana r={resumoSemana} />}
@@ -496,6 +474,10 @@ export function Programa() {
                           ajustar(a, mensagem);
                           setAberto(null);
                         },
+                        aoFaltar: () => {
+                          setAberto(null);
+                          setFalta(doAberto.exId);
+                        },
                         aoTrocarSempre: (alt: string) => {
                           const vaga = vagaDe(doAberto);
                           atualizar((e) => trocarSempre(e, dia.id, vaga, alt, agoraIso()));
@@ -506,6 +488,20 @@ export function Programa() {
                         },
                       },
                     })}
+              />
+            </Suspense>
+          )}
+          {falta && localHoje && (
+            <Suspense fallback={null}>
+              <FolhaDaFalta
+                exId={falta}
+                localId={localHoje}
+                aoFechar={() => setFalta(null)}
+                aoAjustar={(antes) => {
+                  setFalta(null);
+                  setAntesDeGerar(antes);
+                  setAviso('Treinos ajustados.');
+                }}
               />
             </Suspense>
           )}

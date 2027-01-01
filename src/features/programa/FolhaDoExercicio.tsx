@@ -3,13 +3,14 @@ import { Link } from 'react-router-dom';
 import { POR_ID } from '../../domain/biblioteca';
 import type { ExercicioNoLocal } from '../../domain/locais';
 import { reservaPorExtenso, seriesPorExtenso, tempoNoRelogio as tempo } from '../../domain/numero';
+import { opcoesDeFalta } from '../../domain/locais/opcoes-de-falta';
 import { jaEOPrimeiro, parNaLista, vagaDe, type AjustesDeHoje } from '../../domain/sessao/ajustes';
 import type { Estado } from '../../storage/esquema';
 import { agoraIso } from '../app/estado';
 import { corDo } from '../app/cor';
 import { Folha } from '../app/Folha';
 import { linkDoGuia } from '../guia/link';
-import { trocaNosProximos } from '../treino/acoes';
+import { trocaNosProximos } from '../treino/acoes-na-troca';
 import { TrocarExercicio } from '../treino/TrocarExercicio';
 import { MiniaturaDe } from './MiniaturaDe';
 import { GuiaSemAnimacao } from './SemAnimacao';
@@ -17,7 +18,7 @@ import { GuiaSemAnimacao } from './SemAnimacao';
 const NotaDoExercicio = lazy(() => import('../guia/NotaDoGuia').then((m) => ({ default: m.NotaDoExercicio })));
 
 /** O que a pessoa muda só para hoje, antes de começar. Ausente com um treino em andamento: lá, a troca é na tela do treino. */
-type Hoje = { ajustes: AjustesDeHoje; aoMudar: (a: AjustesDeHoje, mensagem: string) => void; aoTrocarSempre: (alt: string) => void };
+type Hoje = { ajustes: AjustesDeHoje; aoMudar: (a: AjustesDeHoje, mensagem: string) => void; aoTrocarSempre: (alt: string) => void; /** "Não tem nesta academia" */ aoFaltar: () => void };
 
 /**
  * A folha de um exercício do programa: como fazer, a meta de hoje, a troca (só hoje ou sempre), fazer primeiro e não fazer
@@ -91,6 +92,11 @@ export function FolhaDoExercicio({
           </button>
         </p>
       )}
+      {x.noLugarDe && !trocadoHoje && (
+        <p className="ajuda">
+          No lugar de {POR_ID[x.noLugarDe]?.nome.toLowerCase()}, pelo que tem aqui. <Link to="/locais">Meus locais</Link>
+        </p>
+      )}
       {hoje && trocadoHoje && (
         <p className="ajuda">
           No lugar de {POR_ID[vaga]?.nome.toLowerCase()}, só hoje.{' '}
@@ -116,6 +122,12 @@ export function FolhaDoExercicio({
             <button type="button" className="acao-larga" disabled={dia.length < 2} onClick={() => mudar({ fora: [...hoje.ajustes.fora, vaga] }, `Hoje, sem ${nome}.`)}>
               Não fazer hoje
             </button>
+            {opcoesDeFalta(x.exId, {}).length > 0 && (
+              <button type="button" className="acao-larga" onClick={hoje.aoFaltar}>
+                Não tem nesta academia
+                <small>Ajusta todos os treinos</small>
+              </button>
+            )}
           </div>
           {x.alternativas.length > 0 && (
             <>

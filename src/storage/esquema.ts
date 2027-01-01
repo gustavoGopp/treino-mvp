@@ -5,6 +5,7 @@ import { comCuidadosDaPressao } from '../domain/gerador/pressao';
 import { comTrocasSempre } from '../domain/gerador/trocas-sempre';
 import { DIVISAO_IDS } from '../domain/gerador/divisoes';
 import { CONFIANCA_TECNICA, TEMPOS_DE_TREINO } from '../domain/nivel';
+import { FALTAS, semFaltas, type Falta } from '../domain/locais/sem-faltas';
 import { NIVEIS } from '../domain/regras';
 import { ITEM_IDS, inventarioSchema, type ItemId } from '../domain/taxonomia/equipamentos';
 import { avaliarTriagem, RESPOSTA_IDS, type RespostaId } from '../domain/triagem';
@@ -12,7 +13,7 @@ import { avaliarTriagem, RESPOSTA_IDS, type RespostaId } from '../domain/triagem
 // Estado guardado no aparelho (IndexedDB) e no arquivo de exportação. Versionado: toda mudança de formato
 // ganha uma versão nova e uma migração em src/storage/migracao.ts, com teste.
 
-export const VERSAO_ESTADO = 12;
+export const VERSAO_ESTADO = 13;
 
 const enumDe = <T extends string>(xs: readonly T[]) => z.enum(xs as unknown as [T, ...T[]]);
 const ids = <T extends { id: string }>(xs: readonly T[]) => xs.map((x) => x.id) as T['id'][];
@@ -173,6 +174,8 @@ export const localSchema = z.object({
   id: z.string().regex(/^local-\d+$/),
   nome: z.string().trim().min(1).max(40),
   inventario: inventarioSchema,
+  /** O que a pessoa marcou que não tem ali (versão 13; "Não tem nesta academia"). Ausente = nada marcado. */
+  faltam: z.array(enumDe(FALTAS)).optional(),
 });
 export type Local = z.infer<typeof localSchema>;
 
@@ -288,6 +291,24 @@ export function comInventario(e: Estado, id: string | undefined, inventario: Loc
   if (alvo && locais.some((l) => l.id === alvo))
     return { ...e, locais: locais.map((l) => (l.id === alvo ? { ...l, inventario, ...(nome ? { nome } : {}) } : l)) };
   return { ...e, locais: [...locais, { id: alvo ?? novoLocalId(e), nome: nome ?? NOME_LOCAL_PADRAO, inventario }] };
+}
+/** O que o local tem de verdade: o cadastro, sem o que a pessoa marcou que falta. */
+export const inventarioReal = (l: Pick<Local, 'inventario' | 'faltam'> | undefined): Local['inventario'] => (l ? semFaltas(l.inventario, l.faltam) : {});
+/** O local com outra lista do que falta. */
+export const comFaltam = (l: Local, faltam: readonly Falta[]): Local => {
+  const { faltam: _, ...resto } = l;
+  void _;
+  return faltam.length ? { ...resto, faltam: [...faltam] } : resto;
+};
+/**
+ * Antes de o gerador montar o programa de novo, o que falta sai do cadastro do local principal: o programa novo já nasce sem
+ * ele. O treino que a pessoa trouxe não passa por isso: os exercícios são os dela, e a lista continua trocando o que não dá.
+ */
+export function semPendencias(e: Estado): Estado {
+  const principal = localPrincipal(e);
+  if (e.treinoProprio || !principal?.faltam?.length) return e;
+  const limpo = comFaltam({ ...principal, inventario: inventarioReal(principal) }, []);
+  return { ...e, locais: e.locais!.map((l) => (l.id === principal.id ? limpo : l)) };
 }
 /**
  * Por que um local não pode ser apagado agora, ou null se pode (pacote D2, 22/11/2026). O programa tem de seguir
