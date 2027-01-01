@@ -2961,3 +2961,11 @@ A conferência do GitHub do PR 19 deu quatro falhas, numa máquina mais lenta qu
 
 - **Três eram um defeito de verdade, da entrega do 3D.** Ao fechar "Como fazer", o palco muda de lugar. Se o aparelho engasga, "saiu da tela" e "voltou" chegam juntos, e o app lia só o primeiro: a pessoa ficava parada, só com a imagem. Visto aqui em 1 de 14 tentativas com o computador freado. Agora vale o último aviso, também nos dois lugares do desenho antigo, e há um teste que força o caso.
 - **A quarta é o cartão da semana.** A imagem ficou por mais de 5 s sem sair. Não consegui repetir (32 tentativas, 12 delas com a máquina sobrecarregada). O único passo que podia esperar era o `toBlob`, que o navegador deixa para quando está ocioso. Agora a imagem sai na hora do toque. A causa é provável, não provada.
+
+## Logo novo, o lugar de hoje mais discreto e a pessoa em 3D mais nítida (01/01/2027)
+
+Três pedidos do Gustavo, feitos depois de ver o começo novo no ar.
+
+- **Logo.** A pessoa em 3D de costas, na barra, com as costas, os ombros e os braços acesos. Ele recusou os três primeiros (pessoa em formas chapadas, um T de peças e um halter) e escolheu este entre três da segunda rodada. É o mesmo corpo e o mesmo movimento do app, fotografado em 1.400 pontos. Os tamanhos saem de `scripts/icone/icones.py`; a foto e o programa que a tira ficam nos arquivos do projeto, em `logo/final/`.
+- **Onde vou treinar hoje.** Com dois lugares, a pergunta ocupava o alto da tela com título, botões, caixa de trocas e link. Agora é uma linha pequena, com o nome do lugar e quantas trocas ele pede ("Prédio, 2 trocas"). Um toque abre os lugares, as trocas e "Meus locais". Trocar de lugar passou de um para dois toques, em troca de o treino ficar à vista.
+- **Nitidez no celular.** A pessoa em 3D tinha um teto de 2 pontos por ponto de tela, e os celulares têm cerca de 3. Além disso, doze quadros lentos, comuns ao abrir a tela, baixavam a nitidez pelo resto do uso. Agora ela nasce na resolução da tela, e só perde nitidez se a lentidão durar. A pessoa da abertura também foi refeita com mais pontos (de 660 para 780 de largura), num arquivo 11% menor. Falta conferir num celular de verdade: mais pontos pedem mais da placa de vídeo.
