@@ -28,6 +28,7 @@ import type { Inventario } from '../../domain/taxonomia/equipamentos';
 import { ALERTA_DEPOIS_DO_TREINO, avaliarDor, avaliarSinal, type Sinal } from '../../domain/triagem';
 import type { Estado } from '../../storage/esquema';
 import { AvisoSalvar } from '../app/avisos';
+import { use3d } from '../app/boneco3d';
 import { corDo, useCorDaTela, useCorDoTopo } from '../app/cor';
 import { agoraIso, fusoDoAparelho, useApp } from '../app/estado';
 import { Folha } from '../app/Folha';
@@ -194,6 +195,14 @@ export function Treino() {
     const t = setTimeout(() => setSalva(null), 5000);
     return () => clearTimeout(t);
   }, [salva]);
+  // o movimento em 3D dos outros exercícios do dia chega logo depois do começo, para abrir mesmo se a rede da academia cair
+  const em3d = use3d();
+  const doDia3d = em3d ? (sessao?.exercicios ?? []).flatMap((e) => POR_ID[e.exId]?.animacaoId ?? []).join(' ') : '';
+  useEffect(() => {
+    if (!doDia3d) return;
+    const t = setTimeout(() => void import('../../engine/tresd/palco').then((m) => m.adiantar(doDia3d.split(' '))).catch(() => undefined), 3000);
+    return () => clearTimeout(t);
+  }, [doDia3d]);
   // a cor da tela é a do músculo do exercício da vez; as folhas abrem fora desta árvore, por isso ela fica no <body>
   const daVez = sessao?.exercicios[Math.min(indice, sessao.exercicios.length - 1)]?.exId;
   const cor = corDo(daVez);

@@ -155,6 +155,15 @@ export function Termos() {
           <p>Se o texto mudar, a versão e a data no topo mudam, e a nova versão fica nesta página.</p>
         </section>
 
+        <section aria-labelledby="t-creditos">
+          <h2 id="t-creditos">Créditos do desenho em 3D</h2>
+          <p>
+            Ossos e músculos: BodyParts3D, © The Database Center for Life Science, licença{' '}
+            <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" rel="noreferrer" target="_blank">CC BY 4.0</a>, simplificados e
+            postos em movimento. A pessoa não é ninguém real: veio do MakeHuman (CC0). O desenho usa o three.js (<a href="/licencas/three.txt">licença MIT</a>).
+          </p>
+        </section>
+
         <p className="muted">
           Fontes: LGPD (Lei nº 13.709/2018), arts. 5º, 8º, 9º, 11, 18 e 33; Resolução CD/ANPD nº 2/2022; páginas da Anthropic sobre
           retenção de dados, localização dos servidores e termos comerciais, lidas em 07/11/2026.

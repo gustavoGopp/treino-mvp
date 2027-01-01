@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { use3d } from '../app/boneco3d';
+import { Movimento3d } from '../guia/Movimento3d';
 import { useEstiloBoneco } from '../app/estiloBoneco';
 import { largarCiclo, pedirAoBoneco, pedirCiclo, type Ficha, type QuadroGuia } from '../programa/desenhoFora';
 
@@ -13,7 +15,38 @@ const ANIMACAO = 'goblet';
 
 const reduzMovimento = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
+/** Desde 01/01/2027, a pessoa em 3D (guia/Movimento3d.tsx); onde o 3D não dá, o Boneco. */
 export function BonecoAbertura() {
+  const quer3d = use3d();
+  const [sem3d, setSem3d] = useState(false);
+  return quer3d && !sem3d ? <PessoaAbertura aoFalhar={() => setSem3d(true)} /> : <DesenhoAbertura />;
+}
+
+function PessoaAbertura({ aoFalhar }: { aoFalhar: () => void }) {
+  const lugar = useRef<HTMLDivElement>(null);
+  const t = useRef(0);
+  const [cabe, setCabe] = useState(false);
+  // no celular mais baixo o lugar não aparece (styles.css): aí nada é baixado
+  useEffect(() => setCabe(!!lugar.current?.clientWidth), []);
+  return (
+    <div ref={lugar} className="boneco-abertura stage em3d">
+      {cabe && (
+        <Movimento3d
+          animacaoId={ANIMACAO}
+          rotulo="Uma pessoa fazendo um agachamento"
+          passo={(dt) => {
+            const tocando = !reduzMovimento();
+            if (tocando) t.current += dt;
+            return { t: t.current, modo: 'tec', erro: '', camera: null, tocando, etiquetas: false };
+          }}
+          aoFalhar={aoFalhar}
+        />
+      )}
+    </div>
+  );
+}
+
+function DesenhoAbertura() {
   const estilo = useEstiloBoneco();
   const [ficha, setFicha] = useState<Ficha | null>(null);
   const [desenhou, setDesenhou] = useState(false);

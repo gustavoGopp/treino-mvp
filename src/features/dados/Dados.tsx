@@ -16,6 +16,7 @@ import { Icone } from '../app/icones';
 import { NavInferior, PorQue, Titulo, Topo } from '../app/ui';
 import { Folha } from '../app/Folha';
 import { EscolhaEstiloBoneco } from './EstiloBoneco';
+import { definir3d } from '../app/boneco3d';
 import { apagarEstiloBoneco, useEstiloBoneco } from '../app/estiloBoneco';
 
 // Meus dados: exportar e importar em JSON, apagar tudo e refazer a triagem. Nada sai do aparelho sem a pessoa.
@@ -152,6 +153,7 @@ export function Dados() {
     aplicarTema();
     void desligarAviso(); // o endereço de aviso deste aparelho também some
     apagarEstiloBoneco();
+    definir3d(true);
     setFolha(null);
     // a abertura diz que apagou (pacote D2): antes a pessoa caía nela sem nenhuma palavra sobre o que aconteceu
     navigate('/', { state: { apagou: true } });

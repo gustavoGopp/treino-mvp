@@ -20,7 +20,7 @@
   --cor:#5fe3a6; --cor-suave:#ccf6e3; --cor-noite:#225441; --cor-noite-suave:#183c31; --topo:var(--fundo);
   /* a tela invertida (o fim do descanso) e a tela do treino concluído */
   --inv-fundo:#0B2F2A; --inv-superficie-2:#28504A; --inv-linha:#3A665E; --inv-texto:#FFFFFF; --inv-texto-2:#C5DDD6; --inv-acao:var(--cor); --inv-sobre-acao:#0B2F2A;
-  --noite:#0B2F2A; --halo:rgba(255,255,255,.4); --halo-solido:#FFFFFF;
+  --noite:#0B2F2A; --halo:rgba(255,255,255,.4); --halo-solido:#FFFFFF; --palco3d:#EAF2EF;
   /* BONECO:INICIO as cores do desenho (iguais às de antes) */
   --stage:#f7f9fa; --fig:#1a2833;
   --err:#d1342b; --ghost:#1c9a53; --path:#2457d6;
@@ -51,7 +51,7 @@
     --feito:var(--texto); --feito-suave:var(--superficie-2); --atencao:var(--texto); --atencao-suave:var(--superficie-2);
     --alerta:#FF9F98; --alerta-suave:#54231F; --veu:rgba(0,0,0,.64);
     --inv-fundo:#EAF4F0; --inv-superficie-2:#CFDFD8; --inv-linha:#B5C9C1; --inv-texto:#0B2F2A; --inv-texto-2:#3F5751; --inv-acao:#0B2F2A; --inv-sobre-acao:#FFFFFF;
-    --noite:#17352F; --halo:rgba(255,255,255,.12); --halo-solido:#21413B;
+    --noite:#17352F; --halo:rgba(255,255,255,.12); --halo-solido:#21413B; --palco3d:#3F5F58;
     /* BONECO:INICIO */
     --stage:#10171b; --fig:#e7eef2;
     --err:#f2564c; --ghost:#3ccf7d; --path:#6c96ff;
@@ -67,7 +67,7 @@
   --feito:var(--texto); --feito-suave:var(--superficie-2); --atencao:var(--texto); --atencao-suave:var(--superficie-2);
   --alerta:#FF9F98; --alerta-suave:#54231F; --veu:rgba(0,0,0,.64);
   --inv-fundo:#EAF4F0; --inv-superficie-2:#CFDFD8; --inv-linha:#B5C9C1; --inv-texto:#0B2F2A; --inv-texto-2:#3F5751; --inv-acao:#0B2F2A; --inv-sobre-acao:#FFFFFF;
-  --noite:#17352F; --halo:rgba(255,255,255,.12); --halo-solido:#21413B;
+  --noite:#17352F; --halo:rgba(255,255,255,.12); --halo-solido:#21413B; --palco3d:#3F5F58;
   /* BONECO:INICIO */
   --stage:#10171b; --fig:#e7eef2;
   --err:#f2564c; --ghost:#3ccf7d; --path:#6c96ff;
@@ -358,6 +358,22 @@ button.ver-montagem b{color:var(--atencao)}
 .guia header.top:not(:has(.cab-treino)){position:static}
 .stage{position:relative;background:var(--stage);aspect-ratio:4/3;width:100%}
 .stage svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+/* a pessoa em 3D (src/features/guia/Palco3d.tsx): a tela da placa de vídeo, as etiquetas por cima e, no cartaz, o ângulo */
+.palco3d{position:absolute;inset:0;display:block;overflow:hidden}
+.palco3d canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
+.palco3d > span{position:absolute;left:0;top:0;padding:var(--s4) var(--s8);border-radius:.625rem;font-size:var(--t-rotulo);font-weight:700;line-height:1.2;white-space:nowrap;pointer-events:none;color:#0b2f2a}
+.stage .angulo3d{pointer-events:none}
+.stage .angulo3d[hidden]{display:none}
+.angulo3d path{fill:none;stroke:#ffa06f;stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
+.angulo3d .arco{stroke-width:8}
+.angulo3d circle{fill:#ffa06f}
+.angulo3d text{font-family:var(--font-d);font-weight:800;fill:#0b2f2a;stroke:#ffa06f;stroke-width:8;paint-order:stroke}
+.stage.em3d{--stage:var(--palco3d)}
+.stage.em3d.cartaz{background:#ffa06f}
+/* a imagem parada só aparece se o 3D demorar */
+.espera3d{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;animation:surge .2s .4s both}
+.espera3d:has(+ .palco3d[data-pronto]){display:none}
+@keyframes surge{from{opacity:0}}
 .hud{position:absolute;left:var(--s8);right:var(--s8);top:var(--s8);display:flex;justify-content:space-between;align-items:flex-start;gap:var(--s8);pointer-events:none}
 .phase{padding:var(--s4) var(--s8);font-size:var(--t-rotulo);line-height:1.3;max-width:62%;color:var(--st-ink)}
 .phase b{display:block;font-weight:600}
@@ -602,6 +618,7 @@ img.icone-eq{display:block;flex:none;object-fit:contain;background:#F6F6F4;borde
 .miniatura{width:7rem;aspect-ratio:4/3;background:var(--stage);border-radius:var(--r16);overflow:hidden;display:grid;place-items:center;flex:none}
 .cartao-ex-corpo .miniatura{width:4rem}
 .miniatura svg{width:100%;height:100%;display:block}
+.miniatura.em3d img{width:100%;height:100%;object-fit:contain;display:block}
 /* enquanto o desenho chega do motor: o quadro pulsa de leve, para a espera não parecer defeito */
 .miniatura:empty{animation:espera 1.2s ease-in-out infinite alternate}
 @keyframes espera{from{opacity:.5}to{opacity:1}}
@@ -953,12 +970,14 @@ a.faixa-descanso{text-decoration:none}
 /* ---------- Meus dados, termos, tela de erro e avisos ---------- */
 /* lado a lado quando cabem (todo celular com a letra normal); um embaixo do outro com a letra grande (23/11/2026) */
 .estilos-boneco{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,7rem),1fr));gap:var(--s16)}
+.estilos-boneco:has(img){grid-template-columns:repeat(auto-fit,minmax(min(100%,5.5rem),1fr));gap:var(--s8)}
 .estilo-boneco{position:relative;display:flex;flex-direction:column;gap:var(--s8);padding:var(--s8) var(--s8) var(--s16);text-align:center;border-radius:var(--r16);background:var(--superficie-2);cursor:pointer}
 .estilo-boneco:has(input:checked){box-shadow:inset 0 0 0 2px var(--acao)}
 .estilo-boneco:has(input:focus-visible){outline:3px solid var(--foco);outline-offset:2px}
 /* o cartão inteiro é a área de toque: a caixa de escolha cobre tudo, invisível */
 .estilo-boneco input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 .estilo-boneco > svg{width:100%;aspect-ratio:3/4;background:var(--stage);border-radius:var(--r16);display:block}
+.estilo-boneco > img{width:100%;aspect-ratio:3/4;object-fit:contain;background:var(--palco3d);border-radius:var(--r16);display:block}
 .estilo-boneco .marca{position:absolute;top:var(--s16);right:var(--s16);width:var(--s24);height:var(--s24);border-radius:var(--rp);background:var(--acao);color:var(--sobre-acao);display:none;align-items:center;justify-content:center}
 .estilo-boneco .marca .icone{width:var(--s16);height:var(--s16)}
 .estilo-boneco:has(input:checked) .marca{display:flex}
