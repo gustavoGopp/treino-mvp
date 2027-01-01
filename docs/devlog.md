@@ -2942,3 +2942,15 @@ A nota de dor, as quedas do drop set e a marca de "acertando o peso" ficam na s�
 **Decisões.** Um programa só, escolha do Gustavo: com dois, cada lugar teria a sua fila, e um músculo poderia se repetir ou ficar de fora. A base só muda com o toque da pessoa. Os dados guardados não mudam de formato.
 
 **Rascunho de post.** "Meu app já deixava alternar entre duas academias. Eu mesmo, que uso todo dia, não sabia. Função que ninguém acha não existe."
+
+## O começo do app, do zero (01/01/2027)
+
+**De onde veio.** O Gustavo pediu para refazer por completo a abertura, as perguntas de saúde e o cadastro. Recusou o primeiro desenho, feito de cartões, e aprovou o terceiro (`revisoes/abertura`).
+
+**O que mudou para quem usa.** O começo virou um palco escuro, com a pessoa em 3D que muda a cada resposta: uma pessoa a mais por dia de treino, um arco por faixa de minutos, o músculo que acende quando você escolhe a prioridade, o aparelho do lugar onde você treina. Há uma pergunta por tela, e o "voltar" do celular volta uma pergunta. As condições de saúde cabem numa tela só.
+
+![O começo do app no celular](revisoes/abertura/feito-celular.png)
+
+**Decisões.** As imagens são folhas de quadros prontas, sem carregar o motor 3D antes da primeira pergunta. Nenhuma regra de treino, pergunta de saúde ou formato de dado mudou.
+
+**Rascunho de post.** "Refiz a primeira tela do meu app três vezes. Na que ficou, saíram três frases, e ninguém deve sentir falta delas."
