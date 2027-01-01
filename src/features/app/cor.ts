@@ -5,7 +5,7 @@ import { apagarLocal, gravarLocal, lerLocal, LOCAL } from './local';
 // A cor é do grupo muscular (decisão do Gustavo, 31/12/2026). Os valores de cada grupo estão em src/styles.css, pelo
 // atributo data-cor; aqui só se decide o grupo. A cor nunca é o único sinal: o nome do exercício ou do grupo vai junto.
 export type Cor = 'peito' | 'costas' | 'ombros' | 'bracos' | 'quad' | 'post' | 'glut' | 'pant' | 'abd';
-const DO_MUSCULO: Record<Musculo, Cor> = {
+export const DO_MUSCULO: Record<Musculo, Cor> = {
   peito: 'peito',
   costas: 'costas',
   ombro_anterior: 'ombros',

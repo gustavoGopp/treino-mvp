@@ -4,14 +4,8 @@ import { POR_ID } from '../../domain/biblioteca';
 import { ALTERNATIVAS_A_MOSTRA } from '../../domain/gerador';
 import { corDo } from '../app/cor';
 import { Icone } from '../app/icones';
-import { Miniatura, MiniaturaVazia } from '../programa/Miniatura';
+import { MiniaturaDe } from '../programa/MiniaturaDe';
 import { equivalentes, Preferencias } from '../programa/Prefiro';
-import { temCartao } from '../programa/CartaoTexto';
-
-export const MiniaturaDe = ({ exId }: { exId: string }) => {
-  const animacaoId = POR_ID[exId]?.animacaoId;
-  return animacaoId ? <Miniatura animacaoId={animacaoId} /> : <MiniaturaVazia temTexto={temCartao(exId)} />;
-};
 
 /**
  * "Trocar por": as alternativas do gerador (só o que dá para fazer com o equipamento do local), para hoje ou para sempre.

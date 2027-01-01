@@ -1,84 +1,185 @@
+import { useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { diaEMes as dataCurta, numeroBr } from '../../domain/numero';
-import { POR_ID } from '../../domain/biblioteca';
+import { POR_ID, type Musculo } from '../../domain/biblioteca';
+import { NOME_MUSCULO_CURTO } from '../../domain/gerador';
 import { exerciciosComHistorico, marcasDaSemana, type Marca } from '../../domain/acompanhamento/evolucao';
 import { textoCarga } from '../../domain/sessao';
 import { localDaSessao } from '../../storage/esquema';
-import { TEXTO_ESTADO, type ResumoDaSemana } from '../../domain/acompanhamento/semana';
+import { TEXTO_ESTADO, type MusculoNaSemana, type ResumoDaSemana } from '../../domain/acompanhamento/semana';
+import { corDo, DO_MUSCULO, useCorDoTopo } from '../app/cor';
 import { agoraIso, fusoDoAparelho, useApp } from '../app/estado';
 import { Icone } from '../app/icones';
-import { NavInferior, Titulo, Topo } from '../app/ui';
+import { focoInteiro, NavInferior, Titulo } from '../app/ui';
+import { MiniaturaDe } from '../programa/MiniaturaDe';
 import { aceitarMenosDias, manterDias, semanaDoEstado } from './acoes';
+import { Pontos } from './FaixaSemana';
+import { Corpo, useNivelAnimado, type Nivel } from './Corpo';
+import { corpoDoEstado } from './corpoDoEstado';
 import { SemanaLeve } from './SemanaLeve';
 
 // "A sua semana" (acompanhamento.semana e acompanhamento.mensagens): registro + meta + retorno, sem culpa e sem vermelho.
-// Lote 4 do redesign: o dado antes da oferta (os treinos, as últimas semanas, o que subiu, as séries por músculo) e só
-// então a revisão da meta e a semana leve.
+// Visual novo, parte B (01/01/2027): um corpo que enche de cor a cada série, no lugar das contagens empilhadas. Um toque num
+// dia, num músculo ou numa semana anterior mostra só aquilo. A cor não é o único sinal: os números estão nos botões de
+// músculo. O aviso de dor que se repete vem antes de tudo; as ofertas (menos dias, semana leve), depois dos dados.
 const num = numeroBr;
+const DIAS = [['seg', 'segunda'], ['ter', 'terça'], ['qua', 'quarta'], ['qui', 'quinta'], ['sex', 'sexta'], ['sáb', 'sábado'], ['dom', 'domingo']] as const;
+const maiuscula = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const lista = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} e ${xs.at(-1)}`);
+const nomeDe = (m: Musculo) => NOME_MUSCULO_CURTO[m];
+const treinos = (n: number) => (n === 0 ? 'sem treino' : n === 1 ? '1 treino' : `${n} treinos`);
+const nivelDe = (series: Nivel, metas: Nivel): Nivel => Object.fromEntries(Object.entries(metas).map(([m, meta]) => [m, meta > 0 ? Math.min(1, (series[m as Musculo] ?? 0) / meta) : 0]));
 const TEXTO_MARCA: Record<Marca, string> = { 'subiu-a-carga': 'subiu a carga', recorde: 'recorde' };
 
-/**
- * Os treinos da semana, um a um ("Corpo todo A: feito; …"), só para leitores de tela. Na tela eram quadradinhos, que
- * repetiam o "X de Y" escrito ao lado (régua cara-humana, cortes aprovados pelo Gustavo em 22/11/2026).
- */
-export function Pontos({ r }: { r: ResumoDaSemana }) {
-  return <span className="sr">{r.treinos.map((t) => `${t.nome}: ${t.feito ? 'feito' : 'a fazer'}`).join('; ')}</span>;
-}
-
-/** A faixa curta no "Seu treino", em 1 linha: as bolinhas e "X de Y"; um toque abre a tela completa (lote 4). */
-export function FaixaSemana({ r }: { r: ResumoDaSemana }) {
-  return (
-    <Link className="faixa-semana" to="/semana">
-      <b>A sua semana</b>
-      <Pontos r={r} />
-      <span className="fs-num">
-        {r.feitos} de {r.planejados}
-      </span>
-      <span className="seta" aria-hidden="true">
-        <Icone nome="chevron-right" />
-      </span>
-    </Link>
-  );
-}
-
 export function Semana() {
-  const { estado, atualizar } = useApp();
+  const { estado } = useApp();
   const r = semanaDoEstado(estado, agoraIso(), fusoDoAparelho());
   if (!r) return <Navigate to="/programa" replace />;
   const exercicios = exerciciosComHistorico(estado.historico);
   const subiu = marcasDaSemana(estado.historico, agoraIso(), fusoDoAparelho(), (s) => localDaSessao(estado, s));
-  const escala = Math.max(1, ...r.musculos.map((m) => Math.max(m.meta, m.feitas))) * 1.15;
+  return <TelaDaSemana r={r} exercicios={exercicios} subiu={subiu} />;
+}
+
+function TelaDaSemana({ r, exercicios, subiu }: { r: ResumoDaSemana; exercicios: string[]; subiu: ReturnType<typeof marcasDaSemana> }) {
+  const { estado, atualizar } = useApp();
+  const corpo = corpoDoEstado(estado, r, agoraIso(), fusoDoAparelho());
+  // o que está escolhido: a semana (a de hoje, se nenhuma), e dentro dela um dia ou um músculo, nunca os dois
+  const [passada, setPassada] = useState<string | null>(null);
+  const [foco, setFoco] = useState<{ dia: number } | { musculo: Musculo } | null>(null);
+  useCorDoTopo('.semana-noite', 'semana');
+  const semana = corpo.semanas.find((s) => s.segunda === passada) ?? corpo.semanas.at(-1)!;
+  const dia = foco && 'dia' in foco ? semana.dias[foco.dia] : undefined;
+  const musculo = foco && 'musculo' in foco ? r.musculos.find((m) => m.musculo === foco.musculo) : undefined;
+  // a meta desta semana pode ser a da volta ou a da semana leve; as semanas anteriores se comparam com a do programa
+  const metasDeHoje: Nivel = Object.fromEntries(r.musculos.map((m) => [m.musculo, m.meta]));
+  const metas = semana.esta ? metasDeHoje : corpo.metas;
+  const nivel = useNivelAnimado(dia ? Object.fromEntries(dia.musculos.map((m) => [m, 1])) : nivelDe(semana.series, metas));
+  const escolherMusculo = (m: Musculo) => {
+    if (r.musculos.some((x) => x.musculo === m)) setFoco((f) => (f && 'musculo' in f && f.musculo === m ? null : { musculo: m }));
+  };
+  const feitas = (m: Musculo) => Math.round((semana.series[m] ?? 0) * 10) / 10;
+  const meta = (m: Musculo) => Math.round((metas[m] ?? 0) * 10) / 10;
 
   return (
-    <div className="wrap app com-nav">
-      <Topo />
+    <div className="wrap app com-nav semana-noite">
       <main className="conteudo semana">
         <div className="cabeca-treino">
-          <Titulo>A sua semana</Titulo>
           <p className="ajuda">
-            {dataCurta(r.segunda)} a {dataCurta(r.domingo)}
+            {semana.esta ? 'A sua semana, ' : 'Semana de '}
+            {dataCurta(semana.segunda)} a {dataCurta(semana.domingo)}
           </p>
+          <Titulo>{semana.esta ? `${r.feitos} de ${r.planejados} treinos` : maiuscula(treinos(semana.feitos))}</Titulo>
+          {semana.esta && <Pontos r={r} />}
         </div>
 
-        <section aria-labelledby="treinos" className="pilha">
-          <h2 id="treinos" className="numero-grande">
-            {r.feitos} <small>de {r.planejados} treinos</small>
-          </h2>
-          <Pontos r={r} />
-        </section>
+        <SemanaLeve partes={['dor']} />
 
-        {/* sem semana nenhuma contada ainda (programa novo, sem treino), a faixa das semanas não aparece */}
-        {r.semanas.length > 1 && (
+        <div className="dias-da-semana" role="group" aria-label="Dias da semana">
+          {semana.dias.map((d, i) =>
+            d.treinos.length ? (
+              <button key={d.data} type="button" className={d.hoje ? 'hoje' : undefined} aria-pressed={dia === d} aria-label={`${DIAS[i]![1]}: ${lista(d.treinos)}, feito`} onClick={() => setFoco(dia === d ? null : { dia: i })}>
+                {DIAS[i]![0]}
+                <Icone nome="check" />
+              </button>
+            ) : (
+              <span key={d.data} className={d.hoje ? 'hoje' : undefined}>
+                {DIAS[i]![0]}
+              </span>
+            ),
+          )}
+        </div>
+
+        {semana.esta && !r.feitos && <p className="ajuda centro">O músculo enche de cor a cada série feita.</p>}
+        <div className="corpos">
+          <Corpo vista="frontal" nivel={nivel} escolhido={musculo?.musculo} aoEscolher={escolherMusculo} />
+          <Corpo vista="posterior" nivel={nivel} escolhido={musculo?.musculo} aoEscolher={escolherMusculo} />
+        </div>
+
+        <div className="chips musculos-da-semana" role="group" aria-label="Séries por músculo" onFocus={focoInteiro}>
+          {r.musculos.map(({ musculo: m }) => (
+            <button key={m} type="button" className="chip" data-cor={DO_MUSCULO[m]} aria-pressed={musculo?.musculo === m} onClick={() => escolherMusculo(m)}>
+              {maiuscula(nomeDe(m))}{' '}
+              <b>
+                {num(feitas(m))} de {num(meta(m))}
+              </b>
+            </button>
+          ))}
+        </div>
+
+        <div className="cartao-da-semana" role="status">
+          {musculo ? (
+            <div>
+              <h2>
+                {maiuscula(nomeDe(musculo.musculo))}: {num(feitas(musculo.musculo))} de {num(meta(musculo.musculo))} séries
+              </h2>
+              {semana.esta && <DoMusculo m={musculo} aindaEm={corpo.aindaEm(musculo.musculo)} />}
+            </div>
+          ) : dia ? (
+            <div>
+              <h2>{lista(dia.treinos)}</h2>
+              {dia.musculos.length > 0 && <p>{maiuscula(lista(dia.musculos.map(nomeDe)))}.</p>}
+            </div>
+          ) : !semana.esta ? (
+            <div>
+              <h2>{maiuscula(treinos(semana.feitos))}</h2>
+              <p>As séries, comparadas com a meta do seu programa de hoje.</p>
+            </div>
+          ) : corpo.proximo ? (
+            <>
+              <div>
+                <h2>Próximo: {corpo.proximo.nome}</h2>
+                {corpo.proximo.completa.length > 0 && <p>Completa {lista(corpo.proximo.completa.map(nomeDe))}.</p>}
+              </div>
+              <Link className="btn sec pequeno" to="/programa">
+                Abrir
+              </Link>
+            </>
+          ) : (
+            <div>
+              <h2>Semana completa</h2>
+            </div>
+          )}
+          {!semana.esta && (
+            <button
+              type="button"
+              className="btn sec pequeno"
+              onClick={() => {
+                setPassada(null);
+                setFoco(null);
+              }}
+            >
+              Voltar a esta semana
+            </button>
+          )}
+        </div>
+
+        {corpo.semanas.length > 1 && (
           <section aria-labelledby="semanas" className="pilha">
-            {/* lote M5: a frase estava só no leitor de tela; agora é o título da faixa */}
             <h2 id="semanas" className="secao">
-              {r.comTreino} de {r.semanas.length} semanas com treino
+              Últimas semanas
             </h2>
-            <span className="semanas" role="img" aria-label={`${r.comTreino} de ${r.semanas.length} semanas com treino`}>
-              {r.semanas.map((t, i) => (
-                <i key={i} className={t ? 'on' : ''} />
+            {/* a conta das 8 semanas (acompanhamento.semana); embaixo, o desenho das 4 mais recentes */}
+            <p className="ajuda">
+              {r.comTreino} de {r.semanas.length} semanas com treino
+            </p>
+            <div className="semanas-do-corpo" role="group" aria-label="Últimas semanas">
+              {corpo.semanas.map((s) => (
+                <button
+                  key={s.segunda}
+                  type="button"
+                  aria-pressed={s === semana}
+                  onClick={() => {
+                    setPassada(s.esta ? null : s.segunda);
+                    setFoco(null);
+                    window.scrollTo?.(0, 0);
+                  }}
+                >
+                  <Corpo vista="frontal" nivel={nivelDe(s.series, s.esta ? metasDeHoje : corpo.metas)} />
+                  <b>{s.esta ? 'esta' : dataCurta(s.segunda)}</b>
+                  <small>{treinos(s.feitos)}</small>
+                </button>
               ))}
-            </span>
+            </div>
           </section>
         )}
 
@@ -89,8 +190,9 @@ export function Semana() {
             </h2>
             <ul className="lista-subiu">
               {subiu.map((m) => (
-                <li key={m.exId + (m.localId ?? '')}>
+                <li key={m.exId + (m.localId ?? '')} data-cor={corDo(m.exId)}>
                   <Link to={`/evolucao/${m.exId}`}>
+                    <MiniaturaDe exId={m.exId} />
                     <span>
                       <b>{POR_ID[m.exId]?.nome ?? m.exId}</b>
                       <span className="num">
@@ -127,27 +229,7 @@ export function Semana() {
           </section>
         )}
 
-        <SemanaLeve />
-
-        {/* lote M5: a tabela de músculos saiu da abertura e foi para uma gaveta; a tela abre pelos treinos e pelas semanas */}
-        <details className="box dobra">
-          <summary>Séries por músculo nesta semana</summary>
-          <ul className="musculos" aria-label="Séries efetivas por músculo nesta semana">
-            {r.musculos.map((m) => (
-              <li key={m.musculo} className={`m-${m.estado}`}>
-                <span className="m-nome">{m.nome.charAt(0).toUpperCase() + m.nome.slice(1)}</span>
-                <span className="m-barra" aria-hidden="true">
-                  <i style={{ width: `${Math.round((m.feitas / escala) * 100)}%` }} />
-                  <u style={{ left: `${Math.round((m.meta / escala) * 100)}%` }} />
-                </span>
-                <span className="m-num">
-                  {num(m.feitas)} de {num(m.meta)}
-                </span>
-                {m.estado !== 'sem-treino' && <span className="m-estado">{TEXTO_ESTADO[m.estado]}</span>}
-              </li>
-            ))}
-          </ul>
-        </details>
+        <SemanaLeve partes={['ativa', 'oferta']} />
 
         {exercicios.length > 0 && (
           <details className="box dobra">
@@ -164,9 +246,18 @@ export function Semana() {
             </ul>
           </details>
         )}
-
       </main>
       <NavInferior atual="semana" />
     </div>
+  );
+}
+
+/** O músculo escolhido, em palavras: o que as séries dão, onde ele ainda entra e, se o programa planeja menos, por quê. */
+function DoMusculo({ m, aindaEm }: { m: MusculoNaSemana; aindaEm: string[] }) {
+  return (
+    <p>
+      {maiuscula(TEXTO_ESTADO[m.estado])}.{aindaEm.length > 0 && ` Ainda entra em ${lista([...new Set(aindaEm)])}.`}
+      {m.planejado !== undefined && ` O seu programa planeja ${num(m.planejado)}: ${m.motivo}.`}
+    </p>
   );
 }

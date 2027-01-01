@@ -21,7 +21,7 @@ import { AvisoInstalar, AvisoSalvar, LembreteCopia } from '../app/avisos';
 import { Marcar, NavInferior, Titulo, Topo } from '../app/ui';
 import { Folha } from '../app/Folha';
 import { Miniatura } from './Miniatura';
-import { FaixaSemana } from '../acompanhamento/Semana';
+import { FaixaSemana } from '../acompanhamento/FaixaSemana';
 import { SemanaLeve } from '../acompanhamento/SemanaLeve';
 import { aceitarMargemTempo, recusarMargemTempo, semanaDoEstado, semanaLeveDoEstado, tempoDoEstado } from '../acompanhamento/acoes';
 

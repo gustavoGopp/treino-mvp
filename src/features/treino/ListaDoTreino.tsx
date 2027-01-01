@@ -1,7 +1,7 @@
 import type { ItemDoTreino } from '../../domain/sessao/dupla';
 import { acabou } from '../../domain/sessao/dupla';
 import { corDo } from '../app/cor';
-import { MiniaturaDe } from './TrocarExercicio';
+import { MiniaturaDe } from '../programa/MiniaturaDe';
 
 /** O treino inteiro numa lista: o que já foi feito, o que falta, e um toque leva direto ao exercício. */
 export function ListaDoTreino({ itens, abertos, aoAbrir }: { itens: ItemDoTreino[]; /** O exercício aberto (os dois, na dupla). */ abertos: readonly number[]; aoAbrir: (k: number) => void }) {

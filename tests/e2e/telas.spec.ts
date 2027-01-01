@@ -32,6 +32,8 @@ for (const tema of ['light', 'dark'] as const) {
     await conferir(page);
     await page.goto('/semana');
     await conferir(page);
+    await page.goto('/exercicios');
+    await conferir(page);
     await page.goto('/dados');
     await conferir(page);
     await page.goto('/locais');

@@ -17,7 +17,7 @@ import { camerasNaTela, cameraDoModo } from './cameras';
 import { largarCiclo, pedirAoBoneco, pedirCiclo, type Catalogo, type Ficha, type QuadroGuia } from '../programa/desenhoFora';
 import { useEstiloBoneco } from '../app/estiloBoneco';
 import { agoraIso, fusoDoAparelho, useApp } from '../app/estado';
-import { lerContexto, linkDoGuia } from './link';
+import { lerContexto, voltaSolta, linkDoGuia } from './link';
 import { useTelaAcesa } from '../treino/Temporizador';
 import { Icone } from '../app/icones';
 import { useDescanso } from '../treino/Temporizador';
@@ -140,6 +140,7 @@ function GuiaExercicio({ ex, txt, grupos }: { ex: Ficha; txt: ConteudoExercicio;
 
   // Prescrição da pessoa: a semana vem do treino em andamento (aberto pelo treino) ou do calendário do programa.
   const ctx = lerContexto(params);
+  const solta = voltaSolta(params);
   const programa = app.estado.programa?.programa;
   const sessao = app.estado.sessaoAtual;
   // o descanso em curso segue contando (e avisando no fim) com o guia aberto pelo treino
@@ -361,6 +362,13 @@ function GuiaExercicio({ ex, txt, grupos }: { ex: Ficha; txt: ConteudoExercicio;
                 Senti algo
               </button>
             )}
+          </div>
+        ) : solta ? (
+          <div className="brand cab-treino">
+            <Link className="topo-volta" to={solta.para}>
+              <Icone nome="chevron-left" />
+              {solta.rotulo}
+            </Link>
           </div>
         ) : (
           <>

@@ -44,7 +44,8 @@ import { ListaDoTreino } from './ListaDoTreino';
 import { PalcoTreino } from './PalcoTreino';
 import { RegistroSerie, type Rascunho, type SeriePreenchida } from './Registro';
 import { PerguntaReserva, type Pergunta } from './Reserva';
-import { MiniaturaDe, TrocarExercicio } from './TrocarExercicio';
+import { MiniaturaDe } from '../programa/MiniaturaDe';
+import { TrocarExercicio } from './TrocarExercicio';
 import { PainelDescanso, useDescanso, useTelaAcesa } from './Temporizador';
 
 // Treino em andamento: um exercício por vez, séries registradas com um toque, descanso entre séries,

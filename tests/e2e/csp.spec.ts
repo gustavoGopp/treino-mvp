@@ -42,6 +42,9 @@ test('a política de segurança de conteúdo vem no cabeçalho e não barra nada
   await expect(page.locator('svg').first()).toBeVisible();
   await page.goto('/semana');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.locator('.corpo-semana').first()).toBeVisible();
+  await page.goto('/exercicios');
+  await expect(page.locator('.lista-de-exercicios .miniatura :is(svg, img)').first()).toBeVisible();
   await page.goto('/dados');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await page.goto('/termos');

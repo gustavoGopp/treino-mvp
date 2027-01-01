@@ -204,10 +204,15 @@ const GRUPOS: Record<string, (page: Page) => Promise<void>> = {
     await page.goto('/semana');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await criterios(page); // semana
+    await page.getByRole('group', { name: 'Séries por músculo' }).getByRole('button').first().click();
+    await criterios(page); // semana, com um músculo escolhido
     await page.locator('summary', { hasText: /^Evolução \(\d+\)$/ }).click();
     await page.locator('.lista-evolucao a').first().click();
     await expect(page).toHaveURL(/\/evolucao\//);
     await criterios(page); // evolução
+    await page.goto('/exercicios');
+    await expect(page.locator('.lista-de-exercicios li')).toHaveCount(171);
+    await criterios(page); // a lista de exercícios
   },
   // lote 5
   'dados-e-locais': async (page) => {

@@ -1087,7 +1087,7 @@ roteiro('guia-catalogo', 40, 'guia', 'ninguém', async (r, page) => {
 
 roteiro('fim-ana', 10, 'fim-e-semana', 'ana', async (r, page) => {
   await semear(page, estadoDaPersona('ana'), '/semana');
-  await expect(page.getByRole('heading', { name: 'A sua semana' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /treinos?$/ })).toBeVisible();
   await r.foto('semana-vazia', { titulo: 'Semana sem nenhum treino (programa novo)', comoChegar: 'Início → "Semana" na barra de baixo, antes do 1º treino.', tipo: 'estado vazio' });
   await r.passo('semana, como ler este quadro', async () => {
     // o bloco pode sair da Semana (o texto dele vai para "Entenda o treino" → "A sua semana e as pausas"): só se existir
@@ -1196,7 +1196,7 @@ roteiro('semana-com-historico', 20, 'fim-e-semana', 'ana', async (r, page) => {
   ];
   await r.passo('semana completa', async () => {
     await comTreinos(page, [...antes, { dia: 2, quando: em('11-02') }, { dia: 1, quando: em('11-03') }, { dia: 0, quando: em('11-04'), series: { 'supino-reto': [[8, 12], [8, 12]] } }], '/semana');
-    await expect(page.getByRole('heading', { name: 'A sua semana' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: /treinos?$/ })).toBeVisible();
     // "O que subiu nesta semana" (pode virar "Subiu nesta semana")
     const subiu = page.getByRole('region', { name: /ubiu nesta semana/ });
     const tituloDoSubiu = (await subiu.getByRole('heading').first().innerText()).trim();
@@ -1214,7 +1214,7 @@ roteiro('semana-com-historico', 20, 'fim-e-semana', 'ana', async (r, page) => {
   });
   await r.passo('semana com 2 de 3', async () => {
     await comTreinos(page, [...antes.slice(0, 3), { dia: 0, quando: em('11-02') }, { dia: 1, quando: em('11-03') }], '/semana');
-    await expect(page.getByRole('heading', { name: 'A sua semana' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: /treinos?$/ })).toBeVisible();
     await r.foto('semana-2-de-3', { titulo: 'Semana com 2 de 3 treinos e uma semana anterior sem treino', comoChegar: 'Histórico fictício: 3 treinos há 2 semanas e 2 nesta semana → "Semana".' });
   });
   await r.passo('revisão da meta', async () => {
@@ -1300,7 +1300,7 @@ roteiro('volta-e-semana-leve', 30, 'fim-e-semana', 'ana', async (r, page) => {
     await expect(programa.getByText(/^(Está bom|Dá para melhorar)/)).toBeVisible();
     await r.foto('sobre-o-programa-na-semana-leve', { titulo: '"Entenda o treino" → "O seu programa" na semana leve (a fase fala da semana leve; até 16/11, a folha "Sobre o programa")', comoChegar: 'Com a semana leve ativa: Meus dados → "Entenda o treino" → "O seu programa".', tipo: 'bloco aberto' });
     await page.goto('/semana');
-    await expect(page.getByRole('heading', { name: 'A sua semana' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: /treinos?$/ })).toBeVisible();
     await r.foto('semana-na-semana-leve', { titulo: 'Semana com a semana leve ativa (a meta é a prescrita para a semana)', comoChegar: 'Semana leve aceita → "Semana".', tipo: 'aviso' });
   });
   await r.passo('dor que se repete', async () => {

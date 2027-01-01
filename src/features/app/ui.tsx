@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useId, useRef, useState, type FocusEvent, type ReactNode } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { SELOS, type Regra, type Selo as TipoSelo } from '../../domain/regras';
 import { carregarRegras } from '../../domain/regras/carregar';
@@ -233,10 +233,10 @@ export function Topo({ direita, voltar }: { direita?: ReactNode; voltar?: { para
 }
 
 /**
- * Navegação fixa embaixo, ao alcance do polegar (design v2, item H): o treino, a semana e os dados.
+ * Navegação fixa embaixo, ao alcance do polegar (design v2, item H): o treino, a semana, os exercícios e os dados.
  * Fica nas telas de início; no treino em andamento e no cadastro, não (ali a tela é uma tarefa só).
  */
-export function NavInferior({ atual }: { atual: 'treino' | 'semana' | 'dados' }) {
+export function NavInferior({ atual }: { atual: 'treino' | 'semana' | 'exercicios' | 'dados' }) {
   const item = (id: typeof atual, para: string, rotulo: string, icone: NomeIcone) => (
     <Link to={para} aria-current={atual === id ? 'page' : undefined}>
       <Icone nome={icone} />
@@ -247,6 +247,7 @@ export function NavInferior({ atual }: { atual: 'treino' | 'semana' | 'dados' })
     <nav className="nav-inferior" aria-label="Seções">
       {item('treino', '/programa', 'Treino', 'dumbbell')}
       {item('semana', '/semana', 'Semana', 'calendar-days')}
+      {item('exercicios', '/exercicios', 'Exercícios', 'search')}
       {item('dados', '/dados', 'Meus dados', 'user')}
     </nav>
   );
@@ -495,4 +496,12 @@ export const numeroOu = (s: string): number | undefined => {
   if (s.trim() === '') return undefined;
   const n = Number(s.replace(',', '.'));
   return Number.isFinite(n) ? n : undefined;
+};
+
+/**
+ * Nas faixas que rolam de lado, o navegador dá por visto um botão cortado pela metade. Com o foco do teclado, a faixa anda
+ * até ele aparecer inteiro; no toque não, para o botão não fugir do dedo.
+ */
+export const focoInteiro = (e: FocusEvent<HTMLElement>) => {
+  if (e.target.matches(':focus-visible')) e.target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 };

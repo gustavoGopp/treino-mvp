@@ -329,7 +329,7 @@ details.campo .opcoes{margin-top:var(--s8)}
 .grupo-dados{display:flex;flex-direction:column;gap:var(--s8)}
 
 /* ---------- navegação fixa embaixo: Treino, Semana, Meus dados ---------- */
-.nav-inferior{position:sticky;bottom:0;z-index:4;display:flex;gap:var(--s4);margin:0 calc(-1 * var(--s16));padding:var(--s4) var(--s16) calc(var(--s4) + env(safe-area-inset-bottom,0px));background:var(--fundo)}
+.nav-inferior{position:sticky;bottom:0;z-index:4;display:flex;gap:var(--s4);margin:0 calc(-1 * var(--s16));padding:var(--s4) var(--s4) calc(var(--s4) + env(safe-area-inset-bottom,0px));background:var(--fundo)}
 .nav-inferior a{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--s4);min-height:var(--h56);border-radius:var(--r16);font-size:var(--t-rotulo);font-weight:600;color:var(--texto-2) !important;text-decoration:none}
 .nav-inferior a[aria-current="page"]{color:var(--texto) !important;background:var(--superficie-2);font-weight:700}
 .com-nav .acao-fixa{bottom:calc(var(--h64) + env(safe-area-inset-bottom,0px))}
@@ -943,20 +943,6 @@ a.faixa-descanso{text-decoration:none}
 /* os treinos da semana: blocos; o feito é cheio */
 .numero-grande{display:flex;align-items:baseline;gap:var(--s16);font-size:var(--t-numero);font-weight:700;line-height:1;letter-spacing:-.04em;margin:0}
 .numero-grande small{font-size:var(--t-pergunta);color:var(--texto-2);font-weight:500;letter-spacing:0}
-.musculos{list-style:none;margin:0;padding:0;border-top:1px solid var(--linha)}
-.musculos li{display:grid;grid-template-columns:minmax(6rem,34%) 1fr auto;grid-template-areas:"nome barra num" "estado estado estado";align-items:center;gap:0 var(--s16);min-height:var(--h48);padding:var(--s8) 0;border-bottom:1px solid var(--linha);font-size:var(--t-corpo)}
-.m-nome{grid-area:nome;font-weight:500;line-height:1.25}
-.m-barra{grid-area:barra;position:relative;height:var(--s8);box-shadow:inset 0 0 0 1px var(--borda)}
-.m-barra i{display:block;height:100%;background:var(--texto)}
-.m-crescendo .m-barra i{opacity:.7}
-.m-mantendo .m-barra i{opacity:.45}
-/* a meta é um traço tracejado, como a legenda diz */
-.m-barra u{position:absolute;top:calc(-1 * var(--s4));bottom:calc(-1 * var(--s4));width:0;border-left:2px dashed var(--texto);text-decoration:none}
-.m-num{grid-area:num;font-size:var(--t-apoio);color:var(--texto-2);white-space:nowrap;min-width:4.5rem;text-align:right}
-.m-estado{grid-area:estado;font-size:var(--t-apoio);color:var(--texto-2)}
-.semanas{display:flex;gap:var(--s4);max-width:22.5rem}
-.semanas i{flex:0 1 var(--s48);height:var(--s8);box-shadow:inset 0 0 0 1px var(--borda)}
-.semanas i.on{background:var(--texto);box-shadow:none}
 .lista-evolucao{list-style:none;margin:0;padding:0;border-top:1px solid var(--linha)}
 .lista-evolucao li{border-bottom:1px solid var(--linha)}
 .lista-evolucao a{display:flex;align-items:center;justify-content:space-between;gap:var(--s16);min-height:var(--h48);color:var(--texto);font-weight:500;text-decoration:none}
@@ -1051,9 +1037,7 @@ header.top:has(.cab-treino){container-type:inline-size;container-name:cab}
   .etiqueta{display:block;margin-left:0;letter-spacing:0}
   .seg{flex-wrap:wrap}
   .seg button{min-width:0;padding:0 var(--s4)}
-  /* semana e evolução: cada linha empilha (nome e número em cima, a barra embaixo; a série e a marca, uma por linha) */
-  .musculos li{grid-template-columns:1fr auto;grid-template-areas:"nome num" "barra barra" "estado estado";gap:var(--s4) var(--s8)}
-  .m-num{min-width:0}
+  /* evolução: a série e a marca, uma por linha */
   .pontos-evolucao .pe-linha{grid-template-columns:1fr}
   .pe-marcas{justify-content:flex-start}
   .rx .nw{white-space:normal}
@@ -1063,6 +1047,91 @@ header.top:has(.cab-treino){container-type:inline-size;container-name:cab}
   button.cartao-ex-corpo .miniatura{display:none}
   /* com zoom de 200%, o "Começar" quebra em 2 ou 3 linhas: o foco que rola até um selo precisa de mais folga */
   html:has(.nav-inferior):has(.acao-fixa){scroll-padding-bottom:calc(var(--h64) * 4)}
+}
+
+/* ---------- a semana: a tela é sempre noite, para a cor dos músculos aparecer (visual novo, parte B) ---------- */
+body:has(.semana-noite){
+  --fundo:#0B2F2A;--superficie:#24524A;--superficie-2:#1B443D;--linha:#315F56;--texto:#FFFFFF;--texto-2:#BCD5CD;--borda:#7F9A91;
+  --acao:#5FE3A6;--sobre-acao:#0B2F2A;--acao-suave:#1B443D;--foco:#8CC8FF;--feito:#FFFFFF;--feito-suave:#1B443D;
+  --atencao:#FFFFFF;--atencao-suave:#1B443D;--alerta:#FF9F98;--alerta-suave:#54231F;--topo:#0B2F2A;
+  --corpo-pele:#315F56;--corpo-vazio:#48766C;color:var(--texto);background:var(--fundo);
+}
+html:has(.semana-noite){background:#0B2F2A}
+.semana-noite{--topo:#0B2F2A}
+.semana .titulo{font-size:var(--t-destaque)}
+.semana .centro{text-align:center}
+.dias-da-semana{display:grid;grid-template-columns:repeat(7,1fr);gap:var(--s4);margin:0 calc(-1 * var(--s8))}
+.dias-da-semana > *{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--s4);min-width:0;min-height:var(--h56);padding:0;border:0;border-radius:var(--r16);background:none;color:var(--texto-2);font:inherit;font-size:var(--t-apoio);font-weight:600}
+.dias-da-semana > button{background:var(--acao);color:var(--sobre-acao);cursor:pointer}
+.dias-da-semana > button[aria-pressed="true"]{background:var(--texto);color:var(--fundo)}
+.dias-da-semana > .hoje{box-shadow:inset 0 0 0 2px var(--texto)}
+
+.corpos{display:grid;grid-template-columns:1fr 1fr;height:clamp(calc(var(--h56) * 4),44vh,calc(var(--h64) * 6.5))}
+.corpo-semana{display:block;width:100%;height:100%;min-height:0}
+.c-c{fill:var(--fundo);stroke:var(--fundo);stroke-width:2.5px;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.c-p{fill:var(--corpo-pele)}
+.c-l{fill:none;stroke:var(--fundo);stroke-opacity:.4;stroke-width:.8px;vector-effect:non-scaling-stroke}
+.c-m{stroke:var(--fundo);stroke-width:1.2px;vector-effect:non-scaling-stroke;transition:opacity .2s}
+.corpos .c-m{cursor:pointer}
+.com-foco .c-m:not(.on){opacity:.25}
+.com-foco .c-m.on{stroke:var(--texto);stroke-width:2.5px}
+.corpo-semana stop.cheio{stop-color:var(--cor)}
+.corpo-semana stop.vazio{stop-color:var(--corpo-vazio)}
+/* os botões de músculo e de grupo: a cor num quadradinho ao lado do nome */
+.conteudo > .chips{margin:0 calc(-1 * var(--s16));padding:var(--s4) var(--s16);scroll-padding:0 var(--s16)}
+.chip[data-cor]::before{content:"";flex:none;width:var(--s16);height:var(--s16);border-radius:var(--s4);background:var(--cor)}
+.semana .chip[aria-pressed="true"],.semana .chip[data-cor][aria-pressed="true"]{background:var(--texto);color:var(--fundo)}
+.cartao-da-semana{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s8) var(--s16);min-height:calc(var(--h48) * 2);padding:var(--s16);border-radius:var(--r24);background:var(--superficie-2)}
+.cartao-da-semana > div{flex:1 1 9rem;min-width:0}
+.cartao-da-semana h2{margin:0;font-family:var(--font-d);font-size:var(--t-pergunta);font-weight:800;line-height:1.15;letter-spacing:-.02em;overflow-wrap:break-word}
+.cartao-da-semana p{margin:var(--s4) 0 0}
+.semana-noite :is(.cartao-da-semana,.box) .btn.sec{background:var(--superficie);align-self:center}
+.semanas-do-corpo{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--s8)}
+.semanas-do-corpo button{display:flex;flex-direction:column;align-items:center;gap:var(--s4);min-width:0;padding:var(--s8) 0;border:0;border-radius:var(--r16);background:var(--superficie-2);color:var(--texto);font:inherit;font-size:var(--t-apoio);line-height:1.2;cursor:pointer}
+.semanas-do-corpo button[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--acao)}
+.semanas-do-corpo small{font-size:var(--t-rotulo);color:var(--texto-2)}
+.semanas-do-corpo .corpo-semana{height:calc(var(--h48) * 2);pointer-events:none}
+/* o que subiu e a lista de exercícios: a miniatura na cor do músculo, o nome e o que interessa */
+.semana .lista-subiu,.semana .lista-subiu > li{border:0}
+.lista-subiu .miniatura,.lista-de-exercicios .miniatura{width:var(--h64);aspect-ratio:1}
+.lista-subiu a > .miniatura + span{flex:1;display:flex;flex-direction:column;gap:var(--s4);min-width:0}
+[data-cor] a > .miniatura,[data-cor] div > .miniatura{background:var(--topo)}
+.semana-noite [data-cor] .miniatura{background:var(--cor)}
+.busca-exercicio{width:100%;min-height:var(--h56);padding:0 var(--s16);border:0;border-radius:var(--r16);background:var(--superficie-2);color:var(--texto);font-size:var(--t-corpo);font-weight:500;-webkit-appearance:none;appearance:none}
+.busca-exercicio::placeholder{color:var(--texto-2);opacity:1}
+.lista-de-exercicios{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--s4)}
+.lista-de-exercicios li > *{display:flex;align-items:center;gap:var(--s16);min-height:var(--h64);padding:var(--s4) 0;color:var(--texto);font-weight:400;text-decoration:none}
+.lista-de-exercicios li span{flex:1;display:flex;flex-direction:column;min-width:0;overflow-wrap:break-word}
+.lista-de-exercicios b{line-height:1.2}
+.lista-de-exercicios small{font-size:var(--t-apoio);color:var(--texto-2)}
+.lista-de-exercicios .icone{color:var(--texto-2)}
+/* a evolução: o alto na cor do músculo, com os últimos treinos em degraus */
+.evolucao-tela > header.top{margin:0 calc(-1 * var(--s16)) calc(-1 * var(--s16));padding:max(var(--s8),env(safe-area-inset-top,0px)) var(--s16) var(--s8);background:var(--topo);--texto-2:var(--texto)}
+.evolucao-alto{display:flex;flex-direction:column;gap:var(--s8);margin:0 calc(-1 * var(--s16));padding:var(--s8) var(--s16) var(--s24);border-radius:0 0 var(--r34) var(--r34);background:var(--topo);--texto-2:var(--texto)}
+.evolucao-alto:has(.degraus){padding-bottom:0;overflow:hidden}
+.evolucao-alto.solto{margin:0;padding-top:var(--s16);border-radius:var(--r24)}
+.resumo-evolucao b{white-space:nowrap}
+.evolucao-alto .resumo-evolucao{font-size:var(--t-corpo)}
+.degraus{display:flex;align-items:flex-end;gap:var(--s8);height:calc(var(--h48) * 3);margin-top:var(--s8)}
+.degraus > div{flex:1 1 0;min-width:0;padding-top:var(--s8);border-radius:var(--r16) var(--r16) 0 0;background:var(--superficie);color:var(--texto);text-align:center;line-height:1.1}
+.degraus > div:last-child{background:var(--acao);color:var(--sobre-acao)}
+.degraus b{font-family:var(--font-d);font-size:1.625rem;font-weight:800;letter-spacing:-.02em}
+.degraus small{font-size:var(--t-rotulo);font-weight:600}
+@media (max-width:359px){.dias-da-semana{margin:0;grid-template-columns:repeat(4,1fr)}}
+@media (max-width:279px){
+  .dias-da-semana{grid-template-columns:repeat(3,1fr)}
+  .semanas-do-corpo{grid-template-columns:1fr 1fr}
+  .degraus{height:auto;flex-wrap:wrap;padding-bottom:var(--s16)}
+  .degraus > div{flex:1 0 40%;height:auto !important;padding:var(--s8) 0;border-radius:var(--r16)}
+  .lista-subiu a{flex-wrap:wrap}
+  .lista-de-exercicios li > *{flex-wrap:wrap}
+  .lista-de-exercicios li span{flex:1 1 100%}
+  .lista-de-exercicios .icone{display:none}
+  .opcoes.linha:has(> .btn){grid-template-columns:1fr}
+  /* 4 itens não cabem lado a lado: a barra vira duas linhas e deixa de ficar presa, para sobrar tela */
+  .nav-inferior{position:static;flex-wrap:wrap}
+  .nav-inferior a{flex:1 0 40%}
+  .com-nav .acao-fixa{bottom:0}
 }
 
 /* BONECO:INICIO as cores da legenda do guia (o desenho do Boneco tem o seu próprio CSS, em src/engine/novo/) */

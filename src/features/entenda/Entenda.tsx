@@ -304,9 +304,9 @@ export function Entenda() {
                   indireta vale meia. {semana?.metaPrescrita ? 'Nesta semana, a meta é o que o programa prescreveu para ela.' : 'A meta é a do seu programa.'}
                 </Frase>
                 <Frase regra="acompanhamento.semana">
-                  A barra é o que foi feito; o traço tracejado é a meta. Cheio: na meta · médio: crescendo ({VOLUME.minimoEficazPiso} séries ou mais) ·
-                  claro: mantendo · vazio: ainda sem treino na semana. A semana conta os treinos de qualquer local.
-                </Frase>
+                  O músculo enche de cor até a meta. Com {VOLUME.minimoEficazPiso} séries ou mais, dá para crescer; com menos, dá para manter. A semana
+                  conta os treinos de qualquer local.
+                  </Frase>
                 <Frase regra="deload.semana-leve">
                   A semana leve é sugerida quando o treino pesa demais ou para de progredir; é opcional e serve para descansar, não para crescer.
                 </Frase>

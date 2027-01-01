@@ -9,6 +9,18 @@ export function linkDoGuia(animacaoId: string, ctx: ContextoLink): string {
   return `/guia/${animacaoId}?${q.toString()}`;
 }
 
+// O guia aberto fora do treino (a aba Exercícios e a evolução; visual novo, parte B): sem prescrição, só com o caminho de volta.
+export type OrigemSolta = 'exercicios' | 'evolucao';
+export const linkDoGuiaSolto = (animacaoId: string, de: OrigemSolta, exId: string) => `/guia/${animacaoId}?${new URLSearchParams({ de, ex: exId }).toString()}`;
+
+/** Para onde o guia aberto sem prescrição volta; null no catálogo (sem origem). */
+export function voltaSolta(params: URLSearchParams): { para: string; rotulo: string } | null {
+  const de = params.get('de');
+  if (de === 'exercicios') return { para: '/exercicios', rotulo: 'Voltar aos exercícios' };
+  const exId = params.get('ex');
+  return de === 'evolucao' && exId ? { para: `/evolucao/${encodeURIComponent(exId)}`, rotulo: 'Voltar à evolução' } : null;
+}
+
 export function lerContexto(params: URLSearchParams): ContextoLink | null {
   const de = params.get('de');
   const diaId = params.get('dia');

@@ -10,7 +10,8 @@ import { corDo } from '../app/cor';
 import { Folha } from '../app/Folha';
 import { linkDoGuia } from '../guia/link';
 import { trocaNosProximos } from '../treino/acoes';
-import { MiniaturaDe, TrocarExercicio } from '../treino/TrocarExercicio';
+import { TrocarExercicio } from '../treino/TrocarExercicio';
+import { MiniaturaDe } from './MiniaturaDe';
 import { GuiaSemAnimacao } from './SemAnimacao';
 
 const NotaDoExercicio = lazy(() => import('../guia/NotaDoGuia').then((m) => ({ default: m.NotaDoExercicio })));

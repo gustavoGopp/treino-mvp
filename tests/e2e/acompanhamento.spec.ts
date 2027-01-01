@@ -90,31 +90,42 @@ test('abre "a sua semana" pela faixa do Seu treino: treinos, séries por múscul
   await semToquePequeno(page);
   await faixa.click();
 
-  await expect(page.getByRole('heading', { name: 'A sua semana' })).toBeVisible();
-  await expect(page.getByText('02/11 a 08/11', { exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: /2 de 3 treinos/ })).toBeVisible();
+  await expect(page.getByText('A sua semana, 02/11 a 08/11')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: '2 de 3 treinos' })).toBeVisible();
   // sessão de textos (16/11/2026): a frase da semana saiu da tela e fica em "Entenda o treino"
   await expect(page.getByText(/Se der, o Corpo todo C/)).toHaveCount(0);
-  // lote M5 (22/11/2026): a tabela de músculos foi para uma gaveta; a tela abre pelos treinos e pelas semanas
-  const musculos = page.getByRole('list', { name: 'Séries efetivas por músculo nesta semana' });
-  await expect(musculos).toBeHidden();
-  await page.locator('summary', { hasText: 'Séries por músculo nesta semana' }).click();
-  await expect(musculos).toBeVisible();
-  await expect(musculos.getByRole('listitem').first()).toBeVisible();
-  // Os 4 estados em palavras, nunca em vermelho.
-  await expect(musculos).toContainText(/na meta|dá para crescer|dá para manter/);
-  const cores = await musculos.locator('.m-barra i').evaluateAll((els) => els.map((e) => getComputedStyle(e).backgroundColor));
-  expect(cores.every((c) => c === cores[0])).toBe(true);
+  // visual novo, parte B: os números estão escritos nos botões de músculo; o desenho do corpo só os repete em cor
+  const musculos = page.getByRole('group', { name: 'Séries por músculo' });
+  await expect(musculos.getByRole('button').first()).toHaveText(/^Peito\s+[\d,]+ de [\d,]+$/);
+  const cartao = page.locator('.cartao-da-semana');
+  await expect(cartao).toContainText('Próximo: Corpo todo C');
+  // um toque no músculo diz o que aquelas séries dão (um dos estados, em palavras) e onde ele ainda entra
+  await musculos.getByRole('button', { name: /^Costas/ }).click();
+  await expect(cartao).toContainText(/Costas: [\d,]+ de [\d,]+ séries/);
+  await expect(cartao).toContainText(/Na meta|Dá para crescer|Dá para manter/);
+  await expect(cartao).toContainText('Ainda entra em Corpo todo C.');
+  await musculos.getByRole('button', { name: /^Costas/ }).click();
+  await expect(cartao).toContainText('Próximo: Corpo todo C');
+  // um toque no dia mostra o treino dele; só os dias com treino são botões
+  const dias = page.getByRole('group', { name: 'Dias da semana' });
+  await expect(dias.getByRole('button')).toHaveCount(2);
+  await dias.getByRole('button', { name: 'terça: Corpo todo B, feito' }).click();
+  await expect(cartao.getByRole('heading', { name: 'Corpo todo B' })).toBeVisible();
   // Semanas de 19/10 (3 treinos), 26/10 (nenhum) e a de hoje (2): 2 de 3, sem sequência que zera.
-  // lote M5: a contagem em palavras é o título da faixa, à vista (antes, só no nome acessível dos quadradinhos)
-  await expect(page.getByRole('heading', { name: '2 de 3 semanas com treino' })).toBeVisible();
-  await expect(page.getByRole('img', { name: '2 de 3 semanas com treino' })).toBeVisible();
+  await expect(page.getByText('2 de 3 semanas com treino')).toBeVisible();
+  const semanas = page.getByRole('group', { name: 'Últimas semanas' });
+  await expect(semanas.getByRole('button')).toHaveText([/19\/10\s*3 treinos/, /26\/10\s*sem treino/, /esta\s*2 treinos/]);
+  await semanas.getByRole('button').first().click();
+  await expect(page.getByRole('heading', { level: 1, name: '3 treinos' })).toBeVisible();
+  await expect(dias.getByRole('button')).toHaveCount(3);
+  await page.getByRole('button', { name: 'Voltar a esta semana' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: '2 de 3 treinos' })).toBeVisible();
   await print(page, 'semana');
   await semToquePequeno(page);
   // o que saiu da tela está em "Entenda o treino": a frase da semana e como ler o quadro
   const pausas = await entenda(page, 'A sua semana e as pausas');
   await expect(pausas).toContainText('Se der, o Corpo todo C cabe até domingo.');
-  await expect(pausas).toContainText('A barra é o que foi feito; o traço tracejado é a meta.');
+  await expect(pausas).toContainText('O músculo enche de cor até a meta.');
   await expect(pausas).toContainText('conta os treinos de qualquer local');
 });
 
@@ -136,6 +147,11 @@ test('vê a evolução de um exercício: a melhor série de cada treino, com "re
   await expect(pontos.nth(2)).toContainText('9 kg × 8');
   await expect(pontos.nth(2)).toContainText('subiu a carga');
   await expect(page.getByText(/estimad|carga máxima/i)).toHaveCount(0);
+  // visual novo, parte B: a carga mudou, e os degraus do alto mostram os quilos; "Como fazer" leva ao guia e volta
+  await expect(page.locator('.degraus')).toHaveText(/8 kg\s*8 kg\s*9 kg/);
+  await page.getByRole('link', { name: 'Como fazer' }).click();
+  await page.getByRole('link', { name: 'Voltar à evolução' }).click();
+  await expect(page).toHaveURL(/\/evolucao\/supino-reto$/);
   // lote 5 do redesign: a barra de baixo continua, com Semana acesa, e o voltar "Semana" no alto
   await expect(page.getByRole('navigation', { name: 'Seções' }).getByRole('link', { name: 'Semana' })).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('header.top').getByRole('link', { name: 'Semana', exact: true })).toBeVisible();

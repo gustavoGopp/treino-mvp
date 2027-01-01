@@ -26,5 +26,7 @@ test('sem rede, depois da 1ª visita: o programa, o treino, o guia e a semana ab
   await expect(page.locator('.stage svg').first()).toBeVisible();
   await page.goto('/semana');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await page.goto('/exercicios');
+  await expect(page.locator('.lista-de-exercicios li')).toHaveCount(171);
   await context.setOffline(false);
 });
