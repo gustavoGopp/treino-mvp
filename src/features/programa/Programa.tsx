@@ -400,8 +400,10 @@ export function Programa() {
                 <summary>
                   <Icone nome="map-pin" />
                   <span className="sr">Onde vou treinar hoje: </span>
-                  {nomeLocal}
-                  {noLocal && !noLocal.noLocalDoPrograma && noLocal.trocas.length > 0 && <span>, {noLocal.trocas.length === 1 ? '1 troca' : `${noLocal.trocas.length} trocas`}</span>}
+                  <span>
+                    {nomeLocal}
+                    {noLocal && !noLocal.noLocalDoPrograma && noLocal.trocas.length > 0 && (noLocal.trocas.length === 1 ? ', 1 troca' : `, ${noLocal.trocas.length} trocas`)}
+                  </span>
                   <Icone nome="chevron-down" />
                 </summary>
                 <fieldset className="campo">
