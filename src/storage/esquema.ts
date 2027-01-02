@@ -13,7 +13,7 @@ import { avaliarTriagem, RESPOSTA_IDS, type RespostaId } from '../domain/triagem
 // Estado guardado no aparelho (IndexedDB) e no arquivo de exportação. Versionado: toda mudança de formato
 // ganha uma versão nova e uma migração em src/storage/migracao.ts, com teste.
 
-export const VERSAO_ESTADO = 13;
+export const VERSAO_ESTADO = 14;
 
 const enumDe = <T extends string>(xs: readonly T[]) => z.enum(xs as unknown as [T, ...T[]]);
 const ids = <T extends { id: string }>(xs: readonly T[]) => xs.map((x) => x.id) as T['id'][];
@@ -254,6 +254,8 @@ export const estadoSchema = z.object({
     .optional(),
   /** Margem pessoal do tempo estimado (tempo.calibracao), só com o aceite: substitui os 10% de tempo.colchao. */
   margemTempo: z.number().min(-0.4).max(0.5).optional(),
+  /** A data da última mudança de cada parte (versão 14; storage/carimbo.ts). Ausente = mudou antes de haver datas. */
+  mudou: z.record(z.string(), data).optional(),
 });
 
 export type Estado = z.infer<typeof estadoSchema>;

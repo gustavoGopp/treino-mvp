@@ -96,6 +96,9 @@ export const MIGRACOES: Record<number, Migracao> = {
   // 12 → 13 ("Não tem nesta academia", 01/01/2027): cada local ganha `faltam`, opcional e ausente. Nada é convertido. A versão
   // sobe para um app antigo recusar o dado: ele jogaria a lista fora, e a máquina que não existe voltaria ao treino.
   12: (anterior) => ({ ...anterior }),
+  // 13 → 14 ("Entrar com Google"; ok do Gustavo em 01/01/2027): entra `mudou`, a data da última mudança de cada parte, opcional
+  // e ausente: nenhuma data é inventada para o que já existia. A versão sobe para um app antigo não regravar sem as datas.
+  13: (anterior) => ({ ...anterior }),
 };
 
 /** 8 → 9: grava no programa salvo o nível do cadastro, quando o programa foi gerado com o cadastro de agora. */
