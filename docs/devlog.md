@@ -3005,3 +3005,15 @@ Três pedidos do Gustavo, feitos depois de ver o começo novo no ar.
 **Decisões.** Troca só o que depende do que falta; o resto do programa, a semana e as cargas ficam. A regra de escolha é a que já valia no segundo local. Os dados guardados passam para a versão 13.
 
 **Rascunho de post.** "A máquina do seu treino não existe na sua academia. Antes: trocar em cada dia. Agora: um toque, e o app acerta a semana."
+
+## Entrar com Google (01/01/2027)
+
+**De onde veio.** O Gustavo quer usar o app em mais de um aparelho, e não perder o treino se um deles sumir. Entre um código do app, a cópia manual e o Google, escolheu o Google (`revisoes/entrar-com-google`).
+
+**O que mudou para quem usa.** Em Ajustes ou na primeira tela, a pessoa entra com a conta Google dela. Os treinos ficam numa pasta do Google Drive dela que só o app abre, e aparecem no outro aparelho. Sem internet, tudo funciona como antes e se acerta depois. É opcional.
+
+![As telas no celular](revisoes/entrar-com-google/telas-celular.png)
+
+**Decisões.** Nenhum servidor nosso recebe treino nem resposta de saúde. Entre dois aparelhos, ficam os treinos dos dois; do cadastro, a mudança mais recente de cada parte; das respostas de saúde que discordam, a mais cautelosa. Os dados guardados passam para a versão 14. O botão só aparece depois do cadastro do app no Google.
+
+**Rascunho de post.** "Meu app não tinha login. Agora tem, e continuo sem receber um dado sequer: o treino vai do seu celular para o seu Google Drive."

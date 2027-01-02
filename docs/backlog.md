@@ -3,7 +3,7 @@
 Ideias e requisitos para depois do MVP. Nada aqui entra sem passar pelo plano.
 
 - **Nutrição.** Precisa suportar restrições alimentares religiosas e culturais (ex.: kashrut, halal) como **regra dura**: separação carne × laticínios, certificação de industrializados, inclusive suplementos lácteos.
-- Login e sincronização na nuvem.
+- Conta própria do app (o "Entrar com Google", opcional, entrou em 01/01/2027: `revisoes/entrar-com-google`).
 - Pagamentos.
 - App nativo.
 - Recursos sociais.
