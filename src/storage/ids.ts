@@ -12,7 +12,7 @@ import { BIBLIOTECA } from '../domain/biblioteca';
  */
 export const IDS_ANTIGOS: Record<string, string | null> = {};
 
-const IDS_DA_BIBLIOTECA: ReadonlySet<string> = new Set(BIBLIOTECA.map((e) => e.id));
+export const IDS_DA_BIBLIOTECA: ReadonlySet<string> = new Set(BIBLIOTECA.map((e) => e.id));
 /** A animação aprovada de cada exercício, para completar o programa salvo antes de ela existir. */
 const ANIMACAO_DA_BIBLIOTECA: ReadonlyMap<string, string> = new Map(BIBLIOTECA.flatMap((e) => (e.animacaoId ? [[e.id, e.animacaoId] as const] : [])));
 

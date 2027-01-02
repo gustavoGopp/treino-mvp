@@ -51,7 +51,7 @@ export default defineConfig({
   define: {
     // "Entrar com Google" (01/01/2027) só aparece com o cadastro do app no Google feito, e só na produção: o Google devolve a
     // pessoa a um endereço fixo.
-    __GOOGLE__: JSON.stringify(!!process.env.GOOGLE_WEB_ID && (process.env.VERCEL_ENV ?? 'production') === 'production'),
+    __GOOGLE__: JSON.stringify(['GOOGLE_WEB_ID', 'GOOGLE_WEB_SEGREDO', 'GOOGLE_TV_ID', 'GOOGLE_TV_SEGREDO'].every((v) => process.env[v]) && (process.env.VERCEL_ENV ?? 'production') === 'production'),
     __VERSAO__: JSON.stringify(commit().slice(0, 7) || 'local'),
     __DATA_BUILD__: JSON.stringify(new Date().toISOString()),
   },

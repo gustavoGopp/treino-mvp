@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { guardarCopiaAntes } from '../../storage/copias';
 import type { Estado } from '../../storage/esquema';
+import { lerBruto } from '../../storage/idb';
 import { agoraIso } from '../app/estado';
 import { apagarLocal, gravarLocal, LOCAL } from '../app/local';
 import { driveDaPessoa, esquecerPermissao, Falha, gravarLigacao, lerLigacao, servidor, type Motivo } from './drive';
@@ -8,7 +9,7 @@ import { sincronizar, type Fim } from './sincronizar';
 
 // Uma ligação por aba: quem pede para atualizar, um por vez, e o que a tela de Ajustes mostra.
 
-export type Situacao = { como: 'parado' | 'atualizando' } | Fim | { como: Motivo };
+export type Situacao = { como: 'parado' | 'atualizando' | 'segurado' } | Fim | { como: Motivo };
 let situacao: Situacao = { como: 'parado' };
 const ouvintes = new Set<() => void>();
 const dizer = (s: Situacao) => {
@@ -25,7 +26,7 @@ export const useSituacao = (): Situacao =>
   );
 
 /** O estado do app, entregue por Sincronia.tsx. */
-type App = { juntarCom: (f: (e: Estado) => Estado) => Promise<void> };
+type App = { /** O app não leu o que está guardado: nada vai nem vem até a pessoa resolver. */ cargaFalhou: boolean; juntarCom: (f: (e: Estado) => Estado) => Promise<void> };
 let app: App | undefined;
 export const usarApp = (a: App | undefined) => (app = a);
 
@@ -34,6 +35,7 @@ let geracao = 0;
 let emCurso: Promise<void> | undefined;
 let outraVez = false;
 let apagando = false;
+let segurado = false;
 
 export function atualizarAgora(): Promise<void> {
   if (emCurso) {
@@ -51,7 +53,8 @@ export function atualizarAgora(): Promise<void> {
 
 async function umaVez(): Promise<void> {
   const a = app;
-  if (!a || apagando || !lerLigacao()?.ligado) return;
+  if (!a || a.cargaFalhou || apagando || !lerLigacao()?.ligado) return;
+  if (segurado) return dizer({ como: 'segurado' });
   const minha = geracao;
   const parou = () => minha !== geracao || !lerLigacao()?.ligado;
   dizer({ como: 'atualizando' });
@@ -64,6 +67,11 @@ async function umaVez(): Promise<void> {
     sincronizar({
       drive: driveDaPessoa,
       ler,
+      outraAba: async () => {
+        const [bruto, e] = [(await lerBruto()) as Estado | undefined, ler()];
+        const vistos = new Set(e.historico.map((s) => s.id));
+        return !!bruto && ((!!bruto.sessaoAtual && !e.sessaoAtual) || bruto.historico?.some((s) => !vistos.has(s.id) && !e.mudou?.[`treino:${s.id}`]));
+      },
       aplicar: a.juntarCom,
       ligacao: () => lerLigacao()!,
       lembrar: (l) => {
@@ -86,7 +94,7 @@ async function umaVez(): Promise<void> {
   } catch (e) {
     fim = { como: e instanceof Falha ? e.motivo : 'erro' };
   }
-  if (minha === geracao) dizer(fim.como === 'cancelado' ? { como: 'parado' } : fim);
+  if (minha === geracao) dizer(fim.como === 'cancelado' || fim.como === 'outra-aba' ? { como: 'parado' } : fim);
 }
 
 export function ligar(): void {
@@ -106,6 +114,20 @@ export function saoMeus(): void {
   void atualizarAgora();
 }
 
+/**
+ * Enquanto o "Desfazer" de uma troca de dados está na tela, nada vai ao Drive: o arquivo errado chegaria aos outros aparelhos,
+ * e desfazer aqui não o tiraria de lá. Espera o que estava a caminho.
+ */
+export async function segurar(): Promise<void> {
+  segurado = true;
+  await emCurso;
+}
+export function soltar(): void {
+  if (!segurado) return;
+  segurado = false;
+  void atualizarAgora();
+}
+
 /** Só este aparelho sai. Sem internet, a permissão guardada no navegador sai na próxima vez que houver. */
 export async function sair(): Promise<void> {
   geracao++;
@@ -113,6 +135,8 @@ export async function sair(): Promise<void> {
   esquecerPermissao();
   dizer({ como: 'parado' });
   gravarLocal(LOCAL.googleSair, 'sim');
+  // uma renovação a caminho poria a permissão de volta; sem resposta, a próxima abertura termina (Sincronia.tsx)
+  await Promise.race([emCurso, new Promise((ok) => setTimeout(ok, 5000))]);
   await terminarDeSair();
 }
 export async function terminarDeSair(): Promise<void> {

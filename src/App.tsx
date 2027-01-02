@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { LimiteDoGuia } from './features/guia/LimiteDoGuia';
 import { EstadoProvider } from './features/app/estado';
-import { GOOGLE, lerLocal, LOCAL } from './features/app/local';
+import { entrouComGoogle, GOOGLE, lerLocal, LOCAL } from './features/app/local';
 import { LimiteDeErro, ProvaDeErro } from './features/app/TelaDeErro';
 import { VersaoNova } from './features/app/VersaoNova';
 import { PalcoDaRota } from './features/app/palco';
@@ -51,7 +51,7 @@ function GuiaComLimite() {
 const Sincronia = tela(() => import('./features/google/Sincronia').catch(() => ({ Sincronia: () => null })), 'Sincronia');
 /** Só quem entrou com o Google baixa o código da sincronia (o evento vem de features/google/ligacao.ts). */
 function ComGoogle() {
-  const entrou = () => !!(lerLocal(LOCAL.google) || lerLocal(LOCAL.googleSair));
+  const entrou = () => entrouComGoogle() || !!lerLocal(LOCAL.googleSair);
   const [liga, setLiga] = useState(entrou);
   useEffect(() => {
     const ver = () => setLiga(entrou());

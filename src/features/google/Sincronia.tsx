@@ -8,11 +8,11 @@ const AO_VOLTAR_MS = 60_000;
 
 /** Quando atualizar: ao abrir, ao voltar ao app, quando a internet volta e pouco depois de cada mudança. Não desenha nada. */
 export function Sincronia() {
-  const { juntarCom } = useApp();
+  const { juntarCom, cargaFalhou } = useApp();
   useEffect(() => {
-    usarApp({ juntarCom });
+    usarApp({ juntarCom, cargaFalhou });
     return () => void usarApp(undefined);
-  }, [juntarCom]);
+  }, [juntarCom, cargaFalhou]);
   useEffect(() => {
     let marcado: ReturnType<typeof setTimeout> | undefined;
     let ultima = 0;

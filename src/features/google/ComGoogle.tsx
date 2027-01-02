@@ -7,7 +7,7 @@ import { Folha } from '../app/Folha';
 import { LinhaDados } from '../dados/LinhaDados';
 import { ehIphone } from '../treino/aviso';
 import { AUTORIZACAO } from './autorizacao';
-import { driveDaPessoa, Falha, gravarLigacao, lerLigacao, servidor } from './drive';
+import { type Codigo, driveDaPessoa, Falha, gravarLigacao, lerLigacao, servidor } from './drive';
 import { apagarDoDrive, atualizarAgora, ligar, saoMeus, sair, useSituacao, type Situacao } from './ligacao';
 import { diasGuardados, lerArquivo } from './sincronizar';
 
@@ -18,6 +18,8 @@ function comoEsta(s: Situacao, em?: string): string {
   switch (s.como) {
     case 'atualizando':
       return 'Atualizando…';
+    case 'segurado':
+      return `Atualiza quando você sair de Ajustes.${ultima}`;
     case 'treino-aberto':
       return `Atualiza quando o treino terminar.${ultima}`;
     case 'rede':
@@ -117,13 +119,15 @@ export function ComGoogle({ aoMudar, aoVoltar }: { aoMudar: (ligado: boolean) =>
 }
 const NEGADO = 'O Google não deu a permissão. Entre de novo e deixe marcada a permissão do Google Drive.';
 
-type Codigo = { codigo: string; endereco: string; segundos: number; intervalo: number };
 /**
  * No navegador, a pessoa vai à tela do Google e volta. No iPhone com o app na tela de início, a volta cairia no Safari, que não
- * divide nada com o app: ali a entrada é por código, digitado na página do Google.
+ * divide nada com o app: ali a entrada é por código, digitado na página do Google. O código fica anotado: o iPhone pode fechar o app enquanto isso.
  */
 function Entrar({ aoErrar, aoEntrar }: { aoErrar: (e: string) => void; aoEntrar: () => void }) {
-  const [codigo, setCodigo] = useState<Codigo | null>(null);
+  const [codigo, setCodigo] = useState<Codigo | null>(() => {
+    const c = lerLigacao()?.codigo;
+    return c && c.ate > Date.now() ? c : null;
+  });
   const [pedindo, setPedindo] = useState(false);
   const fim = useRef({ aoErrar, aoEntrar });
   fim.current = { aoErrar, aoEntrar };
@@ -137,7 +141,10 @@ function Entrar({ aoErrar, aoEntrar }: { aoErrar: (e: string) => void; aoEntrar:
     }
     setPedindo(true);
     try {
-      setCodigo(await servidor<Codigo>('codigo'));
+      const { segundos, ...c } = await servidor<Omit<Codigo, 'ate'> & { segundos: number }>('codigo');
+      const novo = { ...c, ate: Date.now() + segundos * 1000 };
+      gravarLigacao({ aceitoEm: agoraIso(), codigo: novo });
+      setCodigo(novo);
     } catch (e) {
       aoErrar(e instanceof Falha && e.motivo === 'rede' ? 'Sem internet. Tente quando ela voltar.' : 'Não deu para entrar. Tente de novo.');
     }
@@ -156,6 +163,7 @@ function Entrar({ aoErrar, aoEntrar }: { aoErrar: (e: string) => void; aoEntrar:
       if (r.situacao === 'ok') return fim.current.aoEntrar();
       if (r.situacao !== 'espere') {
         setCodigo(null);
+        gravarLigacao(null);
         return fim.current.aoErrar(r.situacao === 'negado' ? NEGADO : 'O código venceu. Entre de novo.');
       }
       if (r.devagar) espera += 5;

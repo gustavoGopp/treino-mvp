@@ -19,10 +19,10 @@ As fotos são do app, com uma pessoa fictícia e um Google simulado.
 | O quê | O que vale |
 |---|---|
 | Treinos terminados | ficam os dos dois; só sai o que a pessoa apagou |
-| O mesmo treino corrigido | a versão mais nova |
-| Cadastro, programa, locais, o que evitar | a mudança mais recente de cada parte |
-| Saúde, respondida de novo depois de os aparelhos ficarem iguais | a resposta nova |
-| Saúde, com respostas que discordam sem uma ter visto a outra | a mais cautelosa (`domain/triagem/juntar.ts`) |
+| O mesmo treino corrigido | a que terminou mais tarde; empatadas, a correção mais nova |
+| Cadastro, programa, locais | a mudança mais recente de cada parte |
+| Saúde e "O que evitar", mudados depois de os aparelhos ficarem iguais | o novo |
+| Saúde e "O que evitar" que discordam sem um ter visto o outro | o mais cauteloso (`domain/triagem/juntar.ts`; as duas listas somadas) |
 | Programa montado para outra saúde ou outro "O que evitar" | é montado de novo |
 | Treino aberto e jeito da tela | só do aparelho |
 
@@ -35,6 +35,8 @@ Cada parte ganhou a data da última mudança (`mudou`, versão 14; `storage/cari
 - Dado de uma versão mais nova do app, ou que não abre, nunca é trocado.
 - Treinos dos dois lados e nenhum em comum: o app pergunta se são da mesma pessoa.
 - Antes do primeiro encontro, o aparelho guarda uma cópia de como estava.
+- Com o "Desfazer" de uma troca na tela, nada vai ao Drive: um arquivo errado, desfeito na hora, não chega aos outros aparelhos.
+- Outra aba com dados que esta não viu, ou dados que o app não conseguiu ler: nada vai nem vem.
 - Quem refez o cadastro num aparelho novo, sem treinar, fica com o programa de quem já treinava; as respostas de saúde dadas ali contam.
 
 ## Ligar
@@ -47,4 +49,8 @@ O botão só existe na produção e com as quatro variáveis `GOOGLE_*` na Verce
 - O iPhone com o app instalado.
 - Dois aparelhos reais ao mesmo tempo.
 
-**O que fica:** quem cria um local em cada aparelho, os dois sem internet, fica só com a lista de locais mais recente. A outra continua nos dias guardados.
+## A revisão independente
+
+Quem revisou não escreveu o código. Achou cinco defeitos graves, todos consertados, cada um com teste: o cadastro de um aparelho sem treino tomava o lugar do de quem já treinava; o "O que evitar" de um aparelho sumia; um treino encerrado por alerta podia perder para uma correção; um arquivo errado, mesmo desfeito, voltava do Drive; e começar um treino fazia o programa velho parecer novo. Os quatro médios (abas abertas, treino descartado que voltava, exercício novo lido por app antigo, dado local ilegível) e os quatro leves também foram consertados.
+
+**O que fica:** quem importa o arquivo errado e sai de Ajustes sem desfazer leva os treinos dele para todos os aparelhos. Quem cria um local em cada aparelho, os dois sem internet, fica só com a lista de locais mais recente. A outra continua nos dias guardados.

@@ -13,9 +13,9 @@ import { AvisoSalvar } from '../app/avisos';
 import { baixarCopia } from '../app/copia';
 import { AVISO_DA_COPIA, guardarCopia, podeMandarCopia, RESPOSTA_DA_COPIA } from '../app/mandarCopia';
 import { agoraIso, useApp } from '../app/estado';
-import { apagarLocal, apagarTodosLocais, dataCurta, GOOGLE, gravarLocal, lerLocal, LOCAL } from '../app/local';
+import { apagarLocal, apagarTodosLocais, dataCurta, entrouComGoogle, GOOGLE, gravarLocal, lerLocal, LOCAL } from '../app/local';
 import { AvisarProblema } from '../app/AvisarProblema';
-import { TextoAvisoCurto, TextoFotoCurto } from '../app/privacidade';
+import { TextoAvisoCurto, TextoGoogleCurto, TextoFotoCurto } from '../app/privacidade';
 import { AVISO_CHAVE, avisoDisponivel, desligarAviso, estadoDoAviso, ligarAviso } from '../treino/aviso';
 import { aplicarTema, definirTema, useTema } from '../app/cor';
 import { Icone } from '../app/icones';
@@ -53,7 +53,7 @@ export function Dados() {
   const tema = useTema();
   const [folha, setFolha] = useState<'guardar' | 'trazer' | 'foto' | 'aviso' | 'apagar' | 'voltar' | null>(null);
   const [aviso, setAviso] = useState(estadoDoAviso);
-  const [comGoogle, setComGoogle] = useState(() => GOOGLE && !!lerLocal(LOCAL.google).includes('"ligado"'));
+  const [comGoogle, setComGoogle] = useState(() => GOOGLE && !!entrouComGoogle());
   const [nomeArquivo, setNomeArquivo] = useState('');
   const [copiaLida, setCopiaLida] = useState<CopiaLida | null>(null);
   const [mandar] = useState(podeMandarCopia);
@@ -93,6 +93,12 @@ export function Dados() {
     const t = setTimeout(() => setMsg(''), 8000);
     return () => clearTimeout(t);
   }, [msg]);
+  useEffect(
+    () => () => {
+      if (GOOGLE && lerLocal(LOCAL.google)) void import('../google/ligacao').then((m) => m.soltar()).catch(() => undefined);
+    },
+    [],
+  );
   if (!carregado) return null;
   const guardaPermanente = persistente ?? consultada;
 
@@ -153,6 +159,8 @@ export function Dados() {
 
   /** Troca os dados e deixa o "Desfazer" à mão. Se não der para guardar os de hoje, não troca nada e diz por quê. */
   const trocar = async (novo: Estado, motivo?: 'programa') => {
+    // com o "Desfazer" à mão, a troca ainda não vai ao Google Drive
+    if (comGoogle) await (await import('../google/ligacao')).segurar();
     if (!(await substituir(novo, motivo))) {
       setErro('Não deu para guardar os dados de hoje antes da troca, e nada mudou. Exporte uma cópia, libere espaço no aparelho e tente de novo.');
       return false;
@@ -307,6 +315,11 @@ export function Dados() {
               <p>
                 <TextoFotoCurto />
               </p>
+              {GOOGLE && (
+                <p>
+                  <TextoGoogleCurto />
+                </p>
+              )}
               {AVISO_CHAVE && (
                 <p>
                   <TextoAvisoCurto />

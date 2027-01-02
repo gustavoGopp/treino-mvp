@@ -661,7 +661,7 @@
   },
   "privacidade.google": {
     "titulo": "Entrar com Google",
-    "frase": "Entrar com Google é opcional. O seu cadastro, os treinos, as notas de dor e as respostas de saúde vão do aparelho direto para uma pasta do seu Google Drive que só o app abre. O Google pode processá-los fora do Brasil, e por isso o app pede antes a sua autorização (LGPD, arts. 11, I, e 33, VIII). O servidor do app só renova a permissão. Ficam também as cópias dos últimos 7 dias de uso. Entre dois aparelhos, ficam os treinos dos dois, a mudança mais recente de cada parte do cadastro e, se as respostas de saúde discordam, as mais cautelosas. O treino aberto não vai. “Sair” vale só no aparelho; “Apagar do Google Drive” apaga as cópias e tira a permissão de todos, de graça (art. 8º, § 5º). A cópia no Drive conta como a última cópia do lembrete. Este texto não é parecer jurídico."
+    "frase": "Entrar com Google é opcional. O seu cadastro, os treinos, as notas de dor e as respostas de saúde vão do aparelho direto para uma pasta do seu Google Drive que só o app abre. O Google pode processá-los fora do Brasil, e por isso o app pede antes a sua autorização (LGPD, arts. 11, I, e 33, VIII). O servidor do app só renova a permissão. Ficam também as cópias dos últimos 7 dias de uso. Entre dois aparelhos, ficam os treinos dos dois, a mudança mais recente de cada parte do cadastro e, se as respostas de saúde ou o “O que evitar” discordam, o mais cauteloso. O treino aberto não vai. “Sair” vale só no aparelho; “Apagar do Google Drive” apaga as cópias e tira a permissão de todos, de graça (art. 8º, § 5º). A cópia no Drive conta como a última cópia do lembrete. Este texto não é parecer jurídico."
   },
   "dados.copia": {
     "titulo": "Lembrete de exportar uma cópia",

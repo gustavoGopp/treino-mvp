@@ -72,6 +72,9 @@ export function apagarTodosLocais(): void {
   for (const k of Object.values(LOCAL)) apagarLocal(k);
 }
 
+/** A pessoa entrou com Google neste aparelho (e não só aceitou). */
+export const entrouComGoogle = () => GOOGLE && lerLocal(LOCAL.google).includes('"ligado"');
+
 /** Data curta em pt-BR (dd/mm/aaaa) de uma data ISO; vazio se inválida. */
 export function dataCurta(iso: string): string {
   const t = Date.parse(iso);

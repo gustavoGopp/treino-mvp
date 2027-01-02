@@ -1,3 +1,4 @@
+import type { Base } from './juntar';
 import { lerLocal, LOCAL, gravarLocal, apagarLocal } from '../app/local';
 
 // O caminho até o Google: a permissão vem do servidor do app (api/google.ts) e vale cerca de 1 hora, só na memória; os
@@ -83,10 +84,11 @@ export const driveDaPessoa: Drive = {
 
 /**
  * O que este aparelho lembra da ligação. Nenhum treino e nenhuma resposta: só datas.
- * `ligado` ausente: a pessoa aceitou e foi para a tela do Google. `saude`: a data das respostas de saúde na última vez em
- * que este aparelho e o Drive ficaram iguais (juntar.ts). `em`: quando isso foi.
+ * `ligado` ausente: a pessoa aceitou e foi para a tela do Google. `base`: as datas da saúde e do "O que evitar" na última
+ * vez em que este aparelho e o Drive ficaram iguais (juntar.ts). `em`: quando isso foi. `codigo`: a entrada por código a meio caminho.
  */
-export type Ligacao = { aceitoEm: string; ligado?: true; saude?: string; em?: string; mesmaPessoa?: true };
+export type Codigo = { codigo: string; endereco: string; intervalo: number; ate: number };
+export type Ligacao = { aceitoEm: string; ligado?: true; base?: Base; em?: string; codigo?: Codigo; mesmaPessoa?: true };
 export function lerLigacao(): Ligacao | null {
   try {
     const l = JSON.parse(lerLocal(LOCAL.google)) as Ligacao;

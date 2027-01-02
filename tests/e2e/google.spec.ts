@@ -188,10 +188,36 @@ test('voltar a um dia anterior guardado no Drive', async ({ page, context }) => 
   await expect(page.getByRole('button', { name: 'Desfazer a troca' })).toBeVisible();
 });
 
+test('o arquivo errado, desfeito na hora, não chega ao Drive', async ({ page, context }) => {
+  const g = new Google();
+  await g.ligar(context);
+  await ana(page);
+  const deOutro = await guardado<object>(page, 'estado');
+  await comHistorico(page, DOIS);
+  await entrar(page);
+  await expect(folhaDo(page)).toContainText('Atualizado em');
+  await page.getByRole('button', { name: 'Fechar' }).click();
+  const pedidos = g.acoes.length + [...g.arquivos.values()][0]!.v;
+  await page.getByRole('button', { name: 'Trazer uma cópia' }).click();
+  await folhaPronta(page);
+  const texto = JSON.stringify({ app: 'treino-mvp', exportadoEm: '2026-10-20T10:00:00.000Z', estado: { ...deOutro, historico: [{ id: 'alheio', diaId: 'x', semana: 1, inicio: '2026-10-19T10:00:00.000Z', fim: '2026-10-19T11:00:00.000Z', exercicios: [] }] } });
+  await page.getByLabel('Arquivo exportado pelo treino-mvp').setInputFiles({ name: 'c.json', mimeType: 'application/json', buffer: Buffer.from(texto) });
+  await page.getByRole('button', { name: 'Importar dados' }).click();
+  await expect(page.getByRole('button', { name: /Atualiza quando você sair de Ajustes/ })).toBeVisible();
+  expect(g.acoes.length + [...g.arquivos.values()][0]!.v).toBe(pedidos);
+  await page.getByRole('button', { name: 'Desfazer a troca' }).click();
+  await expect.poll(() => treinosDe(page)).toBe(2);
+  await page.getByRole('link', { name: 'Treino', exact: true }).click();
+  await expect.poll(() => [...g.arquivos.values()][0]!.v).toBeGreaterThan(1);
+  expect([...g.arquivos.values()].map((a) => a.texto).join()).not.toContain('alheio');
+  expect(g.treinos()).toBe(2);
+});
+
 test.describe('iPhone com o app na tela de início', () => {
   test.use({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148' });
   test('entra pelo código, sem sair do app', async ({ page, context }) => {
     const g = new Google();
+    g.esperas = 1000;
     await g.ligar(context);
     await page.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
     await ana(page);
@@ -199,7 +225,12 @@ test.describe('iPhone com o app na tela de início', () => {
     await expect(page.getByRole('dialog')).toContainText('ABCD-EFGH');
     await expect(page.getByRole('link', { name: 'Abrir a página do Google' })).toHaveAttribute('href', 'https://www.google.com/device');
     await criterios(page);
+    // o iPhone fechou o app enquanto a pessoa estava na página do Google: o código continua valendo
+    await page.goto('/dados');
+    g.esperas = 1;
+    await page.getByRole('button', { name: /^Entrar com Google/ }).click();
     await expect(folhaDo(page)).toContainText('Atualizado em');
+    expect(g.acoes.filter((a) => a === 'codigo')).toHaveLength(1);
     expect(g.treinos()).toBe(0);
     expect(g.arquivos.size).toBe(1);
   });

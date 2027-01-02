@@ -16,7 +16,7 @@ import {
 import { agoraIso, useApp } from '../app/estado';
 import { Marcar } from '../app/ui';
 import { Folha } from '../app/Folha';
-import { lerLocal, LOCAL } from '../app/local';
+import { entrouComGoogle } from '../app/local';
 import { Icone } from '../app/icones';
 import { RegioesDoCorpo } from './RegioesDoCorpo';
 import { Continuar, Etapa, useSubtela } from './Etapa';
@@ -228,7 +228,7 @@ export function Triagem() {
           </ul>
         </div>
         <p>{r.mensagem}</p>
-        <p className="ajuda">As respostas e a data da confirmação ficam {lerLocal(LOCAL.google) ? 'neste aparelho e no seu Google Drive' : 'só neste aparelho'}.</p>
+        <p className="ajuda">As respostas e a data da confirmação ficam {entrouComGoogle() ? 'neste aparelho e no seu Google Drive' : 'só neste aparelho'}.</p>
         <Marcar marcado={liberado} aoMudar={setLiberado}>
           Confirmo que fui avaliado e liberado por um médico ou profissional de Educação Física
         </Marcar>

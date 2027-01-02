@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { avaliarTriagem, respostasNenhuma } from '../../src/domain/triagem';
 import { mesmoConteudo as igual } from '../../src/features/app/estado';
 import type { Arquivo, Drive, Ligacao } from '../../src/features/google/drive';
-import { juntar, semOQueEDoAparelho } from '../../src/features/google/juntar';
+import { baseDe, juntar, semOQueEDoAparelho } from '../../src/features/google/juntar';
 import { ATUAL, sincronizar, type Porta } from '../../src/features/google/sincronizar';
+import { iniciarSessao } from '../../src/features/treino/acoes';
 import { carimbar } from '../../src/storage/carimbo';
 import { estadoSchema, VERSAO_ESTADO, type Estado } from '../../src/storage/esquema';
 import { PERSONAS } from '../personas';
@@ -14,6 +15,7 @@ const sessao = (n: number, mais: Partial<Estado['historico'][number]> = {}) => (
 const ana = (...ns: number[]): Estado => ({ ...estadoDe(PERSONAS.ana), historico: ns.map((n) => sessao(n)) });
 const mexer = (e: Estado, n: number, f: (e: Estado) => Estado) => carimbar(e, f(e), dia(n));
 const idsDe = (e: Estado) => e.historico.map((s) => s.id);
+const base = (n: number) => ({ triagem: dia(n), restricoes: '' });
 const comSim = (e: Estado): Estado => ({ ...e, triagem: { respostas: { ...respostasNenhuma(), tontura: true } } });
 const primeiro = (e: Estado) => e.programa!.programa.dias[0]!.exercicios[0]!.exId;
 
@@ -24,11 +26,13 @@ describe('a data da última mudança de cada parte', () => {
     // o relógio do aparelho voltou atrás
     expect(mexer(e, 2, (x) => ({ ...x, preferidos: { x: 'supino-reto' } as never })).mudou!.preferidos! > dia(3)).toBe(true);
   });
-  it('treino apagado ou corrigido ganha data; treino novo e treino reaberto, não', () => {
+  it('treino apagado, corrigido ou reaberto ganha data; treino novo, não', () => {
     const e = ana(1, 2);
     expect(mexer(e, 3, (x) => ({ ...x, historico: [...x.historico, sessao(3)] })).mudou).toEqual({});
     expect(mexer(e, 3, (x) => ({ ...x, historico: x.historico.slice(0, 1) })).mudou).toEqual({ 'treino:s2': dia(3) });
-    expect(mexer(e, 3, (x) => ({ ...x, historico: x.historico.slice(0, 1), sessaoAtual: x.historico[1] })).mudou).toEqual({});
+    expect(mexer(e, 3, (x) => ({ ...x, historico: x.historico.slice(0, 1), sessaoAtual: x.historico[1] })).mudou).toEqual({ 'treino:s2': dia(3) });
+    // refazer uma lista igual não é mudar
+    expect(mexer(e, 3, (x) => ({ ...x, historico: structuredClone(x.historico), rotina: { ...x.rotina! } })).mudou).toEqual({});
     expect(mexer(e, 3, (x) => ({ ...x, historico: [x.historico[0]!, { ...x.historico[1]!, semana: 2 }] })).mudou).toEqual({ 'treino:s2': dia(3) });
   });
   it('uma cópia trazida não apaga treinos dos outros aparelhos nem passa a saúde dela por resposta nova', () => {
@@ -36,7 +40,7 @@ describe('a data da última mudança de cada parte', () => {
     const troca = carimbar(hoje, ana(1), dia(4), true);
     expect(troca.mudou!.triagem).toBeUndefined();
     expect(troca.mudou!['treino:s2']).toBeUndefined();
-    const junto = juntar(troca, hoje, dia(3));
+    const junto = juntar(troca, hoje, base(3));
     expect(idsDe(junto)).toEqual(['s1', 's2']);
     expect(junto.triagem!.respostas.tontura).toBe(true);
   });
@@ -81,18 +85,54 @@ describe('juntar', () => {
     expect(junto.programa!.programa.dias.flatMap((d) => d.exercicios.map((x) => x.exId))).not.toContain(primeiro(outro));
   });
 
+  it('o que cada aparelho passou a evitar sem ver o outro: valem os dois; tirar depois de ver vale', () => {
+    const evita = (...xs: string[]) => (e: Estado): Estado => ({ ...e, restricoes: { evitarExercicios: xs, evitarEquipamentos: [] } });
+    const celular = mexer(ana(1), 4, evita('supino-reto'));
+    const notebook = mexer(ana(1), 6, evita('goblet'));
+    const junto = juntar(notebook, celular, { triagem: '', restricoes: '' });
+    expect(junto.restricoes!.evitarExercicios).toEqual(['goblet', 'supino-reto']);
+    const feitos = junto.programa!.programa.dias.flatMap((d) => d.exercicios.map((x) => x.exId));
+    expect(feitos).not.toContain('supino-reto');
+    expect(feitos).not.toContain('goblet');
+    const tirou = mexer(junto, 20, evita('goblet'));
+    expect(juntar(tirou, junto, baseDe(junto)).restricoes!.evitarExercicios).toEqual(['goblet']);
+  });
+  it('treino reaberto que acabou em alerta não some por uma correção feita no outro aparelho', () => {
+    const corrigido = mexer(ana(1), 5, (e) => ({ ...e, historico: [{ ...e.historico[0]!, semana: 2 }] }));
+    const aberto = mexer(ana(1), 1, (e) => ({ ...e, historico: [], sessaoAtual: e.historico[0] }));
+    const alerta = mexer(aberto, 1, (e) => ({ ...e, sessaoAtual: undefined, historico: [sessao(1, { fim: dia(1, 12), encerradaPorAlerta: true })] }));
+    for (const j of [juntar(corrigido, alerta), juntar(alerta, corrigido)]) expect(j.historico[0]!.encerradaPorAlerta).toBe(true);
+  });
+  it('treino reaberto e descartado não volta do outro aparelho', () => {
+    const aberto = mexer(ana(1, 2), 3, (e) => ({ ...e, historico: e.historico.slice(0, 1), sessaoAtual: e.historico[1] }));
+    expect(idsDe(juntar(mexer(aberto, 3, (e) => ({ ...e, sessaoAtual: undefined })), ana(1, 2)))).toEqual(['s1']);
+  });
+  it('começar um treino não faz o programa velho vencer o novo do outro aparelho', () => {
+    const troca = [{ diaId: 'corpo-a', de: 'goblet', para: 'bulgaro' }] as unknown as Estado['trocasSempre'];
+    const celular = mexer({ ...ana(1), trocasSempre: troca }, 9, (e) => ({ ...iniciarSessao(e, dia(9)), sessaoAtual: undefined }));
+    expect(celular.mudou?.trocasSempre).toBeUndefined();
+    const notebook = mexer({ ...ana(1), trocasSempre: troca }, 8, (e) => ({ ...e, trocasSempre: undefined, programa: { ...e.programa!, geradoEm: dia(8) } }));
+    for (const j of [juntar(celular, notebook), juntar(notebook, celular)]) {
+      expect(j.programa!.geradoEm).toBe(dia(8));
+      expect(j.trocasSempre).toBeUndefined();
+    }
+    // com a troca velha vencida no celular, ela ganha data, e mesmo assim o programa novo fica
+    const vencida = mexer({ ...ana(1), trocasSempre: troca }, 9, (e) => ({ ...e, trocasSempre: undefined }));
+    expect(juntar(vencida, notebook).programa!.geradoEm).toBe(dia(8));
+  });
+
   describe('as respostas de saúde', () => {
     const tem = (e: Estado) => e.triagem!.respostas.tontura;
     it('os dois responderam sem ver a do outro: vale a mais cautelosa', () => {
       const semNada = mexer(ana(), 9, (e) => ({ ...e, triagem: { ...e.triagem!, liberacaoConfirmada: false } }));
       expect(tem(juntar(semNada, mexer(ana(), 4, comSim)))).toBe(true);
-      expect(tem(juntar(semNada, mexer(ana(), 4, comSim), dia(1)))).toBe(true);
+      expect(tem(juntar(semNada, mexer(ana(), 4, comSim), base(1)))).toBe(true);
     });
     it('a pessoa respondeu de novo depois de os dois ficarem iguais: vale a resposta nova', () => {
       const la = mexer(ana(), 4, comSim);
       const aqui = mexer(la, 9, (e) => ({ ...e, triagem: ana().triagem }));
-      expect(tem(juntar(aqui, la, dia(4)))).toBe(false);
-      expect(tem(juntar(la, aqui, dia(4)))).toBe(false);
+      expect(tem(juntar(aqui, la, base(4)))).toBe(false);
+      expect(tem(juntar(la, aqui, base(4)))).toBe(false);
     });
     it('com a saúde de um e o programa do outro, o programa bloqueado fica, pausado', () => {
       const junto = juntar(mexer(ana(1), 4, comSim), ana(1));
@@ -132,6 +172,7 @@ function aparelho(drive: Drive, estado: Estado) {
     copiarAntes: async (e) => void t.copias.push(e),
     agora: () => t.hora,
     diaDe: (iso) => iso.slice(0, 10),
+    outraAba: async () => false,
     parou: () => t.parou,
     ...mais,
   });
@@ -176,6 +217,28 @@ describe('sincronizar com o Drive', () => {
     expect(dois.estado.rotina).toEqual(ana().rotina);
     expect(dois.estado.programa!.geradoEm).toBe(ana().programa!.geradoEm);
     expect(dois.copias).toEqual([novo]);
+  });
+  it('na ordem inversa também: o aparelho sem treinos chega antes, e o cadastro dele cede nos encontros seguintes', async () => {
+    const g = driveDeMentira();
+    const evita = { evitarExercicios: ['supino-reto'], evitarEquipamentos: [] } as unknown as Estado['restricoes'];
+    const novo = aparelho(g.drive, mexer(ana(), 9, (e) => ({ ...e, restricoes: evita, rotina: { ...e.rotina!, minutosSessao: 30 }, programa: { ...e.programa!, geradoEm: dia(9) } })));
+    await novo.ir();
+    const antigo = aparelho(g.drive, ana(1));
+    for (const quem of [antigo, novo, antigo, novo]) await quem.ir();
+    for (const quem of [antigo, novo]) {
+      expect(quem.estado.rotina).toEqual(ana().rotina);
+      expect(idsDe(quem.estado)).toEqual(['s1']);
+      // o que a pessoa marcou para evitar no aparelho novo conta
+      expect(quem.estado.restricoes!.evitarExercicios).toEqual(['supino-reto']);
+    }
+    expect(igual(semOQueEDoAparelho(antigo.estado), semOQueEDoAparelho(novo.estado))).toBe(true);
+  });
+  it('outra aba com um treino que esta não viu: não grava nada', async () => {
+    const g = driveDeMentira();
+    await aparelho(g.drive, ana(1, 2)).ir();
+    const aba = aparelho(g.drive, ana(1));
+    expect(await aba.ir({ outraAba: async () => true })).toEqual({ como: 'outra-aba' });
+    expect(idsDe(aba.estado)).toEqual(['s1']);
   });
   it('treinos dos dois lados e nenhum em comum: pergunta antes de juntar, e não grava nada', async () => {
     const g = driveDeMentira();
@@ -238,6 +301,8 @@ describe('sincronizar com o Drive', () => {
   it('dado de uma versão mais nova, ou que não abre, nunca é trocado', async () => {
     for (const [texto, como] of [
       [JSON.stringify({ app: 'treino-mvp', em: dia(1), estado: { ...ana(1), versao: VERSAO_ESTADO + 1 } }), 'app-antigo'],
+      // um exercício que entrou na biblioteca depois deste app
+      [JSON.stringify({ app: 'treino-mvp', em: dia(1), estado: { ...ana(1), restricoes: { evitarExercicios: ['exercicio-de-amanha'], evitarEquipamentos: [] } } }), 'app-antigo'],
       ['{"app":"treino-mvp"', 'ilegivel'],
       [JSON.stringify({ app: 'treino-mvp', em: dia(1), estado: { versao: VERSAO_ESTADO } }), 'ilegivel'],
     ] as const) {

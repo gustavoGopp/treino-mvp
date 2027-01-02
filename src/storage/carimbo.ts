@@ -14,18 +14,19 @@ export function carimbar(antes: Estado, depois: Estado, agora: string, trocaTudo
   const mudou = { ...antes.mudou };
   // o relógio deste aparelho pode estar atrasado em relação ao do outro: a mudança nova vale mais que a que ela trocou
   const marcar = (k: string) => (mudou[k] = mudou[k]! >= agora ? new Date(Date.parse(mudou[k]!) + 1).toISOString() : agora);
-  for (const k of Object.keys({ ...antes, ...depois }) as (keyof Estado)[]) if (antes[k] !== depois[k] && !SEM_DATA.includes(k)) marcar(k);
+  for (const k of Object.keys({ ...antes, ...depois }) as (keyof Estado)[]) if (!SEM_DATA.includes(k) && outro(antes[k], depois[k])) marcar(k);
   if (trocaTudo) {
     delete mudou.triagem;
     if (depois.mudou?.triagem) mudou.triagem = depois.mudou.triagem;
   }
   const chave = (s: { id: string }) => `treino:${s.id}`;
-  if (antes.historico !== depois.historico || antes.sessaoAtual?.id !== depois.sessaoAtual?.id) {
-    const eram = new Map(antes.historico.map((s) => [s.id, s]));
-    // mudou depois de terminado, ou voltou depois de sair
-    for (const s of depois.historico) if (eram.has(s.id) ? eram.get(s.id) !== s : mudou[chave(s)]) marcar(chave(s));
-    const ficam = new Set([...depois.historico, ...(depois.sessaoAtual ? [depois.sessaoAtual] : [])].map((s) => s.id));
-    if (!trocaTudo) for (const s of antes.historico) if (!ficam.has(s.id)) marcar(chave(s));
-  }
+  const eram = new Map(antes.historico.map((s) => [s.id, s]));
+  // mudou depois de terminado, ou voltou depois de sair
+  for (const s of depois.historico) if (eram.has(s.id) ? outro(eram.get(s.id), s) : mudou[chave(s)]) marcar(chave(s));
+  // o treino reaberto também sai: se a pessoa o descarta, ele não volta do outro aparelho; se termina, ganha data nova
+  const ficam = new Set(depois.historico.map((s) => s.id));
+  if (!trocaTudo) for (const s of antes.historico) if (!ficam.has(s.id)) marcar(chave(s));
   return { ...depois, mudou };
 }
+/** Muita ação refaz uma lista sem mudar nada dela: só o conteúdo conta. */
+const outro = (a: unknown, b: unknown) => a !== b && JSON.stringify(a) !== JSON.stringify(b);
