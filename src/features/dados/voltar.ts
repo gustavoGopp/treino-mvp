@@ -26,7 +26,7 @@ const SEM_RESTRICOES = { evitarExercicios: [], evitarEquipamentos: [] };
 /** Volta só o programa e a rotina dele. Os treinos feitos e o resto do cadastro ficam como estão hoje. */
 export function comProgramaDeAntes(hoje: Estado, c: Estado): Estado {
   if (!c.programa || porQueNaoVoltarOPrograma(hoje, c)) return hoje;
-  return { ...hoje, programa: c.programa, rotina: rotinaDoPrograma(c), localPrincipalId: c.localPrincipalId, trocasSempre: c.trocasSempre, ajustes: undefined };
+  return { ...hoje, programa: c.programa, treinoProprio: c.treinoProprio, rotina: rotinaDoPrograma(c), localPrincipalId: c.localPrincipalId, trocasSempre: c.trocasSempre, ajustes: undefined };
 }
 
 /**
@@ -37,8 +37,10 @@ export function comProgramaDeAntes(hoje: Estado, c: Estado): Estado {
 function rotinaDoPrograma(c: Estado): Estado['rotina'] {
   const p = c.programa!.programa;
   if (!c.rotina) return undefined;
+  // o treino que a pessoa trouxe não sai da rotina, e pode ter 1 ou 7 dias
+  if (c.treinoProprio) return c.rotina;
   const { divisao, ...resto } = c.rotina;
-  const base = { ...resto, diasSemana: p.dias.length as typeof resto.diasSemana };
+  const base = { ...resto, diasSemana: Math.min(6, Math.max(2, p.dias.length)) as typeof resto.diasSemana };
   const candidatas = [...(divisao ? [{ ...base, divisao }] : []), base, { ...base, divisao: p.divisaoId }];
   const inventario = localDoPrograma(c)?.inventario;
   return (

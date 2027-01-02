@@ -5,7 +5,7 @@ import { colchaoDe, comMargemDeTempo } from '../../domain/gerador';
 import { SEMANA_LEVE } from '../../domain/regras';
 import { diaLocal, semanaLeveAtiva, treinoFeito } from '../../domain/sessao';
 import { localDaSessao, localDoPrograma, localPorId, programaDe, type Estado } from '../../storage/esquema';
-import { comProgramaNovo, gerarDoEstado, mesmoConteudo } from '../app/estado';
+import { gerarDoEstado, mesmoConteudo } from '../app/estado';
 
 // Ações do acompanhamento (R2), estado → estado. Puras: quem chama passa a data de agora e o fuso do aparelho.
 // Nada aqui muda o programa sem um toque da pessoa (decisão do Gustavo: o programa salvo só muda quando ela pede).
@@ -15,27 +15,17 @@ export function semanaDoEstado(e: Estado, agora: string, fusoMin = 0): ResumoDaS
   if (!e.programa || !e.rotina) return null;
   return resumoDaSemana(programaDe(e)!, e.historico, agora, {
     fusoMin,
-    planejados: e.rotina.diasSemana,
+    planejados: e.treinoProprio ? e.programa.programa.dias.length : e.rotina.diasSemana,
     ...(e.semanaLeve ? { semanaLeve: e.semanaLeve } : {}),
-    ...(e.respostas?.revisaoMetaEm ? { revisaoRespondidaEm: e.respostas.revisaoMetaEm } : {}),
+    // com o treino que a pessoa trouxe, o app não oferece trocá-lo por um com menos dias
+    ...(e.treinoProprio ? { revisaoRespondidaEm: agora } : e.respostas?.revisaoMetaEm ? { revisaoRespondidaEm: e.respostas.revisaoMetaEm } : {}),
   });
 }
 
-const comResposta = (e: Estado, chave: keyof NonNullable<Estado['respostas']>, agora: string): Estado => ({
+export const comResposta = (e: Estado, chave: keyof NonNullable<Estado['respostas']>, agora: string): Estado => ({
   ...e,
   respostas: { ...e.respostas, [chave]: agora },
 });
-
-/** Revisão da meta aceita: o programa é gerado de novo com menos dias, e a divisão volta a ser a recomendada. */
-export function aceitarMenosDias(e: Estado, dias: 2 | 3 | 4 | 5, agora: string): Estado {
-  if (!e.rotina) return e;
-  const { divisao, ...rotina } = e.rotina;
-  void divisao;
-  return comProgramaNovo(comResposta({ ...e, rotina: { ...rotina, diasSemana: dias }, ajustes: undefined }, 'revisaoMetaEm', agora), agora);
-}
-
-/** "Manter": o programa não muda, e a oferta some por 4 semanas. */
-export const manterDias = (e: Estado, agora: string): Estado => comResposta(e, 'revisaoMetaEm', agora);
 
 /** A semana leve de hoje (sugestão, carência e aviso de dor), a partir do estado salvo. */
 export function semanaLeveDoEstado(e: Estado, agora: string, fusoMin = 0) {
@@ -63,22 +53,6 @@ export const aceitarSemanaLeve = (e: Estado, agora: string): Estado => ({ ...e, 
 export const encerrarSemanaLeve = (e: Estado, agora: string): Estado => (e.semanaLeve ? { ...e, semanaLeve: { ...e.semanaLeve, encerradaEm: agora } } : e);
 /** "Agora não": a sugestão some por 7 dias (deload.semana-leve; R5a). */
 export const recusarSemanaLeve = (e: Estado, agora: string): Estado => comResposta(e, 'semanaLeveEm', agora);
-
-/** O toque opcional do fim do treino: um toque marca, tocar de novo desfaz (nada vem marcado). */
-export function marcarHojeFoi(e: Estado, sessaoId: string, valor: 'leve' | 'normal' | 'pesado'): Estado {
-  return {
-    ...e,
-    historico: e.historico.map((s) => {
-      if (s.id !== sessaoId) return s;
-      if (s.hojeFoi === valor) {
-        const { hojeFoi, ...resto } = s;
-        void hojeFoi;
-        return resto;
-      }
-      return { ...s, hojeFoi: valor };
-    }),
-  };
-}
 
 /**
  * O que a tela sabe do tempo da pessoa (tempo.calibracao): a proposta de ajuste, escondida depois de um "Não" até o próximo

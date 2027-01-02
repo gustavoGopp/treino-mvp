@@ -30,7 +30,7 @@ As fotos são do app, com uma pessoa fictícia.
 - **Tudo no próprio aparelho**, numa chave à parte. O formato dos dados guardados não muda (versão 11), e os termos continuam verdadeiros. "Apagar todos os dados" apaga as cópias também.
 - **Até 3 cópias por motivo** (programa, troca, versão, dado ilegível), para um motivo não empurrar o outro. Sem espaço, sai primeiro a da versão, depois a do programa, depois a troca mais velha. A última troca e o dado ilegível ficam.
 - **O programa de antes só volta se a saúde, o nível, o que evitar e o equipamento forem os mesmos.** Senão ele podia trazer um exercício que hoje está excluído. A tela diz por quê.
-- **Saúde: vale a resposta mais cautelosa.** Entre a cópia e hoje não há como saber qual triagem é a mais nova. Um "sim" em qualquer uma fica, e a dor é a maior (`src/domain/triagem/juntar.ts`). Se o resultado não for o da cópia, o programa é montado de novo.
+- **Saúde: vale a resposta mais cautelosa.** Entre a cópia e hoje não há como saber qual triagem é a mais nova. Um "sim" em qualquer uma fica, e a dor é a maior (`src/domain/triagem/juntar.ts`). Se o resultado não for o da cópia, o programa é montado de novo. O Gustavo aprovou a regra e a frase dela em 01/01/2027.
 - **Treino encerrado por sinal de alerta nunca sai** ao voltar uma cópia.
 - **Não protege de** celular perdido, app apagado nem navegador que limpa os dados. Para isso seguem "Guardar uma cópia" e, mais adiante, o "Entrar com Google".
 

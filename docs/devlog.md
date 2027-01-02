@@ -2981,3 +2981,39 @@ Três pedidos do Gustavo, feitos depois de ver o começo novo no ar.
 **Decisões.** Nada sai do aparelho, e o formato dos dados não muda. Ao voltar, os treinos feitos depois ficam, e das respostas de saúde vale a mais cautelosa.
 
 **Rascunho de post.** "Um usuário perdeu o treino no meu app. O usuário era eu. Agora, antes de trocar qualquer coisa, o app guarda como estava."
+
+## Traga o treino que você já faz (01/01/2027)
+
+**De onde veio.** O Gustavo pediu que quem já tem um treino possa cadastrá-lo do jeito mais fácil e saber se ele está bom, antes de o app propor outro (`revisoes/trazer-o-meu-treino`).
+
+**O que mudou para quem usa.** A pessoa escreve, cola ou dita o treino ("supino 4x10, terça pernas…"). O app mostra o que entendeu, pergunta o que ficou em dúvida e diz quais músculos estão sem séries, o que poria e onde sobra. Ela liga ou desliga cada ajuste e segue com o treino dela, agora com o peso, o descanso e a evolução do app.
+
+![As telas no celular](revisoes/trazer-o-meu-treino/telas-celular.png)
+
+**Decisões.** A leitura é por regras, sem IA: não custa nada e nada sai do aparelho. Os ajustes só põem, nunca tiram. Os dados guardados passam para a versão 12. Entrou uma regra nova, de um estudo só: peso subindo é um bom sinal de que o treino funciona.
+
+**Rascunho de post.** "Todo app de treino quer te dar um treino novo. O meu agora começa perguntando: você já tem um? Cola aqui que eu te digo o que falta."
+
+## "Não tem nesta academia" (01/01/2027)
+
+**De onde veio.** O Gustavo só descobre que uma máquina não existe quando chega nela, e trocar treino por treino cansa (`revisoes/nao-tem-aqui`).
+
+**O que mudou para quem usa.** Na folha do exercício e em "Trocar", um botão marca o aparelho que falta. O app mostra o que muda em cada treino, ajusta todos com um toque e deixa desfazer. Em "Meus locais", dá para marcar o aparelho de novo.
+
+![As telas no celular](revisoes/nao-tem-aqui/telas-celular.png)
+
+**Decisões.** Troca só o que depende do que falta; o resto do programa, a semana e as cargas ficam. A regra de escolha é a que já valia no segundo local. Os dados guardados passam para a versão 13.
+
+**Rascunho de post.** "A máquina do seu treino não existe na sua academia. Antes: trocar em cada dia. Agora: um toque, e o app acerta a semana."
+
+## Entrar com Google (01/01/2027)
+
+**De onde veio.** O Gustavo quer usar o app em mais de um aparelho, e não perder o treino se um deles sumir. Entre um código do app, a cópia manual e o Google, escolheu o Google (`revisoes/entrar-com-google`).
+
+**O que mudou para quem usa.** Em Ajustes ou na primeira tela, a pessoa entra com a conta Google dela. Os treinos ficam numa pasta do Google Drive dela que só o app abre, e aparecem no outro aparelho. Sem internet, tudo funciona como antes e se acerta depois. É opcional.
+
+![As telas no celular](revisoes/entrar-com-google/telas-celular.png)
+
+**Decisões.** Nenhum servidor nosso recebe treino nem resposta de saúde. Entre dois aparelhos, ficam os treinos dos dois; do cadastro, a mudança mais recente de cada parte; das respostas de saúde que discordam, a mais cautelosa. Os dados guardados passam para a versão 14. O botão só aparece depois do cadastro do app no Google.
+
+**Rascunho de post.** "Meu app não tinha login. Agora tem, e continuo sem receber um dado sequer: o treino vai do seu celular para o seu Google Drive."

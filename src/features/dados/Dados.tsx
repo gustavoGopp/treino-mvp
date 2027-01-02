@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { POR_ID } from '../../domain/biblioteca';
 import { textoUltimaCopia } from '../../domain/dados';
@@ -13,14 +13,17 @@ import { AvisoSalvar } from '../app/avisos';
 import { baixarCopia } from '../app/copia';
 import { AVISO_DA_COPIA, guardarCopia, podeMandarCopia, RESPOSTA_DA_COPIA } from '../app/mandarCopia';
 import { agoraIso, useApp } from '../app/estado';
-import { apagarLocal, apagarTodosLocais, dataCurta, gravarLocal, lerLocal, LOCAL } from '../app/local';
-import { AvisarProblema, TextoAvisoCurto, TextoFotoCurto } from '../app/privacidade';
+import { apagarLocal, apagarTodosLocais, dataCurta, entrouComGoogle, GOOGLE, gravarLocal, lerLocal, LOCAL } from '../app/local';
+import { AvisarProblema } from '../app/AvisarProblema';
+import { TextoAvisoCurto, TextoGoogleCurto, TextoFotoCurto } from '../app/privacidade';
 import { AVISO_CHAVE, avisoDisponivel, desligarAviso, estadoDoAviso, ligarAviso } from '../treino/aviso';
 import { aplicarTema, definirTema, useTema } from '../app/cor';
 import { Icone } from '../app/icones';
 import { NavInferior, PorQue, Titulo, Topo } from '../app/ui';
 import { Folha } from '../app/Folha';
+import { treinosPorSemana } from '../trazer/dias';
 import { ComoEstava } from './ComoEstava';
+import { LinhaDados } from './LinhaDados';
 import { comCopiaDeAntes, comProgramaDeAntes } from './voltar';
 import { EscolhaEstiloBoneco } from './EstiloBoneco';
 import { definir3d } from '../app/boneco3d';
@@ -31,6 +34,7 @@ import { apagarEstiloBoneco } from '../app/estiloBoneco';
 // (dados.persistente), a autorização da foto (privacidade.foto), os termos e o "Avisar um problema".
 // Visual novo, parte C (01/01/2027): o plano em blocos no alto, e embaixo "No treino", "Meus dados" e "Saúde e ajuda".
 // "Apagar todos os dados" continua por último, confirmado num diálogo.
+const ComGoogle = lazy(() => import('../google/ComGoogle').then((m) => ({ default: m.ComGoogle })));
 const CORES = [
   ['light', 'Claras'],
   ['dark', 'Escuras'],
@@ -49,6 +53,7 @@ export function Dados() {
   const tema = useTema();
   const [folha, setFolha] = useState<'guardar' | 'trazer' | 'foto' | 'aviso' | 'apagar' | 'voltar' | null>(null);
   const [aviso, setAviso] = useState(estadoDoAviso);
+  const [comGoogle, setComGoogle] = useState(() => GOOGLE && !!entrouComGoogle());
   const [nomeArquivo, setNomeArquivo] = useState('');
   const [copiaLida, setCopiaLida] = useState<CopiaLida | null>(null);
   const [mandar] = useState(podeMandarCopia);
@@ -88,6 +93,12 @@ export function Dados() {
     const t = setTimeout(() => setMsg(''), 8000);
     return () => clearTimeout(t);
   }, [msg]);
+  useEffect(
+    () => () => {
+      if (GOOGLE && lerLocal(LOCAL.google)) void import('../google/ligacao').then((m) => m.soltar()).catch(() => undefined);
+    },
+    [],
+  );
   if (!carregado) return null;
   const guardaPermanente = persistente ?? consultada;
 
@@ -148,6 +159,8 @@ export function Dados() {
 
   /** Troca os dados e deixa o "Desfazer" à mão. Se não der para guardar os de hoje, não troca nada e diz por quê. */
   const trocar = async (novo: Estado, motivo?: 'programa') => {
+    // com o "Desfazer" à mão, a troca ainda não vai ao Google Drive
+    if (entrouComGoogle()) await (await import('../google/ligacao')).segurar();
     if (!(await substituir(novo, motivo))) {
       setErro('Não deu para guardar os dados de hoje antes da troca, e nada mudou. Exporte uma cópia, libere espaço no aparelho e tente de novo.');
       return false;
@@ -193,8 +206,13 @@ export function Dados() {
   };
 
   const apagar = async () => {
+    // antes: o que está no Drive não pode voltar para o aparelho que acabou de ser limpo
+    const saiu = entrouComGoogle() && (await import('../google/ligacao')).sair();
     await limpar();
+    await saiu;
+    const faltaSair = lerLocal(LOCAL.googleSair);
     apagarTodosLocais();
+    if (faltaSair) gravarLocal(LOCAL.googleSair, faltaSair);
     aplicarTema();
     void desligarAviso(); // o endereço de aviso deste aparelho também some
     apagarEstiloBoneco();
@@ -205,6 +223,7 @@ export function Dados() {
   };
 
   const r = estado.rotina;
+  const proprio = estado.treinoProprio;
   const locais = estado.locais ?? [];
   const evitando = [...(estado.restricoes?.evitarEquipamentos ?? []).map((i) => NOME_CURTO[i]), ...(estado.restricoes?.evitarExercicios ?? []).map((i) => POR_ID[i]?.nome ?? i)];
   const erroNaPagina = erro && folha !== 'trazer';
@@ -217,13 +236,26 @@ export function Dados() {
           <div className="alto-do-plano">
             <Titulo>Meu plano</Titulo>
             <ul className="blocos" aria-label="Meu plano">
-              <Bloco para="/comecar/rotina?de=dados" valor={`${r.diasSemana} dias`} titulo="por semana" desenho={<DesenhoDias dias={r.diasSemana} />} />
+              {proprio ? (
+                <Bloco para="/trazer?passo=conferir" valor={`${treinosPorSemana(proprio.dias)}x`} titulo="por semana" desenho={<DesenhoDias dias={treinosPorSemana(proprio.dias)} />} />
+              ) : (
+                <Bloco para="/comecar/rotina?de=dados" valor={`${r.diasSemana} dias`} titulo="por semana" desenho={<DesenhoDias dias={r.diasSemana} />} />
+              )}
               <Bloco para="/comecar/rotina?de=dados&foco=minutos" valor={`${r.minutosSessao} min`} titulo="por treino" desenho={<DesenhoMinutos minutos={r.minutosSessao} />} />
               <Bloco para="/comecar/rotina?de=dados&foco=objetivo" valor={OBJETIVO[r.objetivo ?? 'hipertrofia']} titulo="Objetivo" desenho={<DesenhoAlvo />} />
               {locais.length > 0 && <Bloco para="/locais" valor={locais.map((l) => l.nome).join(', ')} titulo="Meus locais" desenho={<Icone nome="map-pin" />} />}
-              {estado.programa && (
-                <Bloco para="/comecar/rotina?de=dados&foco=divisao" valor="Divisão e foco" titulo={[estado.programa.programa.divisao, ...r.prioridades.map((g) => NOME_GRUPO[g])].join(', ')} largo />
-              )}
+              {estado.programa &&
+                (proprio ? (
+                  <Bloco para="/comecar/rotina?de=dados&foco=divisao" valor="Músculos em foco" titulo={r.prioridades.map((g) => NOME_GRUPO[g]).join(', ') || 'Nenhum'} largo />
+                ) : (
+                  <Bloco para="/comecar/rotina?de=dados&foco=divisao" valor="Divisão e foco" titulo={[estado.programa.programa.divisao, ...r.prioridades.map((g) => NOME_GRUPO[g])].join(', ')} largo />
+                ))}
+              {estado.programa &&
+                (proprio ? (
+                  <Bloco para="/trazer?passo=resultado" valor="O treino que você trouxe" titulo="Ver como está e mudar" largo />
+                ) : (
+                  <Bloco para="/trazer?passo=contar" valor="Já tenho um treino" titulo="Trazer o meu e ver como está" largo />
+                ))}
               {estado.programa && <Bloco para="/comecar/restricoes" valor="O que evitar" titulo={evitando.length ? resumoDoQueEvita(evitando) : 'Nada marcado'} largo />}
             </ul>
           </div>
@@ -277,12 +309,17 @@ export function Dados() {
 
         <Grupo rotulo="Meus dados">
           <p>
-            <b>Tudo fica guardado só neste aparelho.</b>{' '}
+            <b>{comGoogle ? 'Tudo fica neste aparelho e no seu Google Drive.' : 'Tudo fica guardado só neste aparelho.'}</b>{' '}
             {/* o texto da foto, com o selo dele (a regra e a fonte), vem inteiro de privacidade.tsx */}
             <PorQue essencial regras={[]} titulo="O que sai deste aparelho" rotulo="o que sai daqui">
               <p>
                 <TextoFotoCurto />
               </p>
+              {GOOGLE && (
+                <p>
+                  <TextoGoogleCurto />
+                </p>
+              )}
               {AVISO_CHAVE && (
                 <p>
                   <TextoAvisoCurto />
@@ -302,6 +339,11 @@ export function Dados() {
                 </PorQue>
               </p>
             </div>
+          )}
+          {GOOGLE && (
+            <Suspense fallback={null}>
+              <ComGoogle aoMudar={setComGoogle} aoVoltar={voltarA} />
+            </Suspense>
           )}
           <p className="ajuda">Última cópia: {textoUltimaCopia(ultimaCopia || undefined, agoraIso())}</p>
           <div className="dois-botoes">
@@ -490,6 +532,7 @@ export function Dados() {
         {folha === 'apagar' && (
           <Folha titulo="Apagar todos os dados?" aoFechar={() => setFolha(null)} rotuloFechar="Voltar">
             <p>O perfil, o programa e os treinos saem deste aparelho e não voltam.</p>
+            {comGoogle && <p>A cópia no seu Google Drive continua lá. Para apagá-la também, toque antes em “Google Drive”, em Ajustes.</p>}
             {/* pacote D2 (22/11/2026): duas saídas (apagar ou "Voltar", no alto); eram três, com um "Cancelar" a mais.
                 "Guardar uma cópia antes" deixou de ser só uma frase: é um botão, e a folha continua aberta */}
             {msg && (
@@ -573,30 +616,3 @@ const DesenhoAlvo = () => (
     <circle cx="22" cy="22" r="8" className="alvo" />
   </svg>
 );
-
-function LinhaDados({ titulo, children, para, aoTocar }: { titulo: string; children?: ReactNode; para?: string; aoTocar?: () => void }) {
-  const corpo = (
-    <>
-      <span>
-        <b>{titulo}</b>
-        {children !== undefined && <small>{children}</small>}
-      </span>
-      <span className="seta" aria-hidden="true">
-        <Icone nome="chevron-right" />
-      </span>
-    </>
-  );
-  return (
-    <li>
-      {para ? (
-        <Link to={para}>
-          {corpo}
-        </Link>
-      ) : (
-        <button type="button" aria-haspopup="dialog" onClick={aoTocar}>
-          {corpo}
-        </button>
-      )}
-    </li>
-  );
-}

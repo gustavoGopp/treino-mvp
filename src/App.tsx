@@ -1,7 +1,8 @@
-import { lazy, Suspense, type ComponentType } from 'react';
+import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { LimiteDoGuia } from './features/guia/LimiteDoGuia';
 import { EstadoProvider } from './features/app/estado';
+import { entrouComGoogle, GOOGLE, lerLocal, LOCAL } from './features/app/local';
 import { LimiteDeErro, ProvaDeErro } from './features/app/TelaDeErro';
 import { VersaoNova } from './features/app/VersaoNova';
 import { PalcoDaRota } from './features/app/palco';
@@ -25,6 +26,7 @@ const Semana = tela(() => import('./features/acompanhamento/Semana'), 'Semana');
 const Evolucao = tela(() => import('./features/acompanhamento/Evolucao'), 'Evolucao');
 const Exercicios = tela(() => import('./features/exercicios/Exercicios'), 'Exercicios');
 const Pronto = tela(() => import('./features/onboarding/Pronto'), 'Pronto');
+const Trazer = tela(() => import('./features/trazer/Trazer'), 'Trazer');
 const Dados = tela(() => import('./features/dados/Dados'), 'Dados');
 const Guia = tela(() => import('./features/guia/Guia'), 'Guia');
 const Termos = tela(() => import('./features/termos/Termos'), 'Termos');
@@ -46,6 +48,23 @@ function GuiaComLimite() {
   );
 }
 
+const Sincronia = tela(() => import('./features/google/Sincronia').catch(() => ({ Sincronia: () => null })), 'Sincronia');
+/** Só quem entrou com o Google baixa o código da sincronia (o evento vem de features/google/ligacao.ts). */
+function ComGoogle() {
+  const entrou = () => entrouComGoogle() || !!lerLocal(LOCAL.googleSair);
+  const [liga, setLiga] = useState(entrou);
+  useEffect(() => {
+    const ver = () => setLiga(entrou());
+    window.addEventListener('treino-google', ver);
+    return () => window.removeEventListener('treino-google', ver);
+  }, []);
+  return liga ? (
+    <Suspense fallback={null}>
+      <Sincronia />
+    </Suspense>
+  ) : null;
+}
+
 export function App() {
   // A tela de erro fica em volta de tudo: um erro em qualquer tela (ou na carga do estado) mostra a saída com "Exportar".
   return (
@@ -55,6 +74,7 @@ export function App() {
         <ProvaDeErro />
         <PalcoDaRota />
         <VersaoNova />
+        {GOOGLE && <ComGoogle />}
         <Suspense fallback={<Carregando />}>
           <Routes>
             <Route path="/" element={<BoasVindas />} />
@@ -63,6 +83,7 @@ export function App() {
             <Route path="/comecar/rotina" element={<Rotina />} />
             <Route path="/comecar/inventario" element={<Inventario />} />
             <Route path="/comecar/restricoes" element={<Restricoes />} />
+            <Route path="/trazer" element={<Trazer />} />
             <Route path="/pronto" element={<Pronto />} />
             <Route path="/programa" element={<Programa />} />
             <Route path="/locais" element={<Locais />} />

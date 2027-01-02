@@ -6,31 +6,39 @@ import { mensagemDeVolta, recepcaoCurta } from '../../domain/acompanhamento/volt
 import { tempoPorExtenso } from '../../domain/acompanhamento/tempo';
 import { opcoesDeAjuste, type Opcao } from '../../domain/gerador/opcoes';
 import { diaEMes as dataCurta, numeroBr, seriesPorExtenso } from '../../domain/numero';
-import { avaliarTriagem, CUIDADOS_PRESSAO, efeitoDaDor } from '../../domain/triagem';
-import { EFEITO_DA_DOR, NOME_ARTICULACAO } from '../onboarding/articulacoes';
+import { avaliarTriagem } from '../../domain/triagem';
+import { NOME_ARTICULACAO } from '../onboarding/articulacoes';
 import type { ExercicioNoLocal } from '../../domain/locais';
 import { paradaAnterior, proximoDia, sugestaoDoExercicio, treinoFeito, ultimaSerie } from '../../domain/sessao';
 import { comAjustes, parNaLista, SEM_AJUSTES, vagaDe, type AjustesDeHoje } from '../../domain/sessao/ajustes';
 import { corDo, useCorDaTela, useCorDoTopo, type Cor } from '../app/cor';
 import { esquecerAjustes, gravarAjustes, lerAjustes } from './ajustesDeHoje';
-import { inventarioPrincipal, localDoPrograma, localDoTreino, perfilDe, primeiroPassoPendente, programaDe, type Estado } from '../../storage/esquema';
+import { inventarioPrincipal, inventarioReal, localPrincipal, localDoPrograma, localDoTreino, perfilDe, primeiroPassoPendente, programaDe, type Estado } from '../../storage/esquema';
 import { kitTipicoDe } from '../../domain/taxonomia/atalhos';
-import { alternarPreferencia, confirmarAvaliacaoDoAlerta, maquinasAPerguntar, opcoesDaCarga, responderMaquinas, trocaEmVigor, trocarSempre, voltarAoDoPrograma, diaDoTreino, hojeDoEstado, iniciarSessao } from '../treino/acoes';
+import { alternarPreferencia, confirmarAvaliacaoDoAlerta, maquinasAPerguntar, opcoesDaCarga, trocaEmVigor, trocarSempre, voltarAoDoPrograma, diaDoTreino, hojeDoEstado, iniciarSessao } from '../treino/acoes';
 import { alertaPendente } from '../../domain/sessao';
 import { agoraIso, comProgramaNovo, fusoDoAparelho, mesmoConteudo, resultadoDoEstado, useApp } from '../app/estado';
 import { Icone } from '../app/icones';
 import { AvisoInstalar, AvisoSalvar, LembreteCopia } from '../app/avisos';
-import { Marcar, NavInferior, Titulo, Topo } from '../app/ui';
-import { Folha } from '../app/Folha';
+import { NavInferior, Titulo, Topo } from '../app/ui';
 import { Miniatura } from './Miniatura';
 import { FaixaSemana } from '../acompanhamento/FaixaSemana';
 import { SemanaLeve } from '../acompanhamento/SemanaLeve';
 import { aceitarMargemTempo, recusarMargemTempo, ritmoDoEstado, semanaDoEstado, semanaLeveDoEstado } from '../acompanhamento/acoes';
+import { treinosDaSemana } from '../trazer/dias';
 
 // A folha do exercício (a troca, o como fazer, a montagem segura) só baixa quando a pessoa a abre: fora do pacote da tela do programa (limite de peso).
 const QuadroSemAnimacao = lazy(() => import('./SemAnimacao').then((m) => ({ default: m.QuadroSemAnimacao })));
 const Volta = lazy(() => import('./PartesDoPrograma').then((m) => ({ default: m.Volta })));
+const PelaTriagem = lazy(() => import('./PartesDoPrograma').then((m) => ({ default: m.PelaTriagem })));
+const CuidadosPressao = lazy(() => import('./PartesDoPrograma').then((m) => ({ default: m.CuidadosPressao })));
+const Pausado = lazy(() => import('./PartesDoPrograma').then((m) => ({ default: m.Pausado })));
+const BloqueioDoAlerta = lazy(() => import('./PartesDoPrograma').then((m) => ({ default: m.BloqueioDoAlerta })));
+const TempoProposto = lazy(() => import('./PartesDoPrograma').then((m) => ({ default: m.TempoProposto })));
+const FolhaDosAvisos = lazy(() => import('./PartesDoPrograma').then((m) => ({ default: m.FolhaDosAvisos })));
+const OndeHoje = lazy(() => import('./PartesDoPrograma').then((m) => ({ default: m.OndeHoje })));
 const Ajustes = lazy(() => import('./PartesDoPrograma').then((m) => ({ default: m.Ajustes })));
+const FolhaDaFalta = lazy(() => import('../treino/FolhaDaFalta').then((m) => ({ default: m.FolhaDaFalta })));
 const FolhaDoExercicio = lazy(() => import('./FolhaDoExercicio').then((m) => ({ default: m.FolhaDoExercicio })));
 // A pergunta aparece uma vez na vida, e só a quem já anotou placa: fica fora do pacote inicial.
 const MaquinasEmQuilo = lazy(() => import('./MaquinasEmQuilo').then((m) => ({ default: m.MaquinasEmQuilo })));
@@ -46,27 +54,27 @@ export function Programa() {
   const { estado, atualizar } = useApp();
   const [aviso, setAviso] = useState('');
   // o cadastro de antes de gerar o programa de novo, para o "Desfazer" (ver `desfazerGeracao`)
-  const [antesDeGerar, setAntesDeGerar] = useState<Estado | null>(null);
+  const [antesDeGerar, setAntesDeGerar] = useState<{ voltar: (e: Estado) => Estado; falta?: true } | null>(null);
   const navigate = useNavigate();
   /** O exercício com a folha aberta, pela vaga do programa. */
   const [aberto, setAberto] = useState<string | null>(null);
+  /** O exercício em que a pessoa tocou "Não tem nesta academia". */
+  const [falta, setFalta] = useState<string | null>(null);
   const [diaSel, setDiaSel] = useState(() => {
     const p = estado.programa?.programa;
     return p ? Math.max(0, p.dias.findIndex((d) => d.id === proximoDia(p, estado.historico).id)) : 0;
   });
   // a folha dos avisos ("Ver" na linha do aviso, ou "Ver ajustes possíveis" em "Sobre o programa")
   const [verAvisos, setVerAvisos] = useState(false);
-  // a caixa "Confirmo que fui avaliado" do bloqueio depois de um sinal de alerta do coração
   // a pergunta dos números das máquinas (versão 11), uma vez; "Depois" a deixa para a próxima visita
   const [depois, setDepois] = useState(false);
   const maquinas = useMemo(() => maquinasAPerguntar(estado), [estado]);
-  const [avaliado, setAvaliado] = useState(false);
   // "Onde vou treinar hoje?" (R1b): o último local usado vem lembrado; o nome dele fica à vista.
   const [localHoje, setLocalHoje] = useState(() => localDoTreino(estado)?.id);
   const [ondeAberto, setOndeAberto] = useState(false);
   const perfil = useMemo(() => perfilDe(estado), [estado]);
   const inventario = inventarioPrincipal(estado);
-  const opcoes = useMemo(() => (perfil && inventario ? opcoesDeAjuste(perfil, inventario) : []), [perfil, inventario]);
+  const opcoes = useMemo(() => (perfil && inventario && !estado.treinoProprio ? opcoesDeAjuste(perfil, inventarioReal(localPrincipal(estado))) : []), [perfil, inventario, estado]);
   const gerado = useMemo(() => resultadoDoEstado(estado), [estado]);
   const atualizado = gerado?.status === 'ok' ? gerado.programa : null;
 
@@ -81,27 +89,9 @@ export function Programa() {
   const semExercicio = gerado?.status === 'sem-exercicio' ? gerado.aviso : null;
   if (triagem.bloqueado || !salvo || semExercicio) {
     return (
-      <div className="wrap app">
-        <Topo direita={<Link to="/dados">Ajustes</Link>} />
-        <main className="conteudo">
-        <AvisoSalvar />
-          <Titulo>Programa pausado</Titulo>
-          <div className="warnbox seguranca">
-            {semExercicio && !triagem.bloqueado ? (
-              <p>
-                {semExercicio.texto}
-              </p>
-            ) : (
-              <p>
-                {triagem.mensagem}
-              </p>
-            )}
-          </div>
-          <Link className="btn" to="/comecar/triagem">
-            Rever a triagem
-          </Link>
-        </main>
-      </div>
+      <Suspense fallback={null}>
+        <Pausado texto={semExercicio && !triagem.bloqueado ? semExercicio.texto : triagem.mensagem} />
+      </Suspense>
     );
   }
 
@@ -115,13 +105,13 @@ export function Programa() {
   // programa de antes fica em Ajustes, em "Voltar a como estava" (storage/copias.ts).
   const desfazerGeracao = () => {
     if (!antesDeGerar || estado.sessaoAtual) return;
-    atualizar(() => antesDeGerar);
+    atualizar(antesDeGerar.voltar);
     setAntesDeGerar(null);
-    setDiaSel(0);
-    setAviso('Programa de antes de volta.');
+    if (!antesDeGerar.falta) setDiaSel(0);
+    setAviso(antesDeGerar.falta ? 'Ajuste desfeito.' : 'Programa de antes de volta.');
   };
 
-  const escolher = (o: Opcao) => {
+  const escolher = (o: Opcao, rotinaDe: (e: Estado) => NonNullable<Estado['rotina']>) => {
     setVerAvisos(false);
     if (estado.sessaoAtual) return;
     if (o.id === 'manter') {
@@ -129,19 +119,11 @@ export function Programa() {
       setAviso('Programa mantido.');
       return;
     }
-    setAntesDeGerar(estado);
+    setAntesDeGerar({ voltar: () => estado });
     atualizar((s) =>
       regerar({
         ...s,
-        rotina: {
-          diasSemana: o.perfil.diasSemana,
-          // A divisão escolhida só vale para o mesmo número de dias (divisao.recomendacao).
-          ...(o.perfil.divisao ? { divisao: o.perfil.divisao } : {}),
-          minutosSessao: o.perfil.minutosSessao,
-          prioridades: o.perfil.prioridades,
-          // O objetivo não muda com o ajuste (antes, sumia daqui e o programa voltava a "ganhar músculo" sem avisar).
-          ...(s.rotina?.objetivo ? { objetivo: s.rotina.objetivo } : {}),
-        },
+        rotina: rotinaDe(s),
         ajustes: undefined,
       }),
     );
@@ -157,7 +139,7 @@ export function Programa() {
   const diaDoPrograma = diasDaSemana[Math.min(diaSel, diasDaSemana.length - 1)]!;
   const locais = estado.locais ?? [];
   // O dia no local escolhido (local.treino-do-dia): as trocas e o motivo, antes de começar.
-  const noLocal = locais.length > 1 ? diaDoTreino(estado, { id: agora, inicio: agora, diaId: diaDoPrograma.id, ...(localHoje ? { localId: localHoje } : {}), ...(hoje.semanaLeve ? { semanaLeve: true } : {}) }, fuso) : null;
+  const noLocal = diaDoTreino(estado, { id: agora, inicio: agora, diaId: diaDoPrograma.id, ...(localHoje ? { localId: localHoje } : {}), ...(hoje.semanaLeve ? { semanaLeve: true } : {}) }, fuso);
   const semAjustes = noLocal && !noLocal.noLocalDoPrograma ? noLocal.dia : diaDoPrograma;
   // O que a pessoa mudou só para hoje, antes de começar: a lista já aparece assim, e o treino começa assim.
   const ajustes = lerAjustes(agora, fuso, semAjustes.id, localHoje);
@@ -183,7 +165,7 @@ export function Programa() {
   const nomeLocal = locais.find((l) => l.id === localHoje)?.nome;
   const preferir = (funcao: string, id: string) => {
     atualizar((s) => alternarPreferencia(s, funcao, id));
-    setAviso('Preferência salva. Ela entra quando você atualizar o programa e nas trocas de local.');
+    setAviso(`Preferência salva. Ela entra ${estado.treinoProprio ? '' : 'quando você atualizar o programa e '}nas trocas de local.`);
   };
   const abaixo = salvo.avisos.filter(ehAvisoDeMeta).length;
   const volta = mensagemDeVolta(hoje);
@@ -207,23 +189,9 @@ export function Programa() {
       id: 'dor-triagem',
       linha: `Pela triagem: ${doresTriagem.map((d) => `${NOME_ARTICULACAO[d.articulacao].toLowerCase()}${d.nota === undefined ? '' : ` (dor ${d.nota} hoje)`}`).join(', ')}.`,
       bloco: (
-        <section className="box" aria-labelledby="dor-triagem">
-          <h2 id="dor-triagem">
-            Pela triagem
-          </h2>
-          <ul className="lista">
-            {doresTriagem.map((d) => (
-              <li key={d.articulacao}>
-                {NOME_ARTICULACAO[d.articulacao]}, {d.nota === undefined ? 'sem a nota de hoje' : `dor ${d.nota} hoje`}: {EFEITO_DA_DOR[efeitoDaDor(d.nota)]}.
-              </li>
-            ))}
-          </ul>
-          {doresTriagem.some((d) => d.nota === undefined) && (
-            <p className="ajuda">
-              Para dar a nota de hoje, volte à <Link to="/comecar/triagem">triagem</Link>.
-            </p>
-          )}
-        </section>
+        <Suspense fallback={null}>
+          <PelaTriagem dores={doresTriagem} />
+        </Suspense>
       ),
     });
   // Os cuidados de quem tem pressão alta controlada (seguranca.triagem.pressao; lote M6): como a dor, o 1º aviso do
@@ -233,14 +201,9 @@ export function Programa() {
       id: 'pressao',
       linha: 'Pressão alta: treine com estes cuidados.',
       bloco: (
-        <section className="box" aria-labelledby="cuidados-pressao">
-          <h2 id="cuidados-pressao">Pressão alta: os cuidados</h2>
-          <ul className="lista">
-            {CUIDADOS_PRESSAO.map((c) => (
-              <li key={c}>{c}</li>
-            ))}
-          </ul>
-        </section>
+        <Suspense fallback={null}>
+          <CuidadosPressao />
+        </Suspense>
       ),
     });
   if (versaoNova && !estado.sessaoAtual)
@@ -250,7 +213,7 @@ export function Programa() {
       acao: {
         rotulo: 'Atualizar',
         fazer: () => {
-          setAntesDeGerar(estado);
+          setAntesDeGerar({ voltar: () => estado });
           atualizar(regerar);
           const base = estado.locais?.find((l) => l.inventario === inventario);
           setAviso(base && base.id !== localDoPrograma(estado)?.id ? `Programa atualizado. Local: ${base.nome}.` : 'Programa atualizado com as regras novas.');
@@ -279,32 +242,17 @@ export function Programa() {
         id: 'tempo',
         linha: <b>O tempo dos seus treinos</b>,
         bloco: (
-          <section className="box volta" aria-labelledby="tempo-real">
-            <h2 id="tempo-real">O tempo dos seus treinos</h2>
-            <p>
-              {tempoProposto.texto}
-            </p>
-            <p className="ajuda">
-              {tempoProposto.soOTempo
-                ? 'Só o tempo mostrado muda; os exercícios ficam. Para treinar mais, aumente os minutos na rotina.'
-                : 'Com o ajuste, o que cabe nos seus minutos pode mudar; o programa só muda quando você atualizar.'}
-            </p>
-            <div className="opcoes linha">
-              <button
-                type="button"
-                className="btn sec pequeno"
-                onClick={() => {
-                  atualizar((s) => aceitarMargemTempo(s, tempoProposto.margem, agoraIso()));
-                  setAviso('Estimativa ajustada ao seu tempo real.');
-                }}
-              >
-                Ajustar
-              </button>
-              <button type="button" className="btn sec pequeno" onClick={() => atualizar((s) => recusarMargemTempo(s, agoraIso()))}>
-                Não
-              </button>
-            </div>
-          </section>
+          <Suspense fallback={null}>
+            <TempoProposto
+              texto={tempoProposto.texto}
+              soOTempo={tempoProposto.soOTempo || !!estado.treinoProprio}
+              aceitar={() => {
+                atualizar((s) => aceitarMargemTempo(s, tempoProposto.margem, agoraIso()));
+                setAviso('Estimativa ajustada ao seu tempo real.');
+              }}
+              recusar={() => atualizar((s) => recusarMargemTempo(s, agoraIso()))}
+            />
+          </Suspense>
         ),
       });
     if (opcoes.length > 0 && !estado.ajustes?.recolhido)
@@ -336,7 +284,7 @@ export function Programa() {
   };
   const mostrarVolta = volta && !estado.sessaoAtual;
   // Lote M5: quem volta depois de alguns dias (menos de 14) é recebido, no tom da volta de pausa; nada muda no treino.
-  const recepcao = estado.sessaoAtual ? null : recepcaoCurta(hoje, estado.rotina?.diasSemana ?? salvo.dias.length);
+  const recepcao = estado.sessaoAtual ? null : recepcaoCurta(hoje, treinosDaSemana(estado) ?? salvo.dias.length);
   // Lote M3 da análise crítica (22/11/2026): a semana leve do começo se anuncia. O programa mostrava menos séries e
   // menos minutos que o pedido sem dizer por quê; a explicação inteira continua em "Entenda o treino".
   // (iniciante.fase-aprendizado, readaptacao.semana1 e readaptacao.semana2; a semana leve pedida tem a sua própria linha.)
@@ -367,15 +315,7 @@ export function Programa() {
                   dia={diaDoPrograma}
                   tempo={tempoDoDia(diaDoPrograma.minutosEstimados)}
                   normal={normalDoDia}
-                  respondida={respondeuDepoisDoUltimoTreino(estado.respostas?.voltaLongaEm, estado.historico)}
-                  refazer={() => {
-                    atualizar((s) => ({ ...s, respostas: { ...s.respostas, voltaLongaEm: agoraIso() } }));
-                    navigate('/comecar/nivel?de=programa');
-                  }}
-                  agoraNao={() => {
-                    atualizar((s) => ({ ...s, respostas: { ...s.respostas, voltaLongaEm: agoraIso() } }));
-                    setAviso('Tudo bem: o programa segue, com a mesma volta leve.');
-                  }}
+                  avisar={setAviso}
                 />
               </Suspense>
             ) : (
@@ -406,29 +346,11 @@ export function Programa() {
                   </span>
                   <Icone nome="chevron-down" />
                 </summary>
-                <fieldset className="campo">
-                  <legend className="sr">Onde vou treinar hoje?</legend>
-                  <div className="opcoes">
-                    {locais.map((l) => (
-                      <button key={l.id} type="button" className="btn sec pequeno" aria-pressed={l.id === localHoje} onClick={() => setLocalHoje(l.id)}>
-                        {l.nome}
-                      </button>
-                    ))}
-                  </div>
-                  {noLocal && !noLocal.noLocalDoPrograma && noLocal.trocas.length > 0 && (
-                    <>
-                      <ul className="trocas-local" aria-label={`Trocas em ${nomeLocal}`}>
-                        {noLocal.trocas.map((t) => (
-                          <li key={t.vaga}>{t.motivo.charAt(0).toUpperCase() + t.motivo.slice(1)}.</li>
-                        ))}
-                      </ul>
-                      <p className="ajuda">Séries, reserva e descanso continuam os mesmos. Num aparelho novo, a 1ª série acerta a carga.</p>
-                    </>
-                  )}
-                  <Link className="link-sec" to="/locais">
-                    Meus locais
-                  </Link>
-                </fieldset>
+                {ondeAberto && (
+                  <Suspense fallback={null}>
+                    <OndeHoje locais={locais} hoje={localHoje} escolher={setLocalHoje} trocas={noLocal && !noLocal.noLocalDoPrograma ? noLocal.trocas : []} />
+                  </Suspense>
+                )}
               </details>
             )}
           </section>
@@ -461,16 +383,9 @@ export function Programa() {
         </div>
         <AvisoSalvar />
         {bloqueadoPorAlerta && (
-          <section className="caixa-erro pilha" aria-labelledby="bloqueio-alerta">
-            <h2 id="bloqueio-alerta">Treino pausado por segurança</h2>
-            <p>O último treino foi encerrado por um sinal de alerta do coração. Só volte a treinar depois de uma avaliação.</p>
-            <Marcar marcado={avaliado} aoMudar={setAvaliado}>
-              Confirmo que fui avaliado e liberado por um médico
-            </Marcar>
-            <button type="button" className="btn" disabled={!avaliado} onClick={() => atualizar((s) => confirmarAvaliacaoDoAlerta(s, agoraIso()))}>
-              Voltar a treinar
-            </button>
-          </section>
+          <Suspense fallback={null}>
+            <BloqueioDoAlerta aoVoltar={() => atualizar((s) => confirmarAvaliacaoDoAlerta(s, agoraIso()))} />
+          </Suspense>
         )}
 
         {resumoSemana && <FaixaSemana r={resumoSemana} />}
@@ -496,14 +411,9 @@ export function Programa() {
           </div>
         )}
         {verAvisos && naFolha.length > 0 && (
-          <Folha titulo={naFolha.length === 1 && naFolha[0]!.id === 'ajustes' ? 'Ajustes possíveis' : 'Avisos'} aoFechar={() => setVerAvisos(false)}>
-            {naFolha.map((a, i) => (
-              <div key={a.id} className={naFolha.length === 1 ? 'pilha so-um' : 'pilha'}>
-                {i === 1 && naFolha === fila && <h3 className="rotulo">{outros.length === 1 ? 'Mais 1 aviso' : `Mais ${outros.length} avisos`}</h3>}
-                {a.bloco}
-              </div>
-            ))}
-          </Folha>
+          <Suspense fallback={null}>
+            <FolhaDosAvisos avisos={naFolha} separar={naFolha === fila} aoFechar={() => setVerAvisos(false)} />
+          </Suspense>
         )}
 
         {maquinas.length > 0 && !depois && !verAvisos && (
@@ -512,8 +422,8 @@ export function Programa() {
               maquinas={maquinas}
               nomeDoLocal={(id) => ((estado.locais?.length ?? 0) > 1 ? estado.locais?.find((l) => l.id === id)?.nome : undefined)}
               aoFechar={() => setDepois(true)}
-              aoSalvar={(eram) => {
-                atualizar((s) => responderMaquinas(s, eram, agoraIso()));
+              aoSalvar={(responder) => {
+                atualizar((s) => responder(s, agoraIso()));
                 setAviso('Pronto. Nas máquinas, o app agora usa quilos.');
               }}
             />
@@ -564,6 +474,10 @@ export function Programa() {
                           ajustar(a, mensagem);
                           setAberto(null);
                         },
+                        aoFaltar: () => {
+                          setAberto(null);
+                          setFalta(doAberto.exId);
+                        },
                         aoTrocarSempre: (alt: string) => {
                           const vaga = vagaDe(doAberto);
                           atualizar((e) => trocarSempre(e, dia.id, vaga, alt, agoraIso()));
@@ -574,6 +488,20 @@ export function Programa() {
                         },
                       },
                     })}
+              />
+            </Suspense>
+          )}
+          {falta && localHoje && (
+            <Suspense fallback={null}>
+              <FolhaDaFalta
+                exId={falta}
+                localId={localHoje}
+                aoFechar={() => setFalta(null)}
+                aoAjustar={(voltar) => {
+                  setFalta(null);
+                  setAntesDeGerar({ voltar, falta: true });
+                  setAviso('Treinos ajustados.');
+                }}
               />
             </Suspense>
           )}
@@ -617,7 +545,7 @@ function PintarTela({ cor }: { cor: Cor }) {
   return null;
 }
 
-type AvisoDaFila = { id: string; linha: ReactNode; bloco: ReactNode; acao?: { rotulo: string; fazer: () => void }; /** o que o botão da linha diz quando abre a folha ("Ver", se nada for dito) */ rotuloVer?: string };
+export type AvisoDaFila = { id: string; linha: ReactNode; bloco: ReactNode; acao?: { rotulo: string; fazer: () => void }; /** o que o botão da linha diz quando abre a folha ("Ver", se nada for dito) */ rotuloVer?: string };
 
 /** O começo comum dos nomes dos dias ("Corpo todo "), que sai das abas para elas caberem a 320 px; o leitor de tela lê o nome inteiro. */
 function prefixoComum(nomes: string[]): string {
@@ -627,12 +555,6 @@ function prefixoComum(nomes: string[]): string {
   while (partes.every((p) => p.length > k + 1 && p[k] === partes[0]![k])) k++;
   return k ? `${partes[0]!.slice(0, k).join(' ')} ` : '';
 }
-
-/** A pessoa já respondeu à proposta depois do último treino (a proposta não volta a cada abertura). */
-const respondeuDepoisDoUltimoTreino = (em: string | undefined, historico: Estado['historico']) => {
-  const fim = historico.filter(treinoFeito).at(-1)?.fim;
-  return !!em && (!fim || Date.parse(em) > Date.parse(fim));
-};
 
 /**
  * Uma linha da lista do dia: a imagem, na cor do músculo, o nome, "4 séries de 8 a 12" e o peso de hoje. Um toque abre a

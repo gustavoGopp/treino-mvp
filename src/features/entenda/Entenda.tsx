@@ -13,10 +13,12 @@ import { ALERTA_DEPOIS_DO_TREINO, avaliarTriagem, CUIDADOS_PRESSAO } from '../..
 import { inventarioPrincipal, perfilDe, primeiroPassoPendente, programaDe } from '../../storage/esquema';
 import { semanaDoEstado, semanaLeveDoEstado } from '../acompanhamento/acoes';
 import { agoraIso, fusoDoAparelho, useApp } from '../app/estado';
+import { GOOGLE } from '../app/local';
 import { Explicacoes, NavInferior, Selo, SeloFolha, Titulo, Topo } from '../app/ui';
 import { ComoEsta } from '../programa/ComoEsta';
 import { DefinicoesDoTreino } from '../programa/ComoLer';
 import { hojeDoEstado, opcoesDaCarga } from '../treino/acoes';
+import { treinosDaSemana } from '../trazer/dias';
 
 // "Entenda o treino" (sessão de textos, 16/11/2026; decisão do Gustavo: "quero bem menos que isso"). As telas ficam só
 // com o que se usa para treinar; a explicação de cada coisa, o nível de evidência e as fontes moram aqui, num lugar só
@@ -143,7 +145,7 @@ export function Entenda() {
           {programa && perfil && (
             <Bloco titulo="O seu programa">
               <ul className="fichas" aria-label="Resumo">
-                <li>{perfil.diasSemana}x por semana</li>
+                <li>{treinosDaSemana(estado)}x por semana</li>
                 <li>até {perfil.minutosSessao} min</li>
                 <li>{NOME_NIVEL[perfil.nivel]}</li>
                 <li>{programa.divisao}</li>
@@ -362,7 +364,7 @@ export function Entenda() {
               <Frase regra="selecao.preferencia">O “prefiro este” vale entre exercícios que fazem a mesma função; a dor sempre manda.</Frase>
               <Frase regra="tempo.corte">Quando o treino não cabe no tempo ou um músculo fica abaixo da meta, o app oferece ajustes; nada muda sem a sua escolha.</Frase>
               <Frase regra="local.treino-do-dia">
-                O programa é montado por um dos seus locais; nos outros, o treino do dia troca cada aparelho que não houver pelo equivalente, e diz o motivo.
+                O programa é montado por um dos seus locais; nos outros, e quando você marca “Não tem nesta academia”, só troca o que não dá para fazer ali, pelo equivalente.
               </Frase>
               <Frase regra="local.base">Com mais de um lugar, o app sugere montar o treino pelo mais completo; só muda com o seu toque.</Frase>
               <Frase regra="registro.treino-feito">Um treino sem nenhuma série não conta, e o próximo continua sendo o mesmo dia.</Frase>
@@ -374,9 +376,15 @@ export function Entenda() {
                 contagem. Se já tem treinos, exporte uma cópia antes: o app instalado pode começar vazio, e aí é só importar.
               </Frase>
               <Frase regra="dados.copia">
-                Os dados ficam só neste aparelho, e o navegador pode apagá-los. A cópia exportada tem tudo o que está aqui e pode ser importada
+                {GOOGLE ? 'Sem entrar com Google, os dados' : 'Os dados'} ficam só neste aparelho, e o navegador pode apagá-los. A cópia exportada tem tudo o que está aqui e pode ser importada
                 depois, em “Ajustes”.
               </Frase>
+              {GOOGLE && (
+                <Frase regra="privacidade.google">
+                  Entrar com Google é opcional: uma cópia do cadastro, dos treinos, das notas de dor e das respostas de saúde fica no seu Google
+                  Drive, para usar o app em mais de um aparelho.
+                </Frase>
+              )}
               <Frase regra="dados.persistente">
                 O app pede ao navegador para não apagar os dados por falta de espaço; o navegador decide e pode negar. Instalar o app ajuda;
                 exportar uma cópia protege.

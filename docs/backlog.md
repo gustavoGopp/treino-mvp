@@ -3,7 +3,7 @@
 Ideias e requisitos para depois do MVP. Nada aqui entra sem passar pelo plano.
 
 - **Nutrição.** Precisa suportar restrições alimentares religiosas e culturais (ex.: kashrut, halal) como **regra dura**: separação carne × laticínios, certificação de industrializados, inclusive suplementos lácteos.
-- Login e sincronização na nuvem.
+- Conta própria do app (o "Entrar com Google", opcional, entrou em 01/01/2027: `revisoes/entrar-com-google`).
 - Pagamentos.
 - App nativo.
 - Recursos sociais.
@@ -786,3 +786,9 @@ O que foi feito está no devlog e em `revisoes/melhorias/d3-conferencia/README.m
 ## Do começo novo do app (01/01/2027)
 
 - **Um teste de tela que falha às vezes, sem causa achada:** "kit típico de casa" (`tests/e2e/onboarding.spec.ts`). Depois de corrigir os halteres, ele abre a estante de pesos e recarrega a página; nas duas rodadas completas daqui, a página voltou em "Seu treino", com "Continuar o treino em andamento", e não no treino. Nada se perde, e um toque volta ao treino. Repetido sozinho ou com o grupo dele, passou em todas as mais de 90 vezes, também com o aparelho 2, 4 e 8 vezes mais lento. Suspeita: o passo a mais que a folha aberta põe no histórico (`src/features/app/voltar.ts`) sendo tirado duas vezes. Tentado, sem reproduzir: recarregar 0, 5, 20 e 300 ms depois de fechar e reabrir a folha, e no mesmo instante. O teste não foi mexido.
+
+## De "trazer o meu treino" (01/01/2027)
+
+- **Ler a foto da ficha.** Manda a imagem para fora do aparelho e tem custo por leitura. O Gustavo escolheu construir sem ela por agora.
+- **Exercícios comuns que o app não tem** e ficam fora da conta: pullover, elevação frontal, encolhimento, remada alta e prancha. Cada um pede animação, e animação nova pede o sim do Gustavo.
+- **Do lado do Gustavo:** ditar um treino pelo microfone do teclado num celular de verdade, e contar o que o app não entendeu.

@@ -49,6 +49,9 @@ export default defineConfig({
   build: { assetsInlineLimit: (arquivo) => (arquivo.endsWith('.bin') ? false : undefined) },
   worker: { format: 'es', plugins: () => [enxugarDadosDoMotor()] },
   define: {
+    // "Entrar com Google" (01/01/2027) só aparece com o cadastro do app no Google feito, e só na produção: o Google devolve a
+    // pessoa a um endereço fixo.
+    __GOOGLE__: JSON.stringify(['GOOGLE_WEB_ID', 'GOOGLE_WEB_SEGREDO', 'GOOGLE_TV_ID', 'GOOGLE_TV_SEGREDO'].every((v) => process.env[v]) && (process.env.VERCEL_ENV ?? 'production') === 'production'),
     __VERSAO__: JSON.stringify(commit().slice(0, 7) || 'local'),
     __DATA_BUILD__: JSON.stringify(new Date().toISOString()),
   },
@@ -69,6 +72,8 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,wav}'],
         // lote 5: os 49 desenhos do equipamento (cerca de 860 kB) ficam fora da instalação; são guardados quando aparecem
         // o trecho que recebe o aviso de fim do descanso (lote M4, passo 2): public/sw-descanso.js
+        // a ida e a volta do Google passam pelo servidor
+        navigateFallbackDenylist: [/^\/api\//],
         importScripts: ['sw-descanso.js'],
         globIgnores: ['equipamento/**', 'miniaturas/**', 'abertura/**', 'sw-descanso.js'],
         runtimeCaching: [

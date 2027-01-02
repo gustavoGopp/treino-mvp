@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { gerarPrograma, type Programa, type Resultado } from '../../domain/gerador';
-import { estadoVazio, inventarioPrincipal, localPrincipal, perfilDe, type Estado } from '../../storage/esquema';
+import { montarProprio } from '../../domain/treino-proprio/programa';
+import { estadoVazio, inventarioPrincipal, localPrincipal, perfilDe, semPendencias, type Estado } from '../../storage/esquema';
+import { carimbar } from '../../storage/carimbo';
 import { guardarCopiaAntes, type Motivo } from '../../storage/copias';
 import { anotarPendente, apagar, carregar, guardarIlegivel, pedirPersistencia, salvar } from '../../storage/idb';
 
@@ -25,7 +27,12 @@ type Contexto = {
    */
   substituir: (e: Estado, motivo?: Motivo) => Promise<boolean>;
   limpar: () => Promise<void>;
+  /** Grava o que veio de outro aparelho da pessoa (features/google): as datas de mudança são as de lá. */
+  juntarCom: (f: (e: Estado) => Estado) => Promise<void>;
 };
+
+/** Quem quer saber que algo foi gravado (features/google/ligacao.ts). */
+export const aoGravar = new Set<() => void>();
 
 const Ctx = createContext<Contexto | null>(null);
 
@@ -68,7 +75,8 @@ export function EstadoProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const gravar = useCallback((novo: Estado) => {
+  const gravar = useCallback((pronto: Estado, datas: 'toque' | 'troca' | 'de-la' = 'toque') => {
+    const novo = datas === 'de-la' ? pronto : carimbar(atual.current, pronto, agoraIso(), datas === 'troca');
     atual.current = novo;
     setEstado(novo);
     setErroCarga(undefined);
@@ -89,6 +97,7 @@ export function EstadoProvider({ children }: { children: ReactNode }) {
       () => setErroAoSalvar(false),
       () => setErroAoSalvar(true),
     );
+    if (datas !== 'de-la') aoGravar.forEach((f) => f());
     if (persistente === null) void pedirPersistencia().then(setPersistente);
     return fila.current;
   }, [persistente]);
@@ -110,7 +119,7 @@ export function EstadoProvider({ children }: { children: ReactNode }) {
             // um app ainda vazio não tem o que guardar
             if (antes.programa || antes.historico.length) await guardarCopiaAntes(motivo, antes);
           }
-          void gravar(e);
+          void gravar(e, 'troca');
         });
         fila.current = troca.catch(() => undefined);
         try {
@@ -120,6 +129,10 @@ export function EstadoProvider({ children }: { children: ReactNode }) {
         }
         await fila.current;
         return true;
+      },
+      juntarCom: (f) => {
+        const novo = f(atual.current);
+        return novo === atual.current ? fila.current : gravar(novo, 'de-la');
       },
       limpar: async () => {
         // uma gravação ou uma troca a caminho não pode trazer de volta o que foi apagado
@@ -156,15 +169,17 @@ export function gerarDoEstado(e: Estado): Programa | null {
 export function resultadoDoEstado(e: Estado): Resultado | null {
   const perfil = perfilDe(e);
   const inventario = inventarioPrincipal(e);
-  return perfil && inventario ? gerarPrograma(perfil, inventario) : null;
+  // o treino que a pessoa trouxe é dela: o programa é montado dele, nunca trocado por um do gerador
+  return perfil && inventario ? (e.treinoProprio ? montarProprio(e.treinoProprio.dias, perfil, inventario) : gerarPrograma(perfil, inventario)) : null;
 }
 
 /** Programa salvo gerado de novo, montado para o local principal (R1b); se não dá para gerar, fica o anterior. */
-export function comProgramaNovo(e: Estado, agora: string, semAnterior = false): Estado {
+export function comProgramaNovo(antes: Estado, agora: string, semAnterior = false): Estado {
   // Com um treino aberto, o programa salvo não muda: o treino lê dele as séries e o descanso de cada vaga, e um
   // exercício que saísse do dia passava a usar os da 1ª vaga. A mudança do cadastro fica guardada, e a tela do
   // programa oferece "Atualizar" quando o treino terminar.
-  if (e.sessaoAtual) return e;
+  if (antes.sessaoAtual) return antes;
+  const e = semPendencias(antes);
   const p = gerarDoEstado(e);
   const local = localPrincipal(e);
   if (!p) return semAnterior ? { ...e, programa: undefined } : e;
@@ -191,7 +206,9 @@ export const fusoDoAparelho = () => -new Date().getTimezoneOffset();
  * Compara dois valores JSON sem depender da ordem das chaves nem de campos undefined.
  * O zod devolve as chaves na ordem do esquema, então o programa salvo e o gerado agora podem diferir só na ordem.
  */
-export function mesmoConteudo(a: unknown, b: unknown): boolean {
+export const mesmoConteudo = (a: unknown, b: unknown): boolean => emOrdem(a) === emOrdem(b);
+/** O valor em texto, com as chaves em ordem e sem os campos undefined. */
+export function emOrdem(valor: unknown): string {
   const canon = (v: unknown): unknown =>
     Array.isArray(v)
       ? v.map(canon)
@@ -203,5 +220,5 @@ export function mesmoConteudo(a: unknown, b: unknown): boolean {
               .map((k) => [k, canon((v as Record<string, unknown>)[k])]),
           )
         : v;
-  return JSON.stringify(canon(a)) === JSON.stringify(canon(b));
+  return JSON.stringify(canon(valor)) ?? '';
 }

@@ -2,6 +2,8 @@ import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { CONTATO_EMAIL, FOTO_LIGADA, RESPONSAVEL } from '../app/contato';
 import { useApp } from '../app/estado';
+import { GOOGLE } from '../app/local';
+import { AUTORIZACAO } from '../google/autorizacao';
 import { ParaOndeVaiAFoto, TextoAvisoCurto } from '../app/privacidade';
 import { AVISO_CHAVE } from '../treino/aviso';
 import { Explicacoes, Selo, Titulo, Topo } from '../app/ui';
@@ -11,7 +13,7 @@ import { Explicacoes, Selo, Titulo, Topo } from '../app/ui';
 // diz por escrito (anthropic-retencao, anthropic-servidores, anthropic-termos). Nada aqui promete além disso.
 
 /** Versão dos termos; muda quando o texto mudar. */
-export const TERMOS_VERSAO = '3, de 01/01/2027';
+export const TERMOS_VERSAO = '4, de 01/01/2027';
 
 export function Termos() {
   const { estado } = useApp();
@@ -71,12 +73,13 @@ export function Termos() {
           <h2 id="t-aparelho">Seus dados ficam no aparelho</h2>
           <p>
             As respostas da triagem de saúde, o nível, a rotina, o equipamento, os locais, o programa e os treinos (cargas, repetições e
-            as notas de dor) ficam guardados só no navegador deste aparelho. As respostas de saúde e as notas de dor são dados sensíveis
+            as notas de dor) ficam guardados só no navegador deste aparelho{GOOGLE && ', a não ser que você entre com Google'}. As respostas de saúde e as notas de dor são dados sensíveis
             pela lei (LGPD, art. 5º, II).
           </p>
           <p>
-            Não há conta, login nem nuvem. O app não manda esses dados a ninguém e não mede o seu uso. Quem mantém o app não tem acesso a
-            eles.
+            {GOOGLE
+              ? 'O app não pede conta. Ele só manda esses dados para fora do aparelho se você entrar com Google, e não mede o seu uso. Quem mantém o app não tem acesso a eles.'
+              : 'Não há conta, login nem nuvem. O app não manda esses dados a ninguém e não mede o seu uso. Quem mantém o app não tem acesso a eles.'}
           </p>
           <p>
             O navegador pode apagar os dados de um site: o Safari do iPhone, depois de 7 dias de uso do Safari sem abrir o app (quando o
@@ -85,6 +88,25 @@ export function Termos() {
             alguém se quiser. A cópia só sai do aparelho quando você a manda, para onde você escolher. Quem mantém o app não a recebe.
           </p>
         </section>
+
+        {GOOGLE && (
+          <section aria-labelledby="google-titulo" id="google">
+            <h2 id="google-titulo">Entrar com Google</h2>
+            <p>
+              Entrar é opcional e serve para usar o app em mais de um aparelho. Só começa com a sua autorização (LGPD, art. 11, I, e art. 33,
+              VIII), com este texto: <Selo id="privacidade.google" />
+            </p>
+            <blockquote>{AUTORIZACAO}</blockquote>
+            <p>
+              Os dados vão do aparelho direto para o Google. O servidor do app só renova a permissão e não guarda nada: ela fica
+              embaralhada no navegador do seu aparelho. O app não vê o resto do seu Drive.
+            </p>
+            <p>
+              Em “Ajustes” → “Google Drive”, você sai neste aparelho ou apaga as cópias e tira a permissão de todos. Os treinos de cada
+              aparelho continuam nele.
+            </p>
+          </section>
+        )}
 
         {AVISO_CHAVE && (
           <section aria-labelledby="aviso-titulo" id="aviso">
@@ -127,6 +149,7 @@ export function Termos() {
           <h2 id="t-outras">O que outras empresas recebem</h2>
           <ul className="lista">
             <li>A Vercel, que hospeda o app, recebe os dados técnicos de cada acesso (o endereço IP e o navegador), como acontece com qualquer site.</li>
+            {GOOGLE && <li>O Google recebe o que está em “Entrar com Google”, e só se você entrar.</li>}
             <li>A Anthropic recebe só a foto, e só se a foto estiver ligada e você autorizar.</li>
           </ul>
         </section>
@@ -142,6 +165,7 @@ export function Termos() {
             <li>ver e levar os dados: “Ajustes” → “Guardar uma cópia”;</li>
             <li>corrigir: “Ajustes” → “Refazer as perguntas de saúde”, “Divisão e foco”, “Objetivo”, “O que evitar” ou “Meus locais”;</li>
             <li>apagar: “Ajustes” → “Apagar todos os dados”;</li>
+            {GOOGLE && <li>sair do Google ou apagar o que está lá: “Ajustes” → “Google Drive”;</li>}
             <li>retirar a autorização da foto: “Ajustes” → “Foto do equipamento”.</li>
           </ul>
           <p>
@@ -166,7 +190,7 @@ export function Termos() {
 
         <p className="muted">
           Fontes: LGPD (Lei nº 13.709/2018), arts. 5º, 8º, 9º, 11, 18 e 33; Resolução CD/ANPD nº 2/2022; páginas da Anthropic sobre
-          retenção de dados, localização dos servidores e termos comerciais, lidas em 07/11/2026.
+          retenção de dados, localização dos servidores e termos comerciais, lidas em 07/11/2026{GOOGLE && '; páginas do Google sobre a pasta do app no Drive e sobre privacidade, lidas em 01/01/2027'}.
         </p>
         </Explicacoes>
       </main>

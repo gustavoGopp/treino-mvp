@@ -593,7 +593,12 @@ test('exportar, apagar e importar devolve o mesmo estado', async ({ page }) => {
   await folhaPronta(page);
   const [download2] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Exportar meus dados (JSON)' }).click()]);
   const reexportado = JSON.parse(await (await import('node:fs/promises')).readFile(await download2.path(), 'utf8'));
-  expect(reexportado.estado).toEqual(exportado.estado);
+  // as datas de mudança (versão 14) são as da importação, menos a da saúde: a resposta antiga não passa por nova
+  const { mudou, ...dados } = exportado.estado;
+  const { mudou: mudouDepois, ...dadosDepois } = reexportado.estado;
+  expect(dadosDepois).toEqual(dados);
+  expect(mudouDepois.triagem).toBe(mudou.triagem);
+  expect(Object.keys(mudouDepois).sort()).toEqual(Object.keys(mudou).sort());
 
   await page.getByRole('navigation', { name: 'Seções' }).getByRole('link', { name: 'Treino' }).click();
   expect(await page.locator('main').innerText()).toBe(programa);
@@ -712,6 +717,7 @@ test('cadastro: o "voltar" do celular volta uma pergunta, com a resposta guardad
   await expect(page.getByRole('heading', { name: 'Seu nível: Iniciante' })).toBeVisible();
   await page.getByRole('button', { name: 'Voltar ao sugerido: avançado' }).click();
   await page.getByRole('button', { name: 'Continuar' }).click();
+  await page.getByRole('button', { name: 'Não, monte um para mim' }).click(); // "Você já tem um treino?"
 
   // dias e minutos seguem sozinhos na 1ª vez; já respondidos, esperam o "Continuar"
   await page.getByRole('button', { name: '4 dias' }).click();

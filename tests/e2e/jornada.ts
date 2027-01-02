@@ -45,14 +45,17 @@ export async function regioes(page: Page, notas: Record<string, number>) {
 export const noTempoDeTreino = (page: Page) => expect(page.getByRole('heading', { name: /Há quanto tempo você treina musculação sem parar/ })).toBeVisible();
 
 /** O tempo de treino, uma pergunta por tela, até "Seu nível", e segue. Sem `parou`, é de quem nunca treinou. */
-export async function experiencia(page: Page, tempo = 'Menos de 6 meses', parou: string | RegExp | null = /^Estou treinando/, tecnica = 'Sim', nivel = 'Iniciante') {
+export async function experiencia(page: Page, tempo = 'Menos de 6 meses', parou: string | RegExp | null = /^Estou treinando/, tecnica = 'Sim', nivel = 'Iniciante', treino: 'Não, monte um para mim' | 'Sim, quero trazer o meu' = 'Não, monte um para mim') {
   await grupo(page, /sem parar/).getByRole('button', { name: tempo }).click();
   if (parou) {
     await grupo(page, /treinando agora/).getByRole('button', { name: parou }).click();
     await grupo(page, /confiança na técnica/).getByRole('button', { name: tecnica, exact: true }).click();
   }
   await expect(page.getByRole('heading', { name: `Seu nível: ${nivel}` })).toBeVisible();
+  // quem já treina diz se tem um treino (01/01/2027); refazer o nível pelo programa não pergunta
+  const pergunta = !!parou && !page.url().includes('de=programa');
   await page.getByRole('button', { name: 'Continuar' }).click();
+  if (pergunta) await grupo(page, 'Você já tem um treino?').getByRole('button', { name: treino }).click();
 }
 
 /** Dias, minutos e prioridade no cadastro, uma pergunta por tela, até "Onde você treina?". */

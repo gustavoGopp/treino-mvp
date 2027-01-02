@@ -28,6 +28,7 @@ export default defineConfig({
     // A foto fica desligada na produção até haver um convite por pessoa (08/11/2026); os testes a ligam.
     // O aviso do descanso (lote M4) só existe com a chave pública no build; os testes o ligam com uma chave de teste (chave
     // pública não é segredo; o par privado dela foi jogado fora).
-    env: { VITE_FOTO: 'ligada', VITE_AVISO_CHAVE: 'BGSTWBQq13SebSBKKRz3Qb9Ysr4zNc89J_2bqQonnBLotZL9bu3bCKa-VeC0M-ES6O-sokI1itjfSwuzab8_ae8' },
+    // "Entrar com Google" só existe com o cadastro no Google; aqui o Google é simulado (tests/e2e/google.spec.ts).
+    env: { GOOGLE_WEB_ID: 'teste', GOOGLE_WEB_SEGREDO: 'teste', GOOGLE_TV_ID: 'teste', GOOGLE_TV_SEGREDO: 'teste', VITE_FOTO: 'ligada', VITE_AVISO_CHAVE: 'BGSTWBQq13SebSBKKRz3Qb9Ysr4zNc89J_2bqQonnBLotZL9bu3bCKa-VeC0M-ES6O-sokI1itjfSwuzab8_ae8' },
   },
 });

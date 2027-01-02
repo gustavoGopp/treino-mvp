@@ -1,11 +1,18 @@
-import { Component, useState, type ErrorInfo, type ReactNode } from 'react';
+import { Component, lazy, Suspense, useState, type ComponentType, type ErrorInfo, type ReactNode } from 'react';
 import { lerBruto } from '../../storage/idb';
 import { baixarCopia } from './copia';
-import { AvisarProblema } from './privacidade';
 import { Titulo } from './ui';
 
 // Tela de erro (R5c, P4): sem ela, um erro de tela no React 18 desmonta a árvore e a página fica em branco, sem caminho
 // até "Exportar". Fica em volta de tudo (até do estado), não usa o roteador e lê o armazenamento direto.
+
+// à parte, pelo peso da 1ª tela; se ele não baixar, a saída com "Exportar" continua inteira
+const AvisarProblema = lazy<ComponentType<{ erro?: Error }>>(() =>
+  import('./AvisarProblema').then(
+    (m) => ({ default: m.AvisarProblema }),
+    () => ({ default: () => null }),
+  ),
+);
 
 type Props = { children: ReactNode };
 type Estado = { erro: Error | null };
@@ -67,7 +74,9 @@ export function TelaDeErro({ erro }: { erro: Error }) {
           <button type="button" className="btn sec" onClick={() => window.location.reload()}>
             Tentar de novo
           </button>
-          <AvisarProblema erro={erro} />
+          <Suspense fallback={null}>
+            <AvisarProblema erro={erro} />
+          </Suspense>
         </div>
         <p className="muted">
           Versão {__VERSAO__} · {new Date(__DATA_BUILD__).toLocaleDateString('pt-BR')} ·{' '}

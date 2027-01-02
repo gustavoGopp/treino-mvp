@@ -1,12 +1,10 @@
-import { useId, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { linkDoProblema, textoDoProblema } from '../../domain/dados';
-import { CONTATO_EMAIL, FOTO_LIGADA } from './contato';
+import { FOTO_LIGADA } from './contato';
 import { AVISO_CHAVE } from '../treino/aviso';
+import { GOOGLE } from './local';
 import { Selo } from './ui';
 
-// Textos e peças da abertura para família e amigos (R5c): a foto (privacidade.foto) e o "Avisar um problema" (P5).
-// AvisarProblema não usa o react-router: a tela de erro o mostra fora do roteador.
+// Os textos do que sai do aparelho (R5c): a foto (privacidade.foto) e o aviso do descanso.
 
 /**
  * O que sai do aparelho, em uma frase curta (boas-vindas e Ajustes). O texto longo, com a caixa de consentimento,
@@ -16,9 +14,9 @@ export function TextoFotoCurto() {
   // Desde o lote M4 (23/11/2026), o aviso do descanso também pode sair do aparelho: a frase não diz mais "a única coisa".
   if (!FOTO_LIGADA)
     return AVISO_CHAVE ? (
-      <>Nada do treino nem da saúde sai do aparelho. Por enquanto, o reconhecimento pela foto está desligado.</>
+      <>{GOOGLE ? 'Sem entrar com Google, nada do treino nem da saúde sai do aparelho.' : 'Nada do treino nem da saúde sai do aparelho.'} Por enquanto, o reconhecimento pela foto está desligado.</>
     ) : (
-      <>Nada sai do aparelho: por enquanto, o reconhecimento pela foto está desligado.</>
+      <>{GOOGLE ? 'Sem entrar com Google, nada sai do aparelho' : 'Nada sai do aparelho'}: por enquanto, o reconhecimento pela foto está desligado.</>
     );
   return (
     <>
@@ -44,6 +42,16 @@ export function TextoAvisoCurto() {
   );
 }
 
+/** "Entrar com Google", em "o que sai daqui". */
+export function TextoGoogleCurto() {
+  return (
+    <>
+      Se você entrar com Google: o cadastro, os treinos, as notas de dor e as respostas de saúde vão para o seu Google Drive.{' '}
+      <Selo id="privacidade.google" />
+    </>
+  );
+}
+
 /** Os itens do "para onde vai a foto", na caixa de consentimento e nos termos. */
 export function ParaOndeVaiAFoto() {
   return (
@@ -60,68 +68,5 @@ export function ParaOndeVaiAFoto() {
       <li>O servidor do app não guarda a foto e não registra a imagem (só quantas fotos foram enviadas).</li>
       <li>Evite fotografar pessoas, documentos ou o que você não quer mostrar.</li>
     </ul>
-  );
-}
-
-const versaoEscrita = () => `${__VERSAO__}`;
-const dataBuild = () => new Date(__DATA_BUILD__).toLocaleDateString('pt-BR');
-
-/**
- * "Avisar um problema" (P5): a versão, o aparelho e a tela já escritos, sem dado de saúde. Com o e-mail configurado no
- * build (VITE_CONTATO_EMAIL), abre o e-mail pronto; sem ele, mostra o texto para copiar e mandar a quem passou o link.
- */
-export function AvisarProblema({ erro }: { erro?: Error }) {
-  const id = useId();
-  const [aberto, setAberto] = useState(false);
-  const [copiado, setCopiado] = useState('');
-  const texto = () =>
-    textoDoProblema({
-      versao: versaoEscrita(),
-      publicadaEm: dataBuild(),
-      aparelho: navigator.userAgent,
-      tela: window.location.pathname,
-      erro: erro ? { nome: erro.name, mensagem: erro.message } : undefined,
-    });
-  const link = CONTATO_EMAIL ? linkDoProblema(CONTATO_EMAIL, texto()) : null;
-  const ajuda = 'Vão a versão do app, o modelo do aparelho e a tela. Não escreva nada sobre a sua saúde e não anexe o arquivo exportado.';
-
-  if (link)
-    return (
-      <div className="pilha">
-        <a className="btn sec" href={link}>
-          Avisar um problema
-        </a>
-        <p className="ajuda">Abre o seu e-mail com a mensagem pronta. {ajuda}</p>
-      </div>
-    );
-
-  const copiar = async () => {
-    try {
-      await navigator.clipboard.writeText(texto());
-      setCopiado('Copiado. Cole numa mensagem para quem te mandou o link do app.');
-    } catch {
-      setCopiado('Não deu para copiar: selecione o texto acima e copie.');
-    }
-  };
-  return (
-    <div className="pilha">
-      <button type="button" className="btn sec" aria-expanded={aberto} aria-controls={id} onClick={() => setAberto((a) => !a)}>
-        Avisar um problema
-      </button>
-      {aberto && (
-        <div id={id} className="pilha">
-          <p className="ajuda">Mande este texto para quem te passou o link do app, contando o que aconteceu. {ajuda}</p>
-          <pre className="texto-problema" tabIndex={0} aria-label="Informações do problema">
-            {texto()}
-          </pre>
-          <button type="button" className="btn sec pequeno" onClick={() => void copiar()}>
-            Copiar as informações
-          </button>
-          <p role="status" className="status">
-            {copiado}
-          </p>
-        </div>
-      )}
-    </div>
   );
 }

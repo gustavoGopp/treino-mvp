@@ -32,7 +32,8 @@ describe('textos do app', () => {
 describe('os termos citam só o que existe em Ajustes', () => {
   it('cada caminho "Ajustes → X" dos termos é um título ou botão da tela Ajustes', () => {
     const termos = readFileSync('src/features/termos/Termos.tsx', 'utf8');
-    const dados = readFileSync('src/features/dados/Dados.tsx', 'utf8');
+    // a linha do Google em Ajustes mora num arquivo à parte, pelo peso
+    const dados = readFileSync('src/features/dados/Dados.tsx', 'utf8') + readFileSync('src/features/google/ComGoogle.tsx', 'utf8');
     const linhas = termos.split('\n').filter((l) => l.includes('“Ajustes” →'));
     expect(linhas.length).toBeGreaterThanOrEqual(4);
     for (const linha of linhas) {

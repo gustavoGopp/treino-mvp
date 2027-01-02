@@ -2,7 +2,8 @@ import { useId, useState, type ReactNode } from 'react';
 import { numeroBr } from '../../domain/numero';
 import { useNavigate } from 'react-router-dom';
 import { ITENS, type Inventario as InventarioDados, type ItemId } from '../../domain/taxonomia/equipamentos';
-import { comInventario, localPrincipal } from '../../storage/esquema';
+import { comInventarioEditado } from '../locais/editar';
+import { inventarioReal, localPrincipal } from '../../storage/esquema';
 import { agoraIso, comProgramaNovo, useApp } from '../app/estado';
 import { Erros, Escolha, focoInteiro, Marcar, Numero } from '../app/ui';
 import { Icone } from '../app/icones';
@@ -211,7 +212,8 @@ export function Inventario() {
   // 01/01/2027: quem treina em mais de um lugar diz aqui, e cadastra o outro na tela seguinte
   const [maisUm, setMaisUm] = useState(false);
   const perguntar = (estado.locais?.length ?? 0) < 2;
-  const salvo = localPrincipal(estado)?.inventario;
+  const principal = localPrincipal(estado);
+  const salvo = principal && inventarioReal(principal);
   return (
     <Etapa id="inventario" n={6} titulo="Onde você treina?" voltar="/comecar/rotina?passo=foco">
       <FormularioInventario
@@ -221,7 +223,7 @@ export function Inventario() {
             <Cena nome={lugar ?? (salvo && cenaDoLugar(salvo))} />
           </div>
         )}
-        textoBotao={maisUm ? 'Continuar' : 'Gerar meu programa'}
+        textoBotao={maisUm ? 'Continuar' : estado.treinoProprio ? 'Ver como está o meu treino' : 'Gerar meu programa'}
         perguntaNoTitulo
         depoisDosLugares={
           perguntar && (
@@ -240,8 +242,8 @@ export function Inventario() {
         semMenorAnilha
         aoSalvar={(inv) => {
           // lote 3 do redesign: o "Tudo certo?" saiu; o equipamento é o último passo e gera o programa
-          atualizar((s) => ({ ...comProgramaNovo(comInventario(s, localPrincipal(s)?.id, inv), agoraIso(), true), ajustes: undefined }));
-          navigate(maisUm ? '/locais/novo?de=cadastro' : '/pronto');
+          atualizar((s) => ({ ...comProgramaNovo(comInventarioEditado(s, localPrincipal(s)?.id, inv), agoraIso(), true), ajustes: undefined }));
+          navigate(maisUm ? '/locais/novo?de=cadastro' : estado.treinoProprio ? '/trazer?passo=resultado&de=cadastro' : '/pronto');
         }}
       />
     </Etapa>

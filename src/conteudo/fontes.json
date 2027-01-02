@@ -294,6 +294,16 @@
   "link": "https://pubmed.ncbi.nlm.nih.gov/15142014/",
   "leitura": "resumo"
  },
+ "google-appdata": {
+  "citacao": "Google (s.d.). Store application-specific data. Google Drive API.",
+  "link": "https://developers.google.com/workspace/drive/api/guides/appdata",
+  "leitura": "texto-completo"
+ },
+ "google-privacidade": {
+  "citacao": "Google (2026). Google Privacy Policy.",
+  "link": "https://policies.google.com/privacy",
+  "leitura": "texto-completo"
+ },
  "green2018": {
   "citacao": "Green B, Bourne MN, Pizzari T (2018). Isokinetic strength assessment offers limited predictive validity for detecting risk of future hamstring strain in sport: a systematic review and meta-analysis. Br J Sports Med 52(5):329-336.",
   "link": "https://pubmed.ncbi.nlm.nih.gov/29187349/",
@@ -563,6 +573,11 @@
   "citacao": "Mannarino P, Matta T, Lima J, Simão R, Freitas de Salles B (2021). Single-Joint Exercise Results in Higher Hypertrophy of Elbow Flexors Than Multijoint Exercise. J Strength Cond Res 35(10):2677–2681.",
   "link": "https://pubmed.ncbi.nlm.nih.gov/31268995/",
   "leitura": "resumo"
+ },
+ "marques2025": {
+  "citacao": "Marques EA, Balshaw TG, Funnell MP, McDermott EJ, Maeo S, James LJ, Folland JP (2025). Muscle Growth Is Very Strongly Correlated with Strength Gains after Lower Body Resistance Training: New Insight from Within-Participant Associations. Med Sci Sports Exerc 57(12):2838–2845.",
+  "link": "https://pubmed.ncbi.nlm.nih.gov/40680785/",
+  "leitura": "texto-completo"
  },
  "mayhew1995": {
   "citacao": "Mayhew JL, Prinster JL, Ware JS, Zimmer DL, Arabas JR, Bemben MG (1995). Muscular endurance repetitions to predict bench press strength in men of different training levels. J Sports Med Phys Fitness 35(2):108–113.",

@@ -9,6 +9,7 @@ import type { Cor } from '../app/cor';
 import { Numero, numeroOu } from '../app/ui';
 import { semMovimento } from '../app/palco';
 import { arquivo, medidas, ondeEsta, pronta, quadro, Tela } from './Cena';
+import { diasDaRotina } from '../trazer/dias';
 import { Continuar, Etapa, useSubtela } from './Etapa';
 import { DIAS, MINUTOS, minutosValidos, type Dia, type OpcaoMinutos } from './rotinaOpcoes';
 import { RotinaEmAjustes } from './RotinaEmAjustes';
@@ -41,12 +42,15 @@ function RotinaNoCadastro() {
   const navigate = useNavigate();
   const [tela, abrir] = useSubtela();
   const salva = estado.rotina;
-  const [dias, setDias] = useState<Dia | undefined>(salva?.diasSemana);
+  // com o treino da pessoa, os dias já estão ditos: o cadastro segue dos minutos
+  const proprio = estado.treinoProprio;
+  const [dias, setDias] = useState<Dia | undefined>(proprio ? diasDaRotina(proprio.dias) : salva?.diasSemana);
   const [min, setMin] = useState(salva ? String(salva.minutosSessao) : '');
   const [prio, setPrio] = useState<Grupo[]>(salva?.prioridades ?? []);
   const minutos = numeroOu(min);
   const minOk = minutosValidos(minutos);
 
+  if (proprio && !tela) return <Navigate to="/trazer?passo=conferir&de=cadastro" replace />;
   const podeAbrir: Record<string, boolean> = { '': true, minutos: !!dias, foco: !!dias && minOk };
   if (!podeAbrir[tela]) return <Navigate to="/comecar/rotina" replace />;
 
@@ -74,12 +78,12 @@ function RotinaNoCadastro() {
     );
   if (tela === 'minutos')
     return (
-      <Etapa id="rotina" tela={tela} n={4} titulo="Quantos minutos por treino?" voltar={() => abrir('')} depois={['claro-f', 'claro-t']}>
+      <Etapa id="rotina" tela={tela} n={4} titulo="Quantos minutos por treino?" voltar={proprio ? '/trazer?passo=conferir&de=cadastro' : () => abrir('')} depois={['claro-f', 'claro-t']}>
         <Minutos min={min} aoMudar={setMin} exercicios={(m) => exerciciosPrevistos(estado.nivel?.escolhido ?? 'intermediario', dias!, m)} aoSeguir={() => abrir('foco')} />
       </Etapa>
     );
   return (
-    <Etapa id="rotina" n={3} titulo="Quantos dias por semana?" voltar="/comecar/nivel?passo=nivel">
+    <Etapa id="rotina" n={3} titulo="Quantos dias por semana?" voltar={estado.nivel?.respostas.tempoContinuo === 'nunca' && !proprio ? '/comecar/nivel?passo=nivel' : '/trazer?de=cadastro'}>
       <Dias dias={dias} aoMudar={setDias} aoSeguir={() => abrir('minutos')} />
     </Etapa>
   );

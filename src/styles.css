@@ -216,6 +216,7 @@ header.top{position:sticky;top:0;z-index:4;background:var(--fundo);padding:var(-
 /* sem vão embaixo da barra: com ele, a barra subia 48 px quando a rolagem chegava ao fim, e o toque em "Continuar" caía fora
    do botão. A barra já tem o próprio respiro. */
 .app:not(.com-nav):has(.acao-fixa:not(.acao-boas)){padding-bottom:0}
+.acao-boas .link-botao{width:100%;margin-top:var(--s8)}
 .acao-fixa{position:sticky;bottom:0;z-index:3;margin:0 calc(-1 * var(--s16));padding:var(--s16) var(--s16) calc(var(--s16) + env(safe-area-inset-bottom,0px));background:var(--fundo)}
 .dois{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--s8)}
 .dois .btn{min-width:0;padding-left:var(--s8);padding-right:var(--s8)}
@@ -732,6 +733,7 @@ img.icone-eq{display:block;flex:none;object-fit:contain;background:#F6F6F4;borde
    "Superior" em "Supe" ou de esconder um dia fora da tela */
 .abas{display:flex;flex-wrap:wrap;gap:var(--s8)}
 .abas [role="tab"]{flex:1 1 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:var(--h48);padding:var(--s8) var(--s8);border-radius:var(--r16);border:0;background:var(--superficie);line-height:1.1;cursor:pointer;color:var(--texto);white-space:nowrap}
+.abas [role="tab"]{max-width:100%}
 .abas [role="tab"] b{font-size:var(--t-apoio);font-weight:700}
 /* a folha só dos ajustes já tem "Ajustes possíveis" no título: o do bloco fica para o leitor de tela */
 .so-um .ajustes > h2{display:none}
@@ -872,6 +874,8 @@ body:has(.invertida){background:var(--inv-fundo)}
 .palco-btn .stage{position:absolute;inset:0;aspect-ratio:auto;display:block}
 /* o Boneco fica sobre a cor, com um círculo claro atrás */
 .guia-do-treino .stage{background:radial-gradient(circle closest-side,var(--halo) 96%,transparent 97%) center/contain no-repeat;--stage:var(--halo-solido)}
+/* o desenho é refeito a cada quadro: se a peça embaixo do ponteiro some antes de soltar, o navegador não conta o clique */
+.palco-btn .stage svg{pointer-events:none}
 .palco-btn .stage.esperando{animation:espera 1.2s ease-in-out infinite alternate}
 /* na tela da série o desenho é só o movimento: os nomes e as setas ficam no "Como fazer" */
 .palco-repouso :is(.n-rot-fio,.n-rot-p,.n-rot-t){display:none}
@@ -1351,9 +1355,76 @@ html:has(.semana-noite){background:#0B2F2A}
 .legend.pele .sw.listras{background:repeating-linear-gradient(45deg,#d98a76 0 2px,var(--ea-pele) 2px 4px)}
 /* BONECO:FIM */
 /* As cópias automáticas do aparelho (Ajustes, "Voltar a como estava") */
+.termos blockquote{margin:0;padding-left:var(--s16);border-left:3px solid var(--linha)}
+.codigo-google{margin:0;font-size:2rem;font-weight:800;letter-spacing:.06em;text-align:center;overflow-wrap:anywhere;user-select:all}
 .lista-copias{list-style:none;margin:0;padding:0;border-top:1px solid var(--linha)}
 .lista-copias > li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--s8) var(--s16);padding:var(--s16) 0;border-bottom:1px solid var(--linha)}
 .lista-copias p{display:flex;flex-direction:column;gap:var(--s4);margin:0;min-width:0;flex:1 1 12rem}
 .lista-copias small{font-size:var(--t-apoio);color:var(--texto-2)}
 .treinos-de-antes{margin:0}
 .treinos-de-antes a{display:inline-flex;align-items:center;min-height:var(--h48);text-decoration:underline}
+
+/* ---------- trazer o meu treino (01/01/2027; docs/revisoes/trazer-o-meu-treino) ---------- */
+.conte{display:block;width:100%;min-height:calc(var(--h56) * 4);max-height:50dvh;padding:var(--s16);border:2px solid var(--borda);border-radius:var(--r24);background:var(--superficie-2);color:var(--texto);font:inherit;line-height:1.5;resize:none;field-sizing:content}
+.conte::placeholder{color:var(--texto-2);opacity:1}
+.conte:focus-visible{outline:3px solid var(--foco);outline-offset:2px}
+.fila-de-miniaturas{display:flex;flex-wrap:wrap;gap:var(--s8)}
+.fila-de-miniaturas > *{width:var(--h48);height:var(--h48);overflow:hidden;border-radius:var(--r16)}
+.fila-de-miniaturas .miniatura{width:100%;aspect-ratio:1;background:var(--cor)}
+.sem-exercicio{display:grid;place-items:center;background:var(--superficie-2);font-weight:800}
+.dia-contado{display:flex;flex-direction:column;gap:var(--s8);padding-top:var(--s16);border-top:1px solid var(--linha)}
+.dia-contado > input{width:100%;min-height:var(--h48);padding:0;border:0;background:none;color:inherit;font-family:var(--font-d);font-size:1.5rem;font-weight:800;letter-spacing:-.02em;text-overflow:ellipsis}
+.dia-contado > input:focus-visible{outline:3px solid var(--foco);outline-offset:2px}
+.vezes{display:flex;align-items:center;gap:var(--s8);color:var(--texto-2)}
+.passo{display:grid;place-items:center;flex:none;width:var(--h48);height:var(--h48);padding:0;border:0;border-radius:var(--r16);background:var(--superficie-2);color:var(--texto);cursor:pointer}
+.passo:disabled{opacity:.4;cursor:default}
+.linha-contada{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--s8)}
+.linha-contada > button{display:flex;align-items:center;gap:var(--s8);min-width:0;min-height:var(--h56);padding:var(--s4) 0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.linha-contada > button > span{min-width:0;overflow-wrap:break-word}
+.linha-contada b{line-height:1.25}
+.linha-contada small{display:block;color:var(--texto-2);font-size:var(--t-apoio)}
+.linha-contada .miniatura,.qual-deles .miniatura,.ajuste-ligavel .miniatura,.escolher-exercicio .miniatura{flex:none;width:var(--h56);aspect-ratio:1;background:var(--cor)}
+.series-contadas{display:grid;grid-template-columns:auto var(--s32) auto;align-items:center;justify-items:center;row-gap:var(--s4)}
+.series-contadas > b{font-family:var(--font-d);font-size:1.375rem;font-weight:800}
+.series-contadas > :last-child{grid-column:1/-1}
+.supostas > b{color:var(--atencao)}
+.supostas .link-botao{min-height:var(--h48);margin:0}
+.funciona .opcoes{display:flex;flex-wrap:wrap;gap:var(--s8)}
+.funciona .chip{flex:0 0 auto}
+.qual-deles{display:flex;flex-direction:column;gap:var(--s8);padding:var(--s16);border-radius:var(--r24);background:var(--superficie-2)}
+.qual-deles h3{margin:0;font-size:var(--t-corpo)}
+.qual-deles > div{display:grid;grid-template-columns:repeat(auto-fit,minmax(8rem,1fr));gap:var(--s8)}
+.qual-deles button[data-cor]{display:flex;align-items:center;gap:var(--s8);min-height:var(--h64);padding:var(--s4);border:0;border-radius:var(--r16);background:var(--fundo);color:inherit;font:inherit;font-weight:600;line-height:1.2;text-align:left;cursor:pointer}
+.qual-deles .btn.sec{background:var(--fundo)}
+.escolher-exercicio li > button{width:100%;border:0;background:none;font:inherit;text-align:left;cursor:pointer}
+.hoje-ou-depois{display:grid;grid-template-columns:1fr 1fr;gap:var(--s4);padding:var(--s4);border-radius:var(--r24);background:var(--superficie-2)}
+.hoje-ou-depois button{min-height:var(--h48);padding:0 var(--s4);border:0;border-radius:var(--r16);background:none;color:inherit;font:inherit;font-weight:700;cursor:pointer}
+.hoje-ou-depois button[aria-pressed="true"]{background:var(--texto);color:var(--fundo)}
+/* o texto só do leitor de tela é absoluto: sem isto, ele sairia da faixa que corre de lado e alargaria a página */
+.musculos-do-treino{position:relative;flex:none}
+.corpos{flex:none}
+.musculos-do-treino ~ .pilha{gap:var(--s8)}
+.musculos-do-treino ~ .pilha > :is(h2,p){margin:0}
+.musculos-do-treino .pouco{box-shadow:inset 0 0 0 2px var(--alerta)}
+.musculos-do-treino .chip[aria-pressed="true"],.funciona .chip[aria-pressed="true"]{background:var(--texto);color:var(--fundo)}
+.o-que-diz{margin:0;min-height:3em}
+.ajuste-ligavel{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:var(--s8);width:100%;padding:var(--s8) 0;border:0;border-bottom:1px solid var(--linha);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.ajuste-ligavel b{line-height:1.25}
+.ajuste-ligavel small{display:block;margin-top:var(--s4);color:var(--texto-2);font-size:var(--t-apoio)}
+.ajuste-ligavel > i{position:relative;width:var(--h48);height:var(--s32);border-radius:var(--rp);background:var(--superficie-2);box-shadow:inset 0 0 0 2px var(--borda)}
+.ajuste-ligavel > i::after{content:"";position:absolute;top:var(--s8);left:var(--s8);width:var(--s16);height:var(--s16);border-radius:var(--rp);background:var(--borda);transition:transform .15s}
+.ajuste-ligavel[aria-checked="true"] > i{background:var(--texto);box-shadow:none}
+.ajuste-ligavel[aria-checked="true"] > i::after{transform:translateX(var(--s16));background:var(--fundo)}
+.ajuste-ligavel:focus-visible,.linha-contada > button:focus-visible,.passo:focus-visible,.qual-deles button:focus-visible,.hoje-ou-depois button:focus-visible{outline:3px solid var(--foco);outline-offset:2px}
+.onde-sobra{margin:0;padding:0;list-style:none}
+.onde-sobra li{padding:var(--s8) 0;border-bottom:1px solid var(--linha)}
+@media (max-width:279px){
+  .linha-contada{grid-template-columns:minmax(0,1fr)}
+  .series-contadas{justify-self:start}
+  .ajuste-ligavel{grid-template-columns:minmax(0,1fr) auto}
+  .ajuste-ligavel .miniatura{display:none}
+}
+@media (prefers-reduced-motion:reduce){.ajuste-ligavel > i::after{transition:none}}
+/* o corpo fora da tela "Semana" (lá, as cores dele vêm do body) */
+:root{--corpo-pele:var(--superficie-2);--corpo-vazio:var(--linha)}
+:root[data-palco]{--corpo-pele:#2B5B51;--corpo-vazio:#3D7063}
