@@ -123,15 +123,19 @@ function cautela<T>(k: keyof Base, x: T | undefined, y: T | undefined, a: Estado
 }
 
 /**
- * No primeiro encontro, o cadastro de quem já treina vale mais que o de um aparelho que ainda não treinou: ele ganha data
- * nova, para o outro aparelho também ceder. Do outro ficam a saúde e o "O que evitar", que se juntam com cautela.
+ * No primeiro encontro, o cadastro de quem já treina vale mais que o de um aparelho que ainda não treinou. Deste ficam a saúde
+ * e o "O que evitar", que se juntam com cautela (`soCautela`). Se o cadastro dele já está no Drive, o de quem treina ganha data
+ * nova (`comDataNova`), para o outro aparelho também ceder.
  */
-export function quemTreinaVence(treina: Estado, novo: Estado): [Estado, Estado] {
+export function comDataNova(treina: Estado, novo: Estado): Estado {
   const mudou = { ...treina.mudou };
   for (const k of PARTES.flat()) if (treina[k] !== undefined) mudou[k] = depoisDe(maior(treina.mudou?.[k], novo.mudou?.[k], dataAntiga(treina), dataAntiga(novo)));
+  return { ...treina, mudou };
+}
+export function soCautela(novo: Estado): Estado {
   const { versao, avisoAceitoEm, triagem, restricoes } = novo;
   const datas = Object.fromEntries((['triagem', 'restricoes'] as const).flatMap((k) => (novo.mudou?.[k] ? [[k, novo.mudou[k]]] : [])));
-  return [{ ...treina, mudou }, { versao, historico: [], ...(avisoAceitoEm ? { avisoAceitoEm } : {}), ...(triagem ? { triagem } : {}), ...(restricoes ? { restricoes } : {}), mudou: datas }];
+  return { versao, historico: [], ...(avisoAceitoEm ? { avisoAceitoEm } : {}), ...(triagem ? { triagem } : {}), ...(restricoes ? { restricoes } : {}), mudou: datas };
 }
 
 const SEM_RESTRICOES = { evitarExercicios: [], evitarEquipamentos: [] };
@@ -149,4 +153,17 @@ function comProgramaParaASaude(e: Estado, donos: Estado[]): Estado {
   const agora = depoisDe(maior(e.mudou?.programa, e.mudou?.triagem, e.mudou?.restricoes, e.programa.geradoEm));
   const novo = comProgramaNovo(e, agora, true);
   return { ...novo, mudou: { ...e.mudou, programa: agora, treinoProprio: agora, trocasSempre: agora } };
+}
+
+/** O que está no aparelho tem algo que esta aba não viu? Toda mudança tem data, então basta uma data mais nova. */
+export function temMais(guardado: Estado | undefined, aqui: Estado): boolean {
+  if (!guardado) return false;
+  const maisNova = (x: Record<string, string | undefined> = {}, y: Record<string, string | undefined> = {}) => Object.keys(x).some((k) => x[k]! > (y[k] ?? ''));
+  const vistos = new Set(aqui.historico.map((s) => s.id));
+  return (
+    (!!guardado.sessaoAtual && !aqui.sessaoAtual) ||
+    maisNova(guardado.mudou, aqui.mudou) ||
+    maisNova(guardado.respostas, aqui.respostas) ||
+    guardado.historico.some((s) => !vistos.has(s.id) && !aqui.mudou?.[`treino:${s.id}`])
+  );
 }

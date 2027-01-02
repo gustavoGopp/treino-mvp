@@ -5,6 +5,7 @@ import { lerBruto } from '../../storage/idb';
 import { agoraIso } from '../app/estado';
 import { apagarLocal, gravarLocal, LOCAL } from '../app/local';
 import { driveDaPessoa, esquecerPermissao, Falha, gravarLigacao, lerLigacao, servidor, type Motivo } from './drive';
+import { temMais } from './juntar';
 import { sincronizar, type Fim } from './sincronizar';
 
 // Uma ligação por aba: quem pede para atualizar, um por vez, e o que a tela de Ajustes mostra.
@@ -26,7 +27,7 @@ export const useSituacao = (): Situacao =>
   );
 
 /** O estado do app, entregue por Sincronia.tsx. */
-type App = { /** O app não leu o que está guardado: nada vai nem vem até a pessoa resolver. */ cargaFalhou: boolean; juntarCom: (f: (e: Estado) => Estado) => Promise<void> };
+type App = { /** O aparelho recusou a última gravação: o que vale está só na memória. */ erroAoSalvar: boolean; /** O app não leu o que está guardado: nada vai nem vem até a pessoa resolver. */ cargaFalhou: boolean; juntarCom: (f: (e: Estado) => Estado) => Promise<void> };
 let app: App | undefined;
 export const usarApp = (a: App | undefined) => (app = a);
 
@@ -68,9 +69,8 @@ async function umaVez(): Promise<void> {
       drive: driveDaPessoa,
       ler,
       outraAba: async () => {
-        const [bruto, e] = [(await lerBruto()) as Estado | undefined, ler()];
-        const vistos = new Set(e.historico.map((s) => s.id));
-        return !!bruto && ((!!bruto.sessaoAtual && !e.sessaoAtual) || bruto.historico?.some((s) => !vistos.has(s.id) && !e.mudou?.[`treino:${s.id}`]));
+        await a.juntarCom((e) => e); // espera o que esta aba ainda está gravando
+        return !app?.erroAoSalvar && temMais((await lerBruto()) as Estado | undefined, ler());
       },
       aplicar: a.juntarCom,
       ligacao: () => lerLigacao()!,

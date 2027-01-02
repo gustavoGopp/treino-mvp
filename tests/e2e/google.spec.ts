@@ -208,7 +208,10 @@ test('o arquivo errado, desfeito na hora, não chega ao Drive', async ({ page, c
   await page.getByRole('button', { name: 'Desfazer a troca' }).click();
   await expect.poll(() => treinosDe(page)).toBe(2);
   await page.getByRole('link', { name: 'Treino', exact: true }).click();
-  await expect.poll(() => [...g.arquivos.values()][0]!.v).toBeGreaterThan(1);
+  const antes = g.acoes.length;
+  await page.goto('/dados');
+  await expect(page.getByRole('button', { name: /^Google Drive Atualizado em/ })).toBeVisible();
+  expect(g.acoes.length).toBeGreaterThan(antes);
   expect([...g.arquivos.values()].map((a) => a.texto).join()).not.toContain('alheio');
   expect(g.treinos()).toBe(2);
 });

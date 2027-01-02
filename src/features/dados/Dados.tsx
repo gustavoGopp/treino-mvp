@@ -160,7 +160,7 @@ export function Dados() {
   /** Troca os dados e deixa o "Desfazer" à mão. Se não der para guardar os de hoje, não troca nada e diz por quê. */
   const trocar = async (novo: Estado, motivo?: 'programa') => {
     // com o "Desfazer" à mão, a troca ainda não vai ao Google Drive
-    if (comGoogle) await (await import('../google/ligacao')).segurar();
+    if (entrouComGoogle()) await (await import('../google/ligacao')).segurar();
     if (!(await substituir(novo, motivo))) {
       setErro('Não deu para guardar os dados de hoje antes da troca, e nada mudou. Exporte uma cópia, libere espaço no aparelho e tente de novo.');
       return false;
@@ -207,7 +207,7 @@ export function Dados() {
 
   const apagar = async () => {
     // antes: o que está no Drive não pode voltar para o aparelho que acabou de ser limpo
-    const saiu = comGoogle && (await import('../google/ligacao')).sair();
+    const saiu = entrouComGoogle() && (await import('../google/ligacao')).sair();
     await limpar();
     await saiu;
     const faltaSair = lerLocal(LOCAL.googleSair);

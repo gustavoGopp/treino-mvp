@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { avaliarTriagem, respostasNenhuma } from '../../src/domain/triagem';
 import { mesmoConteudo as igual } from '../../src/features/app/estado';
 import type { Arquivo, Drive, Ligacao } from '../../src/features/google/drive';
-import { baseDe, juntar, semOQueEDoAparelho } from '../../src/features/google/juntar';
+import { baseDe, juntar, semOQueEDoAparelho, temMais } from '../../src/features/google/juntar';
 import { ATUAL, sincronizar, type Porta } from '../../src/features/google/sincronizar';
 import { iniciarSessao } from '../../src/features/treino/acoes';
 import { carimbar } from '../../src/storage/carimbo';
@@ -232,6 +232,24 @@ describe('sincronizar com o Drive', () => {
       expect(quem.estado.restricoes!.evitarExercicios).toEqual(['supino-reto']);
     }
     expect(igual(semOQueEDoAparelho(antigo.estado), semOQueEDoAparelho(novo.estado))).toBe(true);
+  });
+  it('ligar um aparelho novo não apaga o que o antigo mudou sem internet', async () => {
+    const g = driveDeMentira();
+    const antigo = aparelho(g.drive, ana(1));
+    await antigo.ir();
+    antigo.estado = mexer(antigo.estado, 5, (e) => ({ ...e, rotina: { ...e.rotina!, minutosSessao: 60 } }));
+    const novo = aparelho(g.drive, { versao: VERSAO_ESTADO, historico: [], avisoAceitoEm: dia(9) });
+    for (const quem of [novo, antigo, novo]) await quem.ir();
+    for (const quem of [antigo, novo]) expect(quem.estado.rotina!.minutosSessao).toBe(60);
+  });
+  it('a aba que ficou para trás percebe o que outra gravou', () => {
+    const e = ana(1);
+    expect(temMais(undefined, e) || temMais(e, e) || temMais(ana(), e)).toBe(false);
+    expect(temMais(ana(1, 2), e)).toBe(true);
+    expect(temMais(mexer(e, 3, comSim), e)).toBe(true);
+    expect(temMais(e, mexer(e, 3, comSim))).toBe(false);
+    expect(temMais({ ...e, sessaoAtual: sessao(3) }, e)).toBe(true);
+    expect(temMais({ ...e, respostas: { alertaAvaliadoEm: dia(3) } }, e)).toBe(true);
   });
   it('outra aba com um treino que esta não viu: não grava nada', async () => {
     const g = driveDeMentira();

@@ -4,7 +4,7 @@ import { IDS_ANTIGOS, IDS_DA_BIBLIOTECA } from '../../storage/ids';
 import { migrar } from '../../storage/migracao';
 import { mesmoConteudo } from '../app/estado';
 import type { Arquivo, Drive, Ligacao } from './drive';
-import { baseDe, juntar, quemTreinaVence, semOQueEDoAparelho } from './juntar';
+import { baseDe, comDataNova, juntar, semOQueEDoAparelho, soCautela } from './juntar';
 
 // Uma ida ao Drive: lê o que está lá, junta com o que está aqui e grava o resultado nos dois lados. Nada é trocado sem juntar
 // antes, e o Drive guarda como estava em cada um dos últimos 7 dias de uso.
@@ -95,13 +95,11 @@ export async function sincronizar(p: Porta): Promise<Fim> {
       if (aqui.historico.length && treinosLa.size) {
         if (!mesmaPessoa && !aqui.historico.some((s) => treinosLa.has(s.id))) return { como: 'perguntar', la: treinosLa.size, aqui: aqui.historico.length };
       } else if (la.programa && !aqui.historico.length) {
-        la = quemTreinaVence(la, aqui)[0];
-        const deLa = la;
-        daqui = (e) => quemTreinaVence(deLa, semOQueEDoAparelho(e))[1];
+        daqui = (e) => soCautela(semOQueEDoAparelho(e));
       } else if (aqui.historico.length && aqui.programa) {
         const novo = la;
-        daqui = (e) => quemTreinaVence(semOQueEDoAparelho(e), novo)[0];
-        la = quemTreinaVence(aqui, novo)[1];
+        daqui = (e) => comDataNova(semOQueEDoAparelho(e), novo);
+        la = soCautela(novo);
       }
       if (vez === 0 && (aqui.historico.length || aqui.programa)) await p.copiarAntes(aqui);
     }

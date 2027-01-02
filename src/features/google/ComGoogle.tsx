@@ -42,7 +42,7 @@ function comoEsta(s: Situacao, em?: string): string {
 }
 
 /** "Entrar com Google" em Ajustes: a linha e a folha dela. `aoVoltar` troca os dados pelos de um dia guardado. */
-export function ComGoogle({ aoMudar, aoVoltar }: { aoMudar: (ligado: boolean) => void; aoVoltar: (c: CopiaLegivel) => Promise<void> }) {
+export function ComGoogle({ aoMudar, aoVoltar }: { aoMudar: (comCopia: boolean) => void; aoVoltar: (c: CopiaLegivel) => Promise<void> }) {
   const [q, setQ] = useSearchParams();
   const volta = q.get('google');
   const [aberta, setAberta] = useState(!!volta);
@@ -50,17 +50,16 @@ export function ComGoogle({ aoMudar, aoVoltar }: { aoMudar: (ligado: boolean) =>
   const [erro, setErro] = useState('');
   const situacao = useSituacao();
 
-  const mudar = (l: boolean) => {
-    setLigado(l);
-    aoMudar(l);
-  };
+  // sem a permissão, não dá para dizer que há uma cópia no Drive: ela pode ter sido apagada por outro aparelho
+  const comCopia = ligado && situacao.como !== 'entrar';
+  useEffect(() => aoMudar(comCopia), [aoMudar, comCopia]);
   useEffect(() => {
     if (!volta) return;
     setQ({}, { replace: true });
     // só vale a volta de quem aceitou neste aparelho: um link de fora não liga nada
     if (volta === 'ok' && lerLigacao()) {
       ligar();
-      mudar(true);
+      setLigado(true);
     } else if (volta === 'negado') setErro(NEGADO);
     else if (volta !== 'entrar') setErro('Não deu para entrar. Tente de novo.');
     // uma vez, na volta do Google
@@ -94,7 +93,7 @@ export function ComGoogle({ aoMudar, aoVoltar }: { aoMudar: (ligado: boolean) =>
               situacao={situacao}
               aoErrar={setErro}
               aoSair={() => {
-                mudar(false);
+                setLigado(false);
                 setErro('');
                 setAberta(false);
               }}
@@ -108,7 +107,7 @@ export function ComGoogle({ aoMudar, aoVoltar }: { aoMudar: (ligado: boolean) =>
               aoErrar={setErro}
               aoEntrar={() => {
                 ligar();
-                mudar(true);
+                setLigado(true);
               }}
             />
           )}
