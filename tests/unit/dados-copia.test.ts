@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { avisarInstalar, diasDesde, ehAppleMovel, lembrarCopia, linkDoProblema, MAX_MENSAGEM_ERRO, textoDoProblema, textoUltimaCopia, treinosSemCopia } from '../../src/domain/dados';
+import { avisarInstalar, diasDesde, ehAppleMovel, lembrarCopia, textoUltimaCopia, treinosSemCopia } from '../../src/domain/dados';
+import { linkDoProblema, MAX_MENSAGEM_ERRO, textoDoProblema } from '../../src/domain/dados/problema';
 import { textoFaltaNaCopia } from '../../src/domain/dados/falta';
 import { exportarJson, lerCopia } from '../../src/storage/arquivo';
 import { estadoVazio } from '../../src/storage/esquema';

@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { linkDoProblema, textoDoProblema } from '../../domain/dados';
+import { linkDoProblema, textoDoProblema } from '../../domain/dados/problema';
 import { CONTATO_EMAIL } from './contato';
 
 // Separado de privacidade.tsx (01/01/2027): a tela de erro vai no pacote inicial, e os textos da foto não.
