@@ -294,6 +294,16 @@
   "link": "https://pubmed.ncbi.nlm.nih.gov/15142014/",
   "leitura": "resumo"
  },
+ "google-appdata": {
+  "citacao": "Google (s.d.). Store application-specific data. Google Drive API.",
+  "link": "https://developers.google.com/workspace/drive/api/guides/appdata",
+  "leitura": "texto-completo"
+ },
+ "google-privacidade": {
+  "citacao": "Google (2026). Google Privacy Policy.",
+  "link": "https://policies.google.com/privacy",
+  "leitura": "texto-completo"
+ },
  "green2018": {
   "citacao": "Green B, Bourne MN, Pizzari T (2018). Isokinetic strength assessment offers limited predictive validity for detecting risk of future hamstring strain in sport: a systematic review and meta-analysis. Br J Sports Med 52(5):329-336.",
   "link": "https://pubmed.ncbi.nlm.nih.gov/29187349/",

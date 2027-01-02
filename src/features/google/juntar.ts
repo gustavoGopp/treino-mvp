@@ -1,0 +1,120 @@
+import { avaliarTriagem } from '../../domain/triagem';
+import { triagemMaisCautelosa } from '../../domain/triagem/juntar';
+import type { Estado } from '../../storage/esquema';
+import { comProgramaNovo, emOrdem } from '../app/estado';
+
+// Junta os dados de dois aparelhos da mesma pessoa. Função pura: a ordem não importa, e repetir não muda nada.
+// - Treinos: ficam todos; do mesmo treino, a versão mais nova. Só sai o que a pessoa apagou.
+// - Cadastro, programa e ajustes: a mudança mais recente de cada parte.
+// - Saúde: a resposta nova vale; se os dois responderam sem ver a do outro, a mais cautelosa.
+
+type Sessao = Estado['historico'][number];
+type Chave = keyof Estado;
+/** Chaves que só fazem sentido juntas: vão as de um aparelho só. */
+const PARTES: Chave[][] = [['nivel'], ['rotina'], ['restricoes'], ['preferidos'], ['margemTempo'], ['semanaLeve'], ['locais', 'localPrincipalId'], ['programa', 'treinoProprio', 'trocasSempre']];
+
+const maior = (...ds: (string | undefined)[]) => ds.reduce<string>((m, d) => (d && d > m ? d : m), '');
+const depoisDe = (d: string) => new Date((Date.parse(d) || 0) + 1).toISOString();
+/** Para o que mudou antes de as datas existirem. */
+const dataAntiga = (e: Estado) => maior(e.programa?.geradoEm ?? e.avisoAceitoEm);
+
+/** O que vai para o Drive: o treino aberto e as lembranças da tela são só deste aparelho. */
+export function semOQueEDoAparelho(e: Estado): Estado {
+  const { sessaoAtual, ultimoLocalId, ajustes, ...resto } = e;
+  void [sessaoAtual, ultimoLocalId, ajustes];
+  return resto;
+}
+
+function qualTreino(a: Sessao, b: Sessao, ta = '', tb = ''): Sessao {
+  const chave = (s: Sessao, t: string) => [t, s.fim ?? s.inicio, s.encerradaPorAlerta ? '1' : '0', emOrdem(s)];
+  const ka = chave(a, ta);
+  const kb = chave(b, tb);
+  const i = ka.findIndex((x, n) => x !== kb[n]);
+  return i < 0 || ka[i]! > kb[i]! ? a : b;
+}
+
+/** `base`: a data das respostas de saúde na última vez em que este aparelho e o Drive ficaram iguais. `a` é este aparelho. */
+export function juntar(a: Estado, b: Estado, base?: string): Estado {
+  const mudou: Record<string, string> = {};
+  for (const k of new Set([...Object.keys(a.mudou ?? {}), ...Object.keys(b.mudou ?? {})])) mudou[k] = maior(a.mudou?.[k], b.mudou?.[k]);
+  const e: Record<string, unknown> = { versao: a.versao };
+  const pegar = (de: Estado, chaves: Chave[]) => chaves.forEach((k) => de[k] !== undefined && (e[k] = de[k]));
+
+  let donosDoPrograma = [a, b];
+  for (const chaves of PARTES) {
+    const lado = (x: Estado) => {
+      const so = Object.fromEntries(chaves.map((k) => [k, x[k]]));
+      const tem = chaves.some((k) => x[k] !== undefined);
+      // quem nunca teve a parte não a tira do outro
+      const data = maior(...chaves.map((k) => x.mudou?.[k]));
+      return { x, tem, texto: emOrdem(so), comData: !!data, data: data || (tem ? dataAntiga(x) : '') };
+    };
+    const [la, lb] = [lado(a), lado(b)];
+    if (la.texto === lb.texto) {
+      pegar(a, chaves);
+      continue;
+    }
+    // o que mudou já com data é mais novo que o que mudou antes de haver datas
+    const ganha = la.comData !== lb.comData ? (la.comData ? la : lb) : la.data !== lb.data ? (la.data > lb.data ? la : lb) : la.tem !== lb.tem ? (la.tem ? la : lb) : la.texto > lb.texto ? la : lb;
+    pegar(ganha.x, chaves);
+    if (ganha.data) chaves.forEach((k) => (mudou[k] = ganha.data));
+    if (chaves.includes('programa')) donosDoPrograma = [ganha.x];
+  }
+
+  const triagem = juntarSaude(a, b, mudou, base);
+  if (triagem) e.triagem = triagem;
+
+  const aceites = [a.avisoAceitoEm, b.avisoAceitoEm].filter((d) => d !== undefined).sort();
+  if (aceites[0]) e.avisoAceitoEm = aceites[0];
+  const emKg = maior(a.maquinasEmKgEm, b.maquinasEmKgEm);
+  if (emKg) e.maquinasEmKgEm = emKg;
+  const respostas = Object.fromEntries(
+    Object.keys({ ...a.respostas, ...b.respostas }).map((k) => [k, maior(a.respostas?.[k as keyof typeof a.respostas], b.respostas?.[k as keyof typeof b.respostas])]),
+  );
+  if (Object.keys(respostas).length) e.respostas = respostas;
+
+  const treinos = new Map<string, Sessao>();
+  const la = new Map(a.historico.map((s) => [s.id, s]));
+  const lb = new Map(b.historico.map((s) => [s.id, s]));
+  for (const id of new Set([...la.keys(), ...lb.keys()])) {
+    const [sa, sb, ta, tb] = [la.get(id), lb.get(id), a.mudou?.[`treino:${id}`], b.mudou?.[`treino:${id}`]];
+    if (sa && sb) treinos.set(id, qualTreino(sa, sb, ta, tb));
+    else if ((sa ? tb : ta) === undefined || (sa ? tb! : ta!) <= ((sa ? ta : tb) ?? '')) treinos.set(id, (sa ?? sb)!);
+  }
+  e.historico = [...treinos.values()].sort((x, y) => Date.parse(x.inicio) - Date.parse(y.inicio) || (x.id < y.id ? -1 : 1));
+
+  const junto = { ...e, ...(Object.keys(mudou).length ? { mudou } : {}) } as Estado;
+  return comProgramaParaASaude(junto, donosDoPrograma);
+}
+
+function juntarSaude(a: Estado, b: Estado, mudou: Record<string, string>, base?: string): Estado['triagem'] {
+  if (!a.triagem || !b.triagem) return a.triagem ?? b.triagem;
+  const [ta, tb] = [emOrdem(a.triagem), emOrdem(b.triagem)];
+  if (ta === tb) return a.triagem;
+  const [da, db] = [a.mudou?.triagem ?? '', b.mudou?.triagem ?? ''];
+  // só um dos dois mudou desde que ficaram iguais: é a resposta nova, dada depois de ver a outra
+  if (base !== undefined && db === base && da > base) return a.triagem;
+  if (base !== undefined && da === base && db > base) return b.triagem;
+  const cauta = triagemMaisCautelosa(a.triagem, b.triagem);
+  const maisNova = da === db ? null : da > db ? ta : tb;
+  // a data nova diz aos dois aparelhos que esta resposta não é a que eles já tinham
+  if (emOrdem(cauta) !== maisNova) mudou.triagem = depoisDe(maior(da, db) || maior(dataAntiga(a), dataAntiga(b)));
+  return cauta;
+}
+
+const SEM_RESTRICOES = { evitarExercicios: [], evitarEquipamentos: [] };
+/**
+ * O programa foi montado para as respostas de saúde e para o "O que evitar" do aparelho dele. Se os que valem são outros, ele é
+ * montado de novo: o dele podia trazer um exercício que a pessoa tirou por dor.
+ */
+function comProgramaParaASaude(e: Estado, donos: Estado[]): Estado {
+  if (!e.programa || !e.triagem) return e;
+  const vale = avaliarTriagem(e.triagem);
+  // bloqueado, o programa fica: a tela o mostra pausado até a pessoa se avaliar
+  if (vale.bloqueado) return e;
+  const mesmas = donos.every((d) => (!d.triagem || emOrdem(vale) === emOrdem(avaliarTriagem(d.triagem))) && emOrdem(e.restricoes ?? SEM_RESTRICOES) === emOrdem(d.restricoes ?? SEM_RESTRICOES));
+  if (mesmas) return e;
+  const agora = depoisDe(maior(e.mudou?.programa, e.mudou?.triagem, e.mudou?.restricoes, e.programa.geradoEm));
+  const novo = comProgramaNovo(e, agora, true);
+  return { ...novo, mudou: { ...e.mudou, programa: agora, treinoProprio: agora, trocasSempre: agora } };
+}

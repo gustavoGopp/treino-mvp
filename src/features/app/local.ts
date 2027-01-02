@@ -1,6 +1,8 @@
 // Conveniências do aparelho guardadas no localStorage, fora do estado versionado (src/storage/), como o convite da foto.
 // Nada daqui é dado de saúde. "Apagar tudo" em Ajustes apaga também estas chaves.
 
+declare const __GOOGLE__: boolean;
+
 export const LOCAL = {
   /** Código de convite da foto (M4). */
   convite: 'treino-convite',
@@ -28,9 +30,16 @@ export const LOCAL = {
   ajustesDeHoje: 'treino-mvp:ajustes-de-hoje',
   /** O treino que a pessoa está contando ao app, antes de usá-lo (01/01/2027; features/trazer). */
   trazer: 'treino-mvp:trazer',
+  /** A ligação com o Google Drive da pessoa (features/google/drive.ts): só datas. */
+  google: 'treino-google',
+  /** A pessoa saiu sem internet: falta tirar a permissão do navegador. */
+  googleSair: 'treino-google-sair',
   /** As cores da tela: 'light', 'dark' ou nada (as do celular). */
   tema: 'treino-mvp:tema',
 } as const;
+
+/** "Entrar com Google" existe neste build (vite.config.ts): só com o cadastro do app no Google feito. */
+export const GOOGLE: boolean = __GOOGLE__;
 
 export type ChaveLocal = (typeof LOCAL)[keyof typeof LOCAL];
 

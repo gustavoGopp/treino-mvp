@@ -21,7 +21,7 @@ const MINIMO_MS = 8000;
  */
 export type EstadoDoAviso = 'desligado' | 'instalar' | 'perguntar' | 'ligado' | 'nao';
 
-const ehIphone = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+export const ehIphone = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 export function estadoDoAviso(): EstadoDoAviso {
   if (!AVISO_CHAVE) return 'desligado';

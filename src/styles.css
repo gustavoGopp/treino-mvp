@@ -216,6 +216,7 @@ header.top{position:sticky;top:0;z-index:4;background:var(--fundo);padding:var(-
 /* sem vão embaixo da barra: com ele, a barra subia 48 px quando a rolagem chegava ao fim, e o toque em "Continuar" caía fora
    do botão. A barra já tem o próprio respiro. */
 .app:not(.com-nav):has(.acao-fixa:not(.acao-boas)){padding-bottom:0}
+.acao-boas .link-botao{width:100%;margin-top:var(--s8)}
 .acao-fixa{position:sticky;bottom:0;z-index:3;margin:0 calc(-1 * var(--s16));padding:var(--s16) var(--s16) calc(var(--s16) + env(safe-area-inset-bottom,0px));background:var(--fundo)}
 .dois{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--s8)}
 .dois .btn{min-width:0;padding-left:var(--s8);padding-right:var(--s8)}
@@ -1352,6 +1353,8 @@ html:has(.semana-noite){background:#0B2F2A}
 .legend.pele .sw.listras{background:repeating-linear-gradient(45deg,#d98a76 0 2px,var(--ea-pele) 2px 4px)}
 /* BONECO:FIM */
 /* As cópias automáticas do aparelho (Ajustes, "Voltar a como estava") */
+.termos blockquote{margin:0;padding-left:var(--s16);border-left:3px solid var(--linha)}
+.codigo-google{margin:0;font-size:2rem;font-weight:800;letter-spacing:.06em;text-align:center;overflow-wrap:anywhere;user-select:all}
 .lista-copias{list-style:none;margin:0;padding:0;border-top:1px solid var(--linha)}
 .lista-copias > li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--s8) var(--s16);padding:var(--s16) 0;border-bottom:1px solid var(--linha)}
 .lista-copias p{display:flex;flex-direction:column;gap:var(--s4);margin:0;min-width:0;flex:1 1 12rem}

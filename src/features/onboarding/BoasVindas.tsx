@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { primeiroPassoPendente } from '../../storage/esquema';
 import { AvisoInstalar, AvisoSalvar } from '../app/avisos';
 import { agoraIso, useApp } from '../app/estado';
+import { GOOGLE } from '../app/local';
 import { Icone } from '../app/icones';
 import { semMovimento, usePalco } from '../app/palco';
 import { Titulo } from '../app/ui';
@@ -77,6 +78,11 @@ export function BoasVindas() {
             <button type="button" className="btn" onClick={comecar}>
               Começar
             </button>
+            {GOOGLE && !apagou && (
+              <Link className="link-botao" to="/dados?google=entrar">
+                Já uso o app: entrar com Google
+              </Link>
+            )}
             <p className="ajuda termos-linha">
               Ao começar, você concorda com os <Link to="/termos">termos de uso e o aviso de privacidade</Link>.
             </p>

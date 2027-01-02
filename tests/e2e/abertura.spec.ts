@@ -73,7 +73,7 @@ test('Ajustes: a última cópia, o armazenamento negado, os termos e o canal de 
 
   await page.getByRole('link', { name: 'Termos de uso e privacidade' }).click();
   await expect(page.getByRole('heading', { name: 'Termos de uso e privacidade' })).toBeVisible();
-  await expect(page.getByText(/^Versão 3, de 01\/01\/2027\.$/)).toBeVisible();
+  await expect(page.getByText(/^Versão 4, de 01\/01\/2027\.$/)).toBeVisible();
   await expect(page.getByRole('heading', { name: 'A foto do equipamento' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Seus direitos' })).toBeVisible();
   for (const tema of ['light', 'dark'] as const) {

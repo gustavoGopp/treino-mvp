@@ -1,7 +1,8 @@
-import { lazy, Suspense, type ComponentType } from 'react';
+import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { LimiteDoGuia } from './features/guia/LimiteDoGuia';
 import { EstadoProvider } from './features/app/estado';
+import { GOOGLE, lerLocal, LOCAL } from './features/app/local';
 import { LimiteDeErro, ProvaDeErro } from './features/app/TelaDeErro';
 import { VersaoNova } from './features/app/VersaoNova';
 import { PalcoDaRota } from './features/app/palco';
@@ -47,6 +48,23 @@ function GuiaComLimite() {
   );
 }
 
+const Sincronia = tela(() => import('./features/google/Sincronia').catch(() => ({ Sincronia: () => null })), 'Sincronia');
+/** Só quem entrou com o Google baixa o código da sincronia (o evento vem de features/google/ligacao.ts). */
+function ComGoogle() {
+  const entrou = () => !!(lerLocal(LOCAL.google) || lerLocal(LOCAL.googleSair));
+  const [liga, setLiga] = useState(entrou);
+  useEffect(() => {
+    const ver = () => setLiga(entrou());
+    window.addEventListener('treino-google', ver);
+    return () => window.removeEventListener('treino-google', ver);
+  }, []);
+  return liga ? (
+    <Suspense fallback={null}>
+      <Sincronia />
+    </Suspense>
+  ) : null;
+}
+
 export function App() {
   // A tela de erro fica em volta de tudo: um erro em qualquer tela (ou na carga do estado) mostra a saída com "Exportar".
   return (
@@ -56,6 +74,7 @@ export function App() {
         <ProvaDeErro />
         <PalcoDaRota />
         <VersaoNova />
+        {GOOGLE && <ComGoogle />}
         <Suspense fallback={<Carregando />}>
           <Routes>
             <Route path="/" element={<BoasVindas />} />

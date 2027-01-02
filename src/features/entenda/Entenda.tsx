@@ -13,6 +13,7 @@ import { ALERTA_DEPOIS_DO_TREINO, avaliarTriagem, CUIDADOS_PRESSAO } from '../..
 import { inventarioPrincipal, perfilDe, primeiroPassoPendente, programaDe } from '../../storage/esquema';
 import { semanaDoEstado, semanaLeveDoEstado } from '../acompanhamento/acoes';
 import { agoraIso, fusoDoAparelho, useApp } from '../app/estado';
+import { GOOGLE } from '../app/local';
 import { Explicacoes, NavInferior, Selo, SeloFolha, Titulo, Topo } from '../app/ui';
 import { ComoEsta } from '../programa/ComoEsta';
 import { DefinicoesDoTreino } from '../programa/ComoLer';
@@ -375,9 +376,15 @@ export function Entenda() {
                 contagem. Se já tem treinos, exporte uma cópia antes: o app instalado pode começar vazio, e aí é só importar.
               </Frase>
               <Frase regra="dados.copia">
-                Os dados ficam só neste aparelho, e o navegador pode apagá-los. A cópia exportada tem tudo o que está aqui e pode ser importada
+                {GOOGLE ? 'Sem entrar com Google, os dados' : 'Os dados'} ficam só neste aparelho, e o navegador pode apagá-los. A cópia exportada tem tudo o que está aqui e pode ser importada
                 depois, em “Ajustes”.
               </Frase>
+              {GOOGLE && (
+                <Frase regra="privacidade.google">
+                  Entrar com Google é opcional: uma cópia do cadastro, dos treinos, das notas de dor e das respostas de saúde fica no seu Google
+                  Drive, para usar o app em mais de um aparelho.
+                </Frase>
+              )}
               <Frase regra="dados.persistente">
                 O app pede ao navegador para não apagar os dados por falta de espaço; o navegador decide e pode negar. Instalar o app ajuda;
                 exportar uma cópia protege.
