@@ -1,7 +1,7 @@
 import { Component, useState, type ErrorInfo, type ReactNode } from 'react';
 import { lerBruto } from '../../storage/idb';
 import { baixarCopia } from './copia';
-import { AvisarProblema } from './privacidade';
+import { AvisarProblema } from './AvisarProblema';
 import { Titulo } from './ui';
 
 // Tela de erro (R5c, P4): sem ela, um erro de tela no React 18 desmonta a árvore e a página fica em branco, sem caminho

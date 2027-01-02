@@ -12,7 +12,7 @@ export type Palco = 'noite' | 'dia' | undefined;
 export function palcoDaRota(caminho: string, busca: string): Palco {
   const de = new URLSearchParams(busca).get('de');
   if (caminho === '/pronto') return 'dia';
-  if (caminho === '/locais/novo') return de === 'cadastro' ? 'noite' : undefined;
+  if (caminho === '/locais/novo' || caminho === '/trazer') return de === 'cadastro' ? 'noite' : undefined;
   if (/^\/comecar\/(triagem|nivel|inventario)$/.test(caminho) || (caminho === '/comecar/rotina' && de !== 'dados')) return 'noite';
   return undefined;
 }

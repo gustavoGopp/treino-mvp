@@ -64,7 +64,8 @@ export function Nivel() {
   const salvar = () => {
     if (!respostas || !nivelFinal) return;
     atualizar((s) => ({ ...s, nivel: { respostas, escolhido: nivelFinal } }));
-    navigate(deVolta ? '/programa' : '/comecar/rotina');
+    // quem já treina pode trazer o treino que faz (docs/revisoes/trazer-o-meu-treino)
+    navigate(deVolta ? '/programa' : nunca && !estado.treinoProprio ? '/comecar/rotina' : '/trazer?de=cadastro');
   };
   const cena = (
     <div className="cena">

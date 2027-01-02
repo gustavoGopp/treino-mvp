@@ -26,7 +26,7 @@ import { paraOFim } from '../../domain/sessao/ajustes';
 import { metaDoExercicio, metaEmPalavras } from '../../domain/sessao/meta';
 import type { Inventario } from '../../domain/taxonomia/equipamentos';
 import { ALERTA_DEPOIS_DO_TREINO, avaliarDor, avaliarSinal, type Sinal } from '../../domain/triagem';
-import type { Estado } from '../../storage/esquema';
+import { localDoPrograma, type Estado } from '../../storage/esquema';
 import { AvisoSalvar } from '../app/avisos';
 import { use3d } from '../app/boneco3d';
 import { corDo, useCorDaTela, useCorDoTopo } from '../app/cor';
@@ -37,7 +37,8 @@ import { Icone } from '../app/icones';
 import { Titulo } from '../app/ui';
 import { Miniatura } from '../programa/Miniatura';
 import { CorrigirSerie } from './CorrigirSerie';
-import { alternarPreferencia, diaDoTreino, corrigirHalterMaisPesado, inventarioDoTreino, opcoesDaCarga, soNesteTreino, trocaNosProximos, trocarSempre } from './acoes';
+import { alternarPreferencia, diaDoTreino, inventarioDoTreino, opcoesDaCarga, trocarSempre } from './acoes';
+import { corrigirHalterMaisPesado, soNesteTreino, trocaNosProximos } from './acoes-na-troca';
 import { alternativasDeHoje, apagarSerie, corrigirSerie, deixarParaOFim, descartarSessao, desfazerNota, desfazerSerie, ficaNaTroca, gravarSintoma, sintomaEncerra, interromperExercicio, juntarNota, registrarSerie, responderReserva, semSerie, terminarSessao, trocarExercicio, desfazerTroca, type TrocaFeita, type NotasDeAgora } from './durante';
 import { numeroDaCarga } from './Escolhas';
 import { ListaDoTreino } from './ListaDoTreino';
@@ -45,6 +46,9 @@ import { PalcoTreino } from './PalcoTreino';
 import { RegistroSerie, type Rascunho, type SeriePreenchida } from './Registro';
 import { PerguntaReserva, type Pergunta } from './Reserva';
 import { MiniaturaDe } from '../programa/MiniaturaDe';
+import { opcoesDeFalta } from '../../domain/locais/opcoes-de-falta';
+import { desfazerFalta } from './faltas';
+import { FolhaDaFalta } from './FolhaDaFalta';
 import { TrocarExercicio } from './TrocarExercicio';
 import { PainelDescanso, useDescanso, useTelaAcesa } from './Temporizador';
 
@@ -140,7 +144,9 @@ export function Treino() {
   const [params, setParams] = useSearchParams();
   // "Desfazer" da troca: fica à vista enquanto a alternativa está aberta e sem nada anotado (31/12/2026)
   const [troca, setTroca] = useState<TrocaFeita | null>(null);
-  const [painel, setPainel] = useState<'nenhum' | 'trocar' | 'sentir' | 'qual' | 'lista' | 'terminar'>(() => (params.get('sentir') === '1' ? 'sentir' : 'nenhum'));
+  // "Não tem nesta academia": o de antes, para o "Desfazer" enquanto nada novo foi anotado
+  const [antesDaFalta, setAntesDaFalta] = useState<{ antes: Estado; sessao: string } | null>(null);
+  const [painel, setPainel] = useState<'nenhum' | 'trocar' | 'sentir' | 'qual' | 'lista' | 'terminar' | 'falta'>(() => (params.get('sentir') === '1' ? 'sentir' : 'nenhum'));
   useEffect(() => {
     if (params.has('sentir')) setParams({}, { replace: true });
   }, [params, setParams]);
@@ -261,6 +267,16 @@ export function Treino() {
   const vaga = vagaDe(feito.noLugarDe ?? feito.exId);
   const opcoesDeTroca = alternativasDeHoje(sessao, vaga?.alternativas ?? []);
   const trocaDoLocal = doTreino.trocas.find((t) => t.vaga === feito.noLugarDe && t.entrou === feito.exId);
+  const localDaqui = sessao.localId ?? localDoPrograma(estado)?.id;
+  const desfazerAFalta =
+    antesDaFalta && antesDaFalta.sessao === JSON.stringify(sessao.exercicios)
+      ? () => {
+          atualizar((s) => desfazerFalta(s, antesDaFalta.antes, localDaqui!));
+          setAntesDaFalta(null);
+          const k = antesDaFalta.antes.sessaoAtual!.exercicios.findIndex((y) => (y.noLugarDe ?? y.exId) === (feito.noLugarDe ?? feito.exId));
+          irPara(Math.max(0, k));
+        }
+      : undefined;
   const nosProximos = feito.noLugarDe ? trocaNosProximos(estado, sessao.diaId, feito.noLugarDe, feito.exId, agoraIso()) : 'nao';
   const ficouSempre = nosProximos === 'sempre';
   const ultimo = proximo === null;
@@ -748,6 +764,14 @@ export function Treino() {
           {!x.animacaoId && !temCartao(x.exId) && (
             <p className="ajuda">Sem guia ainda. Se não conhece este exercício, troque por um com guia em "Trocar".</p>
           )}
+          {desfazerAFalta && (
+            <p className="ajuda">
+              Treinos ajustados.{' '}
+              <button type="button" className="link-botao" onClick={desfazerAFalta}>
+                Desfazer
+              </button>
+            </p>
+          )}
           {trocaDoLocal ? (
             <p className="ajuda troca-local">
               {trocaDoLocal.motivo.charAt(0).toUpperCase() + trocaDoLocal.motivo.slice(1)}.
@@ -904,6 +928,12 @@ export function Treino() {
         {painel === 'trocar' && (
           <Folha key={x.exId} titulo={doisEncerrados ? `Trocar ${x.nome.toLowerCase()} por:` : 'Trocar por:'} aoFechar={() => fecharTroca()} livre={() => document.querySelector<HTMLElement>('.alerta-topo')} fecharAoTocarLivre={false}>
             {caixasDeAviso('warnbox')}
+            {!doisEncerrados && !feito.interrompido && opcoesDeFalta(feito.exId, {}).length > 0 && (
+              <button type="button" className="acao-larga" onClick={() => setPainel('falta')}>
+                Não tem nesta academia
+                <small>Ajusta todos os treinos</small>
+              </button>
+            )}
             <TrocarExercicio
               atual={feito.exId}
               funcao={vaga?.funcao}
@@ -934,6 +964,25 @@ export function Treino() {
               </button>
             )}
           </Folha>
+        )}
+        {painel === 'falta' && localDaqui && (
+          <FolhaDaFalta
+            exId={feito.exId}
+            localId={localDaqui}
+            aoFechar={() => setPainel('nenhum')}
+            aoAjustar={(_voltar, antes, depois) => {
+              const lista = depois.sessaoAtual!.exercicios;
+              setAntesDaFalta({ antes, sessao: JSON.stringify(lista) });
+              setTroca(null);
+              // os números da lista mudam de lugar, como na troca
+              setNotasDeAgora({});
+              setSalva(null);
+              setAviso(null);
+              const vagaDela = feito.noLugarDe ?? feito.exId;
+              const k = lista.reduce((achou, y, n) => ((y.noLugarDe ?? y.exId) === vagaDela ? n : achou), -1);
+              irPara(k >= 0 ? k : Math.min(i, lista.length - 1));
+            }}
+          />
         )}
         {painel === 'sentir' && (
           <Folha titulo="O que você sentiu?" aoFechar={() => setPainel('nenhum')} livre={() => document.querySelector<HTMLElement>('.alerta-topo')} fecharAoTocarLivre={false}>

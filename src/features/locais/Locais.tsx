@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { comInventario, localDoPrograma, localPorId, localPrincipal, novoLocalId, porQueNaoApagarLocal, NOME_LOCAL_PADRAO, primeiroPassoPendente, semLocal, type Estado } from '../../storage/esquema';
+import { comInventario, inventarioReal, localDoPrograma, localPorId, localPrincipal, novoLocalId, porQueNaoApagarLocal, NOME_LOCAL_PADRAO, primeiroPassoPendente, semLocal, type Estado, type Local } from '../../storage/esquema';
+import { nomeDaFalta } from '../../domain/locais/opcoes-de-falta';
 import { Folha } from '../app/Folha';
 import { kitTipicoDe } from '../../domain/taxonomia/atalhos';
 import { agoraIso, useApp } from '../app/estado';
@@ -8,6 +9,7 @@ import { NavInferior, Titulo, Topo } from '../app/ui';
 import { Cena } from '../onboarding/Cena';
 import { FormularioInventario } from '../onboarding/Inventario';
 import { cenaDoLugar } from '../onboarding/lugares';
+import { comInventarioEditado } from './editar';
 import { comArtigo, montarPor, NOME_DO_LUGAR, porOnde, sugestaoDeBase } from './base';
 
 // Vários locais de treino (R1b; local.treino-do-dia). Cada local tem um nome que a pessoa escolhe e o seu
@@ -23,6 +25,8 @@ const porQueTrocarABase = (e: Estado, para: string) => {
     e.sessaoAtual ? ' Há um treino aberto: a mudança vale depois dele, quando você tocar em "Atualizar" no início.' : ''
   }`;
 };
+
+const quantos = (l: Local) => Object.keys(inventarioReal(l)).length;
 
 export function Locais() {
   const { estado, atualizar } = useApp();
@@ -69,9 +73,10 @@ export function Locais() {
             <li key={l.id} className="box local">
               <h2>{l.nome}</h2>
               <p className="ajuda">
-                {Object.keys(l.inventario).length === 1 ? '1 equipamento' : `${Object.keys(l.inventario).length} equipamentos`}
+                {quantos(l) === 1 ? '1 equipamento' : `${quantos(l)} equipamentos`}
                 {l.id === principal?.id && locais.length > 1 ? ` · o treino ${jaMontado ? 'é' : 'vai ser'} montado por aqui` : ''}
               </p>
+              {!!l.faltam?.length && <p className="ajuda">Você marcou que não tem: {l.faltam.map((f) => nomeDaFalta(f).toLowerCase()).join(', ')}. Se tiver, toque em Editar e marque de novo.</p>}
               <div className="acoes-local">
                 <Link className="btn sec pequeno" to={`/locais/${l.id}`} aria-label={`Editar ${l.nome}`}>
                   Editar
@@ -158,9 +163,10 @@ export function EditarLocal() {
   const novo = id === 'novo' || !id;
   const local = novo ? undefined : localPorId(estado, id);
   const de = busca.get('de');
-  const origem = ORIGEM[novo && (de === 'cadastro' || de === 'treino') ? de : 'locais'];
+  const destino = ORIGEM[novo && (de === 'cadastro' || de === 'treino') ? de : 'locais'];
   // o segundo passo do cadastro continua no palco dele, com os dois lugares lado a lado
-  const noCadastro = origem === ORIGEM.cadastro;
+  const noCadastro = destino === ORIGEM.cadastro;
+  const origem = noCadastro && estado.treinoProprio ? { ...destino, para: '/trazer?passo=resultado&de=cadastro' } : destino;
   const [nome, setNome] = useState(local?.nome ?? '');
   /** O nome que o toque num lugar pôs: muda com o lugar, até a pessoa escrever o dela. */
   const [nomeSugerido, setNomeSugerido] = useState('');
@@ -202,7 +208,7 @@ export function EditarLocal() {
     const mudar = (s: Estado): Estado => {
       const comNome = primeiro && p ? comInventario(s, primeiro.id, primeiro.inventario, p) : s;
       // quem veio de "Treinar em outro lugar" vai treinar lá hoje
-      return { ...comInventario(comNome, alvo, inventario, n), ...(novo && de === 'treino' ? { ultimoLocalId: alvo } : {}) };
+      return { ...comInventarioEditado(comNome, alvo, inventario, n), ...(novo && de === 'treino' ? { ultimoLocalId: alvo } : {}) };
     };
     atualizar(mudar);
     const s = novo ? sugestaoDeBase(mudar(estado)) : undefined;
@@ -244,7 +250,7 @@ export function EditarLocal() {
         {!novo && nomes}
         {!novo && <h2 className="secao">Equipamento</h2>}
         <FormularioInventario
-          inicial={local?.inventario}
+          inicial={local && inventarioReal(local)}
           aoSalvar={salvar}
           textoBotao="Salvar local"
           perguntaNoTitulo={noCadastro}

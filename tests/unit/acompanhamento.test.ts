@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { diasParaRecepcao, mensagemDeVolta, recepcaoCurta, tempoDaPausa } from '../../src/domain/acompanhamento/volta';
 import { compromissoDoTreino, proximaDataSugerida } from '../../src/domain/acompanhamento/agenda';
-import { estadoDoMusculo, resumoDaSemana, seriesEfetivas, TEXTO_ESTADO, cartaoDaSemana, semanasSeguidas, treinoNaSemanaEmPalavras, type ResumoDaSemana } from '../../src/domain/acompanhamento/semana';
+import { cartaoDaSemana, semanasSeguidas, TEXTO_ESTADO, treinoNaSemanaEmPalavras } from '../../src/domain/acompanhamento/resumo-da-semana';
+import { estadoDoMusculo, resumoDaSemana, seriesEfetivas, type ResumoDaSemana } from '../../src/domain/acompanhamento/semana';
 import { hojeNoPrograma, type Sessao } from '../../src/domain/sessao';
 import type { Estado } from '../../src/storage/esquema';
 import { hojeDoEstado } from '../../src/features/treino/acoes';

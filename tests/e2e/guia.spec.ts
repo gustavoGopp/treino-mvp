@@ -128,6 +128,18 @@ test('no guia aberto pelo treino, "Senti algo" volta ao treino com a folha de se
   await expect(page.getByRole('region', { name: 'Senti algo' }).getByRole('button', { name: 'Tontura, dor no peito, falta de ar ou coração irregular' })).toBeVisible();
 });
 
+// O desenho pequeno é refeito a cada quadro: um clique de duração normal em cima dele se perdia (achado em 01/01/2027, no
+// teste acima, que falhou no GitHub). O clique do Playwright é instantâneo; aqui o botão fica apertado, como com uma pessoa.
+test('no treino, segurar o clique em cima do desenho abre o "Como fazer"', async ({ page }) => {
+  await ana(page);
+  await page.getByRole('button', { name: /^Começar o treino/ }).click();
+  await page.getByRole('button', { name: /^Como fazer/ }).hover();
+  await page.mouse.down();
+  await page.waitForTimeout(200);
+  await page.mouse.up();
+  await expect(page.getByRole('dialog', { name: 'Como fazer' })).toBeVisible();
+});
+
 // Pacote D4 (23/11/2026): o guia baixa só o texto do exercício aberto, não os de todos. Se esse arquivo não baixa (sem
 // rede e sem a cópia guardada, ou uma versão nova publicada no meio do uso), vale a saída do pacote D2: o aviso do
 // guia, e não a tela de erro do app. Sem o service worker, para o pedido passar pela rede do teste.

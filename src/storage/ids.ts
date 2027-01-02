@@ -25,6 +25,7 @@ const obj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isA
  * - no histórico e no treino aberto, o exercício de id desconhecido sai da lista e fica guardado, inteiro, em
  *   `foraDaBiblioteca` da própria sessão: o registro não se perde e continua no arquivo de exportação;
  * - em "algo a evitar" e "prefiro este", o id desconhecido sai (não há mais o que evitar ou preferir);
+ * - no treino que a pessoa trouxe, o exercício desconhecido sai dos dias e o nome dele fica em `foraDaConta`;
  * - no programa salvo, a alternativa desconhecida sai; se um exercício prescrito é desconhecido, o programa salvo
  *   sai, e o app gera outro ao abrir (ele é derivado do cadastro);
  * - no programa salvo, o exercício guardado sem animação ganha a que a biblioteca tem hoje (23/11/2026). O programa
@@ -77,6 +78,23 @@ export function acertarIds(
     const p = Object.entries(dados.preferidos).flatMap(([funcao, id]) => (novo(id) ? [[funcao, novo(id)] as const] : []));
     if (p.length) saida.preferidos = Object.fromEntries(p);
     else delete saida.preferidos;
+  }
+
+  // no treino que a pessoa trouxe, o id que saiu da biblioteca vai para o que fica fora da conta
+  const proprio = dados.treinoProprio;
+  if (obj(proprio) && Array.isArray(proprio.dias)) {
+    const fora: unknown[] = Array.isArray(proprio.foraDaConta) ? [...proprio.foraDaConta] : [];
+    const dias = proprio.dias.map((d) => {
+      if (!obj(d) || !Array.isArray(d.exercicios)) return d;
+      const exercicios = d.exercicios.flatMap((x) => {
+        if (!obj(x) || typeof x.exId !== 'string') return [x];
+        const exId = novo(x.exId);
+        if (!exId) fora.push(x.exId);
+        return exId ? [{ ...x, exId }] : [];
+      });
+      return { ...d, exercicios };
+    });
+    saida.treinoProprio = { ...proprio, dias, ...(fora.length ? { foraDaConta: fora } : {}) };
   }
 
   const guardado = dados.programa;

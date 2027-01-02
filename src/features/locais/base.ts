@@ -1,7 +1,7 @@
-import { baseSugerida } from '../../domain/locais';
+import { baseSugerida } from '../../domain/locais/base';
 import { avaliarTriagem } from '../../domain/triagem';
 import type { Atalho } from '../../domain/taxonomia/atalhos';
-import { localPorId, localPrincipal, NOME_LOCAL_PADRAO, perfilDe, type Estado } from '../../storage/esquema';
+import { inventarioReal, localPorId, localPrincipal, NOME_LOCAL_PADRAO, perfilDe, type Estado } from '../../storage/esquema';
 import { comProgramaNovo } from '../app/estado';
 
 // A base do programa quando a pessoa treina em mais de um lugar (local.base; decisão do Gustavo de 01/01/2027, "um
@@ -12,7 +12,7 @@ export function sugestaoDeBase(e: Estado) {
   if (e.triagem && avaliarTriagem(e.triagem).bloqueado) return undefined;
   const perfil = perfilDe(e);
   const atual = localPrincipal(e);
-  const id = perfil && atual ? baseSugerida(e.locais ?? [], atual.id, perfil) : null;
+  const id = perfil && atual ? baseSugerida((e.locais ?? []).map((l) => ({ id: l.id, inventario: inventarioReal(l) })), atual.id, perfil) : null;
   return id ? localPorId(e, id) : undefined;
 }
 

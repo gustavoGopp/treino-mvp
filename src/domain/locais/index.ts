@@ -39,7 +39,7 @@ const minuscula = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
 const PODE_DROP: Exercicio['carga'][] = ['maquina', 'polia', 'anilha', 'halter', 'kettlebell', 'caneleira'];
 
 /** Por que o exercício não é possível neste local: a falta de equipamento, a dor ou o que a pessoa pediu para evitar. */
-function motivoDaFalta(e: Exercicio, f: Funcao | undefined, perfil: Perfil, inventario: Inventario, ctx: ReturnType<typeof contextoDeSelecao>): string {
+function motivoDaFalta(e: Exercicio, f: Funcao | undefined, perfil: Perfil, inventario: Inventario, ctx: ReturnType<typeof contextoDeSelecao>, perdidas?: Set<Capacidade>): string {
   if (perfil.evitarExercicios.includes(e.id)) return 'você pediu para evitar este exercício';
   if (ctx.carregaExcluida(e)) {
     const a = e.articulacoes.find((x) => ctx.regioesExcluidas.includes(x))!;
@@ -51,7 +51,10 @@ function motivoDaFalta(e: Exercicio, f: Funcao | undefined, perfil: Perfil, inve
   // Sem a polia, o acessório que falta é detalhe: "aqui não tem polia alta", e não "polia alta nem corda".
   const ACESSORIOS: Capacidade[] = ['corda', 'triangulo', 'barra_reta_polia', 'estribo', 'tornozeleira'];
   const principais = (cs: Capacidade[]) => (cs.some((c) => !ACESSORIOS.includes(c)) ? cs.filter((c) => !ACESSORIOS.includes(c)) : cs);
-  const falta = principais(faltas(ctx.caps));
+  const todas = principais(faltas(ctx.caps));
+  // no treino que a pessoa trouxe, o cadastro pode não ter o resto do que ela usa: o motivo é só o que ela marcou
+  const marcadas = perdidas ? todas.filter((c) => perdidas.has(c)) : [];
+  const falta = marcadas.length ? marcadas : todas;
   if (falta.length) {
     // O local tem, mas a pessoa pediu para evitar o equipamento.
     if (faltas(brutas).length === 0) return `você pediu para evitar ${falta.map((c) => NOME_CAPACIDADE[c]).join(' e ')}`;
@@ -66,13 +69,20 @@ function motivoDaFalta(e: Exercicio, f: Funcao | undefined, perfil: Perfil, inve
  * O dia (já com a prescrição da semana) ajustado ao inventário do local. No próprio local do programa, nada muda
  * além das alternativas, que são recalculadas para o que existe ali ("pare e use a alternativa" só oferece o possível).
  */
-export function diaNoLocal(dia: DiaPrograma, perfil: Perfil, inventario: Inventario): DiaNoLocal {
+export function diaNoLocal(
+  dia: DiaPrograma,
+  perfil: Perfil,
+  inventario: Inventario,
+  /** No próprio local do programa: só sai o que depende do que a pessoa marcou que não tem (faltas.ts). */
+  marcado?: { sai: (exId: string, f: Funcao | undefined) => boolean; perdidas: Set<Capacidade> },
+): DiaNoLocal {
   const ctx = contextoDeSelecao(perfil, inventario);
   const trocas: Troca[] = [];
   const avisos: Porque[] = [];
   const funcaoDe = (x: ExercicioPrescrito): Funcao | undefined => (x.funcao ? FUNCAO[x.funcao] : funcoesDoExercicio(x.exId)[0]);
   const possivelAqui = (x: ExercicioPrescrito) => {
     const f = funcaoDe(x);
+    if (marcado) return !marcado.sai(x.exId, f);
     return f ? ctx.naFuncao(f, x.exId) : ctx.possivel.has(x.exId);
   };
 
@@ -109,7 +119,7 @@ export function diaNoLocal(dia: DiaPrograma, perfil: Perfil, inventario: Inventa
     if (possivelAqui(x)) continue;
     const e = POR_ID[x.exId]!;
     const f = funcaoDe(x);
-    const falta = motivoDaFalta(e, f, perfil, inventario, ctx);
+    const falta = motivoDaFalta(e, f, perfil, inventario, ctx, marcado?.perdidas);
     // 1) Equivalente da mesma função (todos os níveis) e, se nada, a função substituta (seNada).
     const funcoes = f ? [f, ...(f.seNada ? [FUNCAO[f.seNada]!] : [])] : [];
     let achado: { ex: Exercicio; nivelFuncao: number; f: Funcao } | null = null;
@@ -198,35 +208,4 @@ export function diaNoLocal(dia: DiaPrograma, perfil: Perfil, inventario: Inventa
   });
 
   return { dia: { ...dia, exercicios, minutosEstimados: minutos(exercicios, colchaoDe(perfil)) }, trocas, avisos };
-}
-
-/** O exercício exige só o que o local tem? (para a propriedade "nenhum exercício exige o que o local não tem") */
-export const possivelNoLocal = (exId: string, inventario: Inventario) => {
-  const caps = capacidades(inventario);
-  return !!POR_ID[exId]?.requer.some((g) => g.every((c) => caps.has(c)));
-};
-
-/**
- * Quantas vezes mais opções um local precisa ter para o app sugerir montar o programa por ele (local.base).
- * [opinião] 1,25: o prédio típico tem 59 exercícios possíveis e a academia completa, 118; entre dois lugares parecidos
- * (a casa com halteres e elásticos tem 64), trocar de base muda o programa sem ganho.
- */
-export const VANTAGEM_DA_BASE = 1.25;
-
-/**
- * O local que o app sugere como base do programa (local.base), ou null se o de hoje já serve. O programa montado pelo
- * mais completo se ajusta bem ao outro; no sentido contrário, o dia quase não usa os aparelhos a mais. É só sugestão:
- * o programa muda com o toque da pessoa. Empate: o primeiro da lista.
- */
-export function baseSugerida(locais: readonly { id: string; inventario: Inventario }[], baseId: string, perfil: Perfil): string | null {
-  const opcoes = (inv: Inventario) => contextoDeSelecao(perfil, inv).possiveis.length;
-  const base = locais.find((l) => l.id === baseId);
-  if (!base) return null;
-  const minimo = opcoes(base.inventario) * VANTAGEM_DA_BASE;
-  let melhor: { id: string; n: number } | null = null;
-  for (const l of locais) {
-    const n = opcoes(l.inventario);
-    if (l.id !== baseId && n >= minimo && n > (melhor?.n ?? 0)) melhor = { id: l.id, n };
-  }
-  return melhor?.id ?? null;
 }

@@ -19,7 +19,7 @@ export function Pronto() {
   if (!programa?.dias.length || estado.sessaoAtual) return <Navigate to="/programa" replace />;
   const dias = programa.dias.length;
   // o que saiu do gerador, e não o que foi pedido: sem equipamento para um grupo, ele não aparece; e o tempo é o do treino mais longo
-  const foco = (estado.rotina?.prioridades ?? []).filter((g) => GRUPOS[g].some((m) => (programa.volumeSemanal[m] ?? 0) > 0)).map((g) => NOME_GRUPO[g]);
+  const foco = (estado.treinoProprio ? [] : (estado.rotina?.prioridades ?? [])).filter((g) => GRUPOS[g].some((m) => (programa.volumeSemanal[m] ?? 0) > 0)).map((g) => NOME_GRUPO[g]);
   const tempo = tempoPorExtenso(Math.max(...programa.dias.map((d) => d.minutosEstimados)), false);
   const emLista = foco.length > 1 ? `${foco.slice(0, -1).join(', ')} e ${foco.at(-1)}` : foco[0];
   return (

@@ -3,7 +3,9 @@ import { POR_ID } from '../../domain/biblioteca';
 import { numeroBr } from '../../domain/numero';
 import type { MaquinaAnotada } from '../../domain/sessao/quilo';
 import { Folha } from '../app/Folha';
+import type { Estado } from '../../storage/esquema';
 import { Marcar } from '../app/ui';
+import { responderMaquinas } from './responderMaquinas';
 
 /**
  * A pergunta da versão 11 (31/12/2026): o app pedia o número da placa e agora pede quilo. A pessoa marca em quais máquinas o
@@ -18,7 +20,8 @@ export function MaquinasEmQuilo({
   maquinas: MaquinaAnotada[];
   /** O nome do local, quando há mais de um. */
   nomeDoLocal: (localId: string) => string | undefined;
-  aoSalvar: (eramQuilo: MaquinaAnotada[]) => void;
+  /** `responder`: converte o histórico com o que a pessoa marcou. */
+  aoSalvar: (responder: (e: Estado, agora: string) => Estado) => void;
   aoFechar: () => void;
 }) {
   const [marcadas, setMarcadas] = useState<MaquinaAnotada[]>([]);
@@ -44,7 +47,7 @@ export function MaquinasEmQuilo({
         })}
       </div>
       <p className="ajuda">As outras ficam no histórico como placa, e você escolhe o peso em quilos no próximo treino.</p>
-      <button type="button" className="btn" onClick={() => aoSalvar(marcadas)}>
+      <button type="button" className="btn" onClick={() => aoSalvar((e, agora) => responderMaquinas(e, marcadas, agora))}>
         Salvar
       </button>
     </Folha>

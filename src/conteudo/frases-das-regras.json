@@ -223,6 +223,10 @@
     "titulo": "Quando um exercício para de evoluir",
     "frase": "Estagnar é passar vários treinos seguidos no mesmo exercício e na mesma carga sem ganhar repetição: 4 treinos para o iniciante, 8 para o intermediário e 16 para o avançado. O aviso aparece uma vez e só volta depois de outros tantos treinos parados. A saída, nesta ordem: 1) faixa de repetições mais larga; 2) carga 10% menor; 3) semana leve, se 2 ou mais estagnarem; 4) variação equivalente. Na fase de aprendizado do iniciante não há esse aviso."
   },
+  "progressao.sinal-de-musculo": {
+    "titulo": "Peso subindo é um bom sinal",
+    "frase": "Num estudo com 39 homens que não treinavam, em 15 semanas de treino de perna, o músculo e a força da coxa subiram juntos em cada pessoa. Por isso o app lê o peso subindo como sinal de que o treino funciona. É um sinal, não uma prova: não se sabe se vale igual para mulheres, para a parte de cima do corpo nem para quem treina há anos."
+  },
   "readaptacao.gatilho": {
     "titulo": "Volta de pausa informada no cadastro",
     "frase": "Vale para a pausa que você informa no cadastro; a pausa percebida durante o uso tem regra própria. Menos de 2 semanas sem treinar: retoma normal, com a mesma carga. De 2 a menos de 3 semanas: 1 repetição de reserva a mais na 1ª vez que você fizer cada dia do programa. 3 semanas ou mais: volta gradual, pelas regras das semanas 1, 2 e 3 da volta de pausa. A volta gradual existe para evitar dano e dor."
@@ -364,8 +368,8 @@
     "frase": "Entre equivalentes da mesma função, você pode tocar em “Prefiro este”. A preferência entra no desempate depois da dor de 3 a 5, da estabilidade (só iniciante), da carga possível e da variedade entre os dias, e antes da animação e da ordem de referência da função. Vale nos próximos programas e nas trocas entre locais. Nada vem preferido, e um toque desfaz. A dor acima de 5 tira o exercício preferido do mesmo jeito."
   },
   "local.treino-do-dia": {
-    "titulo": "Treino do dia em outro local",
-    "frase": "Num local que não é o do programa, cada exercício que não dá para fazer ali é trocado pelo equivalente possível da mesma função, com o motivo à mostra (“aqui não tem polia alta”); sem equivalente, vale a regra do dia que perdeu exercícios. As séries, as repetições de reserva e o descanso ficam, com as repetições do exercício que entrou. Dor, sinais de alerta e “pare e use a alternativa” valem igual, com as alternativas do local."
+    "titulo": "Treino sem um aparelho",
+    "frase": "Em outro local, ou quando você marca “Não tem nesta academia”, cada exercício que não dá para fazer ali é trocado pelo equivalente possível da mesma função, com o motivo à mostra; os outros ficam. Sem equivalente, vale a regra do dia que perdeu exercícios. As séries, a reserva e o descanso ficam, com as repetições do exercício que entrou. Dor e sinais de alerta valem igual, com as alternativas do local."
   },
   "local.base": {
     "titulo": "Base do programa com mais de um local",

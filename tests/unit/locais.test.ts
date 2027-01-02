@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { POR_ID } from '../../src/domain/biblioteca';
 import { gerarPrograma, prescricaoDaSemana, type Perfil, type Programa } from '../../src/domain/gerador';
-import { baseSugerida, diaNoLocal, possivelNoLocal } from '../../src/domain/locais';
+import { diaNoLocal } from '../../src/domain/locais';
+import { baseSugerida, possivelNoLocal } from '../../src/domain/locais/base';
 import { inventarioDoKit } from '../../src/domain/taxonomia/atalhos';
 import { hojeDoEstado } from '../../src/features/treino/acoes';
 import { montarPor, sugestaoDeBase } from '../../src/features/locais/base';

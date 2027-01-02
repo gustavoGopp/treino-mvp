@@ -1,4 +1,4 @@
-import type { CartaoDaSemana } from '../../domain/acompanhamento/semana';
+import type { CartaoDaSemana } from '../../domain/acompanhamento/resumo-da-semana';
 
 // O cartão da semana (lote M5 da análise crítica, 22/11/2026): uma imagem com os treinos da semana e as semanas com
 // treino, que a pessoa manda pelo botão de compartilhar do próprio celular (no grupo da família, por exemplo). Sem conta
